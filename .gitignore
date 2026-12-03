@@ -47,3 +47,4 @@ coverage/
 .turbo/
 .eslintcache
 *.tsbuildinfo
+.netlify/

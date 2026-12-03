@@ -1,20 +1,123 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef } from 'react';
+import { animate, stagger } from 'animejs';
 import { Link } from 'react-router-dom';
+import { getAssetUrl, getGameAssetUrl } from '@/utils/asset.util';
+import { KindergartenCardArt } from './components/KindergartenCardArt';
 import { getAllRegisteredGames } from './game.registry';
-import { GameMode } from '../../types';
-import { Play, Sparkles, Users, Award, ShieldAlert } from 'lucide-react';
 import { useGameSession } from './session-manager/useGameSession';
+
+const OCEAN_THEME_ASSETS = {
+  backdrop: getAssetUrl('backgrounds/games/bg-2.webp'),
+  oceanSurface: getGameAssetUrl(
+    'kindergarten',
+    'number-rush',
+    'Cartoon_ocean_surface_layer.png',
+  ),
+  ship: getGameAssetUrl('kindergarten', 'number-rush', 'ship.png'),
+  bubbleBlue: getGameAssetUrl('kindergarten', 'number-rush', 'bubble_blue.png'),
+  bubblePink: getGameAssetUrl('kindergarten', 'number-rush', 'bubble_pink.png'),
+  bubbleYellow: getGameAssetUrl('kindergarten', 'number-rush', 'bubble_yellow.png'),
+  framePlay: getAssetUrl('icons/frame-play.svg'),
+  playGlyph: getAssetUrl('icons/play.svg'),
+} as const;
+
+interface CardPalette {
+  shellBorder: string;
+  bottomShadow: string;
+  titleColor: string;
+}
+
+const CARD_PALETTES: Record<string, CardPalette> = {
+  'number-ordering': {
+    shellBorder: 'border-[#F59E0B]',
+    bottomShadow: 'shadow-[0_10px_0_#D97706]',
+    titleColor: 'text-[#0F3D5E]',
+  },
+  'picture-word-match': {
+    shellBorder: 'border-[#14B8A6]',
+    bottomShadow: 'shadow-[0_10px_0_#0F766E]',
+    titleColor: 'text-[#0F3D5E]',
+  },
+  'guided-writing': {
+    shellBorder: 'border-[#FB7185]',
+    bottomShadow: 'shadow-[0_10px_0_#E11D48]',
+    titleColor: 'text-[#0F3D5E]',
+  },
+  'sort-it': {
+    shellBorder: 'border-[#22C55E]',
+    bottomShadow: 'shadow-[0_10px_0_#15803D]',
+    titleColor: 'text-[#0F3D5E]',
+  },
+  'trace-it': {
+    shellBorder: 'border-[#A855F7]',
+    bottomShadow: 'shadow-[0_10px_0_#7E22CE]',
+    titleColor: 'text-[#0F3D5E]',
+  },
+  'number-rush': {
+    shellBorder: 'border-[#38BDF8]',
+    bottomShadow: 'shadow-[0_10px_0_#0284C7]',
+    titleColor: 'text-[#0F3D5E]',
+  },
+};
+
+const KID_FRIENDLY_SUMMARIES: Record<string, string> = {
+  'number-ordering': 'Urutkan angka dengan kartu warna',
+  'picture-word-match': 'Cocokkan gambar hewan & benda',
+  'guided-writing': 'Tulis angka 1–10 dan huruf Arab',
+  'sort-it': 'Kelompokkan bentuk dan warna',
+  'trace-it': 'Tebalkan huruf A–Z dan angka',
+  'number-rush': 'Tembak gelembung angka dari kapal',
+};
 
 export const GameCenterHome: React.FC = () => {
   const games = getAllRegisteredGames();
-  const [selectedMode, setSelectedMode] = useState<GameMode>('INDIVIDUAL');
   const { initSession } = useGameSession();
+  const decorRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const decorRoot = decorRef.current;
+    const gridRoot = gridRef.current;
+    const cleanups: Array<{ cancel: () => void }> = [];
+
+    if (decorRoot) {
+      const floaters = decorRoot.querySelectorAll('.ocean-floater');
+      cleanups.push(
+        animate(floaters, {
+          translateY: [-8, 8],
+          duration: 3200,
+          loop: true,
+          alternate: true,
+          ease: 'inOutSine',
+        }),
+      );
+    }
+
+    if (gridRoot) {
+      const cards = gridRoot.querySelectorAll('.ocean-game-card');
+      cleanups.push(
+        animate(cards, {
+          opacity: [0, 1],
+          translateY: [18, 0],
+          duration: 420,
+          delay: stagger(55),
+          ease: 'outBack',
+        }),
+      );
+    }
+
+    return () => {
+      for (const anim of cleanups) {
+        anim.cancel();
+      }
+    };
+  }, []);
 
   const handleStartGame = (slug: string) => {
     initSession(
       `session-${Date.now()}`,
       slug,
-      selectedMode,
+      'INDIVIDUAL',
       [
         {
           student: { id: 'tk-1', fullName: 'Faiz Ramadhan', nickname: 'Faiz' },
@@ -33,95 +136,123 @@ export const GameCenterHome: React.FC = () => {
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto py-6 px-4">
-      {/* Game Center Header */}
-      <div className="text-center mb-8">
-        <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-amber-100 text-amber-900 font-black text-sm mb-3">
-          <Sparkles className="w-4 h-4 text-amber-600" />
-          <span>Area Bermain TK &bull; Multi-Player Ready</span>
-        </span>
-        <h1 className="text-3xl md:text-5xl font-black text-indigo-950 tracking-tight">
-          Game Center EduPlay
-        </h1>
-        <p className="text-base md:text-lg font-medium text-slate-600 mt-2">
-          Pilih permainan edukatif seru untuk mengasah numerasi, literasi, dan kreativitas!
-        </p>
+    <div className="relative min-h-[calc(100dvh-4rem)] w-full overflow-hidden bg-[#0E7490] select-none font-kid-body">
+      {/* Illustrated Underwater Reef Stage */}
+      <img
+        src={OCEAN_THEME_ASSETS.backdrop}
+        alt=""
+        draggable={false}
+        className="absolute inset-0 w-full h-full object-cover object-bottom pointer-events-none"
+      />
+      <img
+        src={OCEAN_THEME_ASSETS.oceanSurface}
+        alt=""
+        draggable={false}
+        className="absolute top-0 inset-x-0 w-full h-[24%] object-cover object-bottom opacity-85 pointer-events-none"
+      />
+
+      {/* Ambient Floating Ocean Props */}
+      <div
+        ref={decorRef}
+        className="absolute inset-0 pointer-events-none overflow-hidden"
+        aria-hidden="true"
+      >
+        <img
+          src={OCEAN_THEME_ASSETS.ship}
+          alt=""
+          className="ocean-floater hidden md:block absolute top-4 left-[4%] w-24 h-24 lg:w-28 lg:h-28 2xl:w-44 2xl:h-44 object-contain opacity-95 drop-shadow-lg"
+        />
+        <img
+          src={OCEAN_THEME_ASSETS.bubbleBlue}
+          alt=""
+          className="ocean-floater hidden sm:block absolute top-8 right-[6%] w-12 h-12 lg:w-16 lg:h-16 2xl:w-24 2xl:h-24 object-contain opacity-90"
+        />
+        <img
+          src={OCEAN_THEME_ASSETS.bubbleYellow}
+          alt=""
+          className="ocean-floater hidden lg:block absolute top-24 right-[11%] w-9 h-9 lg:w-11 lg:h-11 2xl:w-16 2xl:h-16 object-contain opacity-85"
+        />
+        <img
+          src={OCEAN_THEME_ASSETS.bubblePink}
+          alt=""
+          className="ocean-floater hidden md:block absolute bottom-10 left-[3%] w-14 h-14 2xl:w-24 2xl:h-24 object-contain opacity-80"
+        />
       </div>
 
-      {/* Mode Selection Bar */}
-      <div className="bg-white/80 backdrop-blur rounded-3xl p-4 shadow-md border-2 border-indigo-100 mb-8 max-w-xl mx-auto flex items-center justify-center gap-2">
-        <button
-          onClick={() => setSelectedMode('INDIVIDUAL')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-sm transition-all ${
-            selectedMode === 'INDIVIDUAL'
-              ? 'bg-indigo-600 text-white shadow-md'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Award className="w-4 h-4" />
-          <span>Individual</span>
-        </button>
-
-        <button
-          onClick={() => setSelectedMode('COOPERATIVE')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-sm transition-all ${
-            selectedMode === 'COOPERATIVE'
-              ? 'bg-emerald-600 text-white shadow-md'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>Cooperative</span>
-        </button>
-
-        <button
-          onClick={() => setSelectedMode('TEAM_BATTLE')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-sm transition-all ${
-            selectedMode === 'TEAM_BATTLE'
-              ? 'bg-amber-500 text-amber-950 shadow-md'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <ShieldAlert className="w-4 h-4" />
-          <span>Team Battle</span>
-        </button>
-      </div>
-
-      {/* Game Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {games.map(({ definition }) => (
-          <div
-            key={definition.slug}
-            className="bg-white rounded-3xl p-6 border-4 border-amber-300 kid-shadow flex flex-col justify-between hover:-translate-y-1 transition-all"
-          >
-            <div>
-              <div className="flex justify-between items-start mb-3">
-                <span className="px-3 py-1 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-black">
-                  {definition.category}
-                </span>
-                <span className="text-xs font-bold px-2.5 py-1 bg-amber-100 text-amber-800 rounded-lg">
-                  {definition.stage}
-                </span>
-              </div>
-
-              <h3 className="text-2xl font-black text-slate-800 mb-2">
-                {definition.title}
-              </h3>
-              <p className="text-sm text-slate-600 font-medium mb-6">
-                {definition.description}
-              </p>
-            </div>
-
-            <Link
-              to={`/game-center/play/${definition.slug}`}
-              onClick={() => handleStartGame(definition.slug)}
-              className="w-full py-4 bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-lg rounded-2xl border-2 border-amber-500 kid-shadow flex items-center justify-center gap-2 active:scale-95 transition-all touch-target-large"
-            >
-              <Play className="w-6 h-6 fill-amber-950" />
-              <span>Main Sekarang</span>
-            </Link>
+      {/* Main Content Container (IFP Touch Friendly) */}
+      <div className="relative z-10 max-w-7xl 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-10 2xl:px-16 py-6 md:py-8 2xl:py-12 flex flex-col justify-center min-h-[calc(100dvh-4rem)]">
+        {/* Wooden / Sand Signboard Header */}
+        <header className="text-center mb-6 md:mb-8 2xl:mb-12">
+          <div className="inline-block px-7 sm:px-10 py-3.5 sm:py-4 2xl:px-16 2xl:py-6 rounded-[2rem] bg-[#FFF8E7] border-4 border-[#F59E0B] shadow-[0_10px_0_#D97706,0_18px_30px_rgba(7,46,79,0.35)]">
+            <h1 className="font-kid-display text-3xl sm:text-4xl lg:text-5xl 2xl:text-7xl font-bold text-[#0C4A6E] tracking-tight">
+              Taman Bermain Laut TK
+            </h1>
+            <p className="text-sm sm:text-base lg:text-lg 2xl:text-2xl font-extrabold text-[#0284C7] mt-1">
+              Sentuh gambar permainan untuk mulai belajar sambil bermain!
+            </p>
           </div>
-        ))}
+        </header>
+
+        {/* 6 Ocean Game Portal Cards */}
+        <div
+          ref={gridRef}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6 lg:gap-7 2xl:gap-10"
+        >
+          {games.map(({ definition }) => {
+            const palette =
+              CARD_PALETTES[definition.slug] ?? CARD_PALETTES['number-ordering'];
+            const shortSummary =
+              KID_FRIENDLY_SUMMARIES[definition.slug] ?? definition.description;
+
+            return (
+              <Link
+                key={definition.slug}
+                to={`/game-center/play/${definition.slug}`}
+                onClick={() => handleStartGame(definition.slug)}
+                data-testid={`game-card-${definition.slug}`}
+                className={`ocean-game-card group bg-[#FFFDF7] rounded-[2rem] p-3.5 md:p-4 2xl:p-6 border-4 ${palette.shellBorder} ${palette.bottomShadow} flex flex-col justify-between transition-transform duration-150 hover:-translate-y-1.5 active:translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300`}
+              >
+                {/* Framed Illustration Window */}
+                <div className="w-full h-36 sm:h-40 lg:h-44 2xl:h-64 rounded-[1.4rem] overflow-hidden border-2 border-[#BAE6FD] shadow-inner">
+                  <KindergartenCardArt slug={definition.slug} />
+                </div>
+
+                {/* Short Title & Friendly Cue */}
+                <div className="text-center px-2 pt-3 pb-2 2xl:pt-5 2xl:pb-3">
+                  <h2
+                    className={`font-kid-display text-2xl lg:text-[1.7rem] 2xl:text-4xl font-bold leading-snug ${palette.titleColor}`}
+                  >
+                    {definition.title}
+                  </h2>
+                  <p className="text-sm lg:text-base 2xl:text-2xl font-bold text-[#336B87] mt-0.5 line-clamp-1">
+                    {shortSummary}
+                  </p>
+                </div>
+
+                {/* EduPlay Glossy Green Ocean Frame Play CTA */}
+                <div className="flex justify-center pt-1 pb-0.5">
+                  <div className="relative inline-flex items-center justify-center aspect-[2064/1152] w-44 sm:w-48 2xl:w-68 transition-transform duration-150 group-hover:scale-105">
+                    <img
+                      src={OCEAN_THEME_ASSETS.framePlay}
+                      alt=""
+                      draggable={false}
+                      className="absolute inset-0 w-full h-full object-contain drop-shadow-[0_4px_8px_rgba(12,74,110,0.28)]"
+                    />
+                    <span className="relative z-10 inline-flex items-center gap-2 font-kid-display text-white font-bold text-lg sm:text-xl 2xl:text-3xl drop-shadow-[0_2px_3px_rgba(0,0,0,0.55)]">
+                      <img
+                        src={OCEAN_THEME_ASSETS.playGlyph}
+                        alt=""
+                        draggable={false}
+                        className="w-4 h-4 sm:w-5 sm:h-5 2xl:w-7 2xl:h-7 object-contain"
+                      />
+                      <span>Main!</span>
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

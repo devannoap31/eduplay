@@ -25,3 +25,11 @@
   transform: translateY(4px);
   box-shadow: 0 4px 0px rgba(0, 0, 0, 0.12);
 }
+
+.font-kid-display {
+  font-family: 'Fredoka', 'Nunito', 'Trebuchet MS', ui-rounded, system-ui, sans-serif;
+}
+
+.font-kid-body {
+  font-family: 'Nunito', 'Fredoka', 'Segoe UI', system-ui, sans-serif;
+}
