@@ -36,7 +36,7 @@ export const StudentListModal: React.FC<StudentListModalProps> = ({
           type="button"
           onClick={onClose}
           aria-label="Tutup daftar murid"
-          className="absolute -top-7 -right-7 flex h-[104px] w-[104px] cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90 hover:scale-105 focus:outline-none"
+          className="absolute -top-9 -right-9 flex h-[136px] w-[136px] cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90 hover:scale-105 focus:outline-none"
         >
           <img
             src={GUIDED_WRITING_ASSETS.icons.close}

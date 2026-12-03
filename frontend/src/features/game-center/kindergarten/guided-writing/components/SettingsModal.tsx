@@ -41,7 +41,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           type="button"
           onClick={handleClose}
           aria-label="Tutup pengaturan"
-          className="absolute -top-7 -right-7 flex h-[104px] w-[104px] cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90 hover:scale-105 focus:outline-none"
+          className="absolute -top-9 -right-9 flex h-[136px] w-[136px] cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90 hover:scale-105 focus:outline-none"
         >
           <img
             src={GUIDED_WRITING_ASSETS.icons.close}
@@ -68,7 +68,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="button"
               onClick={() => onUpdateSettings({ musicEnabled: !settings.musicEnabled })}
               aria-label={settings.musicEnabled ? 'Matikan musik latar' : 'Nyalakan musik latar'}
-              className={`min-h-[96px] min-w-[168px] cursor-pointer rounded-3xl border-4 px-6 text-[26px] font-bold transition-transform active:scale-95 ${
+              className={`min-h-[136px] min-w-[190px] cursor-pointer rounded-3xl border-4 px-6 text-[26px] font-bold transition-transform active:scale-95 ${
                 settings.musicEnabled
                   ? 'border-emerald-500 bg-emerald-400 text-emerald-950'
                   : 'border-slate-300 bg-slate-200 text-slate-600'
@@ -90,7 +90,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="button"
               onClick={() => onUpdateSettings({ sfxEnabled: !settings.sfxEnabled })}
               aria-label={settings.sfxEnabled ? 'Matikan efek suara' : 'Nyalakan efek suara'}
-              className={`min-h-[96px] min-w-[168px] cursor-pointer rounded-3xl border-4 px-6 text-[26px] font-bold transition-transform active:scale-95 ${
+              className={`min-h-[136px] min-w-[190px] cursor-pointer rounded-3xl border-4 px-6 text-[26px] font-bold transition-transform active:scale-95 ${
                 settings.sfxEnabled
                   ? 'border-emerald-500 bg-emerald-400 text-emerald-950'
                   : 'border-slate-300 bg-slate-200 text-slate-600'
@@ -124,7 +124,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               type="button"
               onClick={() => setConfirmingReset(true)}
-              className="flex min-h-[96px] w-full cursor-pointer items-center justify-center gap-3 rounded-3xl border-4 border-rose-400 bg-rose-100 px-6 py-4 text-[28px] font-bold text-rose-900 transition-transform active:scale-95 hover:bg-rose-200"
+              className="flex min-h-[136px] w-full cursor-pointer items-center justify-center gap-3 rounded-3xl border-4 border-rose-400 bg-rose-100 px-6 py-4 text-[28px] font-bold text-rose-900 transition-transform active:scale-95 hover:bg-rose-200"
             >
               <RotateCcw className="h-8 w-8" />
               <span>Reset Daftar Murid</span>
@@ -139,7 +139,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   variant="secondary"
                   size="kid-xl"
                   onClick={() => setConfirmingReset(false)}
-                  className="min-h-[96px] min-w-[180px] rounded-3xl border-4 border-slate-300 text-[24px]"
+                  className="min-h-[136px] min-w-[200px] rounded-3xl border-4 border-slate-300 text-[26px]"
                 >
                   Batal
                 </Button>
@@ -151,7 +151,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onResetStudents();
                     onClose();
                   }}
-                  className="min-h-[96px] min-w-[180px] rounded-3xl border-4 border-rose-700 text-[24px]"
+                  className="min-h-[136px] min-w-[200px] rounded-3xl border-4 border-rose-700 text-[26px]"
                 >
                   Ya, Reset
                 </Button>

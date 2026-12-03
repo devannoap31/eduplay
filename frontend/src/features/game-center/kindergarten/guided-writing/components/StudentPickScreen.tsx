@@ -48,7 +48,7 @@ export const StudentPickScreen: React.FC<StudentPickScreenProps> = ({
               variant="kid"
               size="kid-xl"
               onClick={onRetryLoad}
-              className="min-h-[96px] gap-3 rounded-3xl px-10 text-[28px]"
+              className="min-h-[136px] gap-3 rounded-3xl px-10 text-[28px]"
             >
               <RefreshCw className="h-7 w-7" />
               <span>Coba Lagi</span>
@@ -67,7 +67,7 @@ export const StudentPickScreen: React.FC<StudentPickScreenProps> = ({
               variant="kid"
               size="kid-xl"
               onClick={onRetryLoad}
-              className="min-h-[96px] gap-3 rounded-3xl px-10 text-[28px]"
+              className="min-h-[136px] gap-3 rounded-3xl px-10 text-[28px]"
             >
               <RefreshCw className="h-7 w-7" />
               <span>Muat Ulang</span>

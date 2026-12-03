@@ -26,7 +26,7 @@ export const HudBar: React.FC<HudBarProps> = ({
           type="button"
           onClick={onHomeClick}
           aria-label="Kembali ke menu utama"
-          className="flex h-[108px] w-[108px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 active:scale-90 hover:scale-105 focus:outline-none"
+          className="flex h-[136px] w-[136px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 active:scale-90 hover:scale-105 focus:outline-none"
         >
           <img
             src={icons.home}
@@ -62,7 +62,7 @@ export const HudBar: React.FC<HudBarProps> = ({
           type="button"
           onClick={onToggleMusic}
           aria-label={musicEnabled ? 'Matikan suara musik' : 'Nyalakan suara musik'}
-          className="flex h-[108px] w-[108px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 active:scale-90 hover:scale-105 focus:outline-none"
+          className="flex h-[136px] w-[136px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 active:scale-90 hover:scale-105 focus:outline-none"
         >
           <img
             src={musicEnabled ? icons.soundOn : icons.soundOff}
@@ -76,7 +76,7 @@ export const HudBar: React.FC<HudBarProps> = ({
           type="button"
           onClick={onOpenSettings}
           aria-label="Buka pengaturan"
-          className="flex h-[108px] w-[108px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 active:scale-90 hover:scale-105 focus:outline-none"
+          className="flex h-[136px] w-[136px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 active:scale-90 hover:scale-105 focus:outline-none"
         >
           <img
             src={icons.settings}
@@ -90,7 +90,7 @@ export const HudBar: React.FC<HudBarProps> = ({
           type="button"
           onClick={onOpenStudentList}
           aria-label="Lihat daftar murid"
-          className="flex h-[108px] w-[108px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 active:scale-90 hover:scale-105 focus:outline-none"
+          className="flex h-[136px] w-[136px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 active:scale-90 hover:scale-105 focus:outline-none"
         >
           <img
             src={icons.studentList}

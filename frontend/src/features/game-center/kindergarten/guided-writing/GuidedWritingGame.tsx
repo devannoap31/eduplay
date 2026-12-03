@@ -189,6 +189,9 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
   const handleSelectArabicNumbers = useCallback(() => {
     audioManager.playSfx('tap');
     audioManager.startMusic();
+    for (let n = 1; n <= 10; n += 1) {
+      void preloadImages(getNumberAssetUrls(n));
+    }
     if (students.length > 0 && completedStudentIds.length >= students.length) {
       setScreen('allDone');
       return;
@@ -231,6 +234,10 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
 
   const handleStarAppear = useCallback(() => {
     audioManager.playSfx('star');
+  }, []);
+
+  const handleValidStrokeStart = useCallback(() => {
+    audioManager.playSfx('tap');
   }, []);
 
   const handleRewardNext = useCallback(() => {
@@ -310,7 +317,7 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
             number={currentNumber}
             isLocked={screen !== 'question'}
             onComplete={handleQuestionComplete}
-            onValidStrokeStart={() => audioManager.playSfx('tap')}
+            onValidStrokeStart={handleValidStrokeStart}
           />
         )}
 

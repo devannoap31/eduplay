@@ -33,7 +33,7 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
             variant="secondary"
             size="kid-xl"
             onClick={onCancel}
-            className="min-h-[96px] min-w-[200px] rounded-3xl border-4 border-slate-300 text-[26px]"
+            className="min-h-[136px] min-w-[220px] rounded-3xl border-4 border-slate-300 text-[28px]"
           >
             Batal
           </Button>
@@ -41,7 +41,7 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
             variant="danger"
             size="kid-xl"
             onClick={onConfirm}
-            className="min-h-[96px] min-w-[200px] rounded-3xl border-4 border-rose-700 text-[26px]"
+            className="min-h-[136px] min-w-[220px] rounded-3xl border-4 border-rose-700 text-[28px]"
           >
             Ya, Keluar
           </Button>

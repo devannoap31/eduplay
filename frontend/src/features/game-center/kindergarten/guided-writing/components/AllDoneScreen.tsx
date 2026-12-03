@@ -48,7 +48,7 @@ export const AllDoneScreen: React.FC<AllDoneScreenProps> = ({ totalStudents, onR
           size="kid-xl"
           onClick={onReset}
           aria-label="Reset daftar murid"
-          className="min-h-[108px] min-w-[320px] gap-4 rounded-[36px] border-6 px-12 text-[36px]"
+          className="min-h-[136px] min-w-[340px] gap-4 rounded-[36px] border-6 px-12 text-[36px]"
         >
           <RotateCcw className="h-9 w-9 stroke-[2.8]" />
           <span>Reset</span>

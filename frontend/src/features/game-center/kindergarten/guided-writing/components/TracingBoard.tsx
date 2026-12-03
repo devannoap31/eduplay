@@ -478,7 +478,7 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
     if (isPalmContact(e)) return;
 
     const pt = toLocalPoint(e.clientX, e.clientY);
-    if (!pt) return;
+    if (!pt || !isPointAllowed(pt.x, pt.y)) return;
 
     activePointerIdRef.current = e.pointerId;
     try {
@@ -487,18 +487,14 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
       // Ignore if pointer capture is unavailable
     }
 
-    if (isPointAllowed(pt.x, pt.y)) {
-      if (startTimeRef.current === null) {
-        startTimeRef.current = performance.now();
-      }
-      strokeCountRef.current += 1;
-      onValidStrokeStart?.();
-      prevPointRef.current = null;
-      processSegmentTo(pt);
-      checkCompletion();
-    } else {
-      prevPointRef.current = null;
+    if (startTimeRef.current === null) {
+      startTimeRef.current = performance.now();
     }
+    strokeCountRef.current += 1;
+    onValidStrokeStart?.();
+    prevPointRef.current = null;
+    processSegmentTo(pt);
+    checkCompletion();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -518,9 +514,6 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
       if (isPointAllowed(pt.x, pt.y)) {
         if (startTimeRef.current === null) {
           startTimeRef.current = performance.now();
-        }
-        if (prevPointRef.current === null && !touchedAllowed) {
-          strokeCountRef.current += 1;
         }
         touchedAllowed = true;
       }
@@ -562,6 +555,7 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
+        onDragStart={(e) => e.preventDefault()}
         onContextMenu={(e) => e.preventDefault()}
         className="relative select-none"
         style={{
