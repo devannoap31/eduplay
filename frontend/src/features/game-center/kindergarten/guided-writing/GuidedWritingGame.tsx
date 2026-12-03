@@ -6,12 +6,18 @@ import {
   GuidedWritingSettings,
   Student,
 } from './types';
-import { GUIDED_WRITING_ASSETS, getAllInitialAssetUrls, preloadImages } from './assets';
+import {
+  GUIDED_WRITING_ASSETS,
+  getAllInitialAssetUrls,
+  getNumberAssetUrls,
+  preloadImages,
+} from './assets';
 import { STORAGE_KEYS } from './constants';
 import { audioManager } from './audio/AudioManager';
 import { studentService } from './services/studentService';
 import {
   createNumberBag,
+  drawNextNumber,
   loadFromStorage,
   removeFromStorage,
   saveToStorage,
@@ -21,6 +27,9 @@ import { HudBar } from './components/HudBar';
 import { SettingsModal } from './components/SettingsModal';
 import { StudentListModal } from './components/StudentListModal';
 import { ExitConfirmModal } from './components/ExitConfirmModal';
+import { MenuScreen } from './components/MenuScreen';
+import { StudentPickScreen } from './components/StudentPickScreen';
+import { ReadyScreen } from './components/ReadyScreen';
 import './guided-writing.css';
 
 interface PersistedSessionState {
@@ -59,11 +68,12 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
     return saved?.completedStudentIds ?? [];
   });
   const [currentStudent, setCurrentStudent] = useState<Student | null>(null);
-  const [, setNumberBag] = useState<number[]>(() => {
+  const [currentNumber, setCurrentNumber] = useState<number>(1);
+  const [numberBag, setNumberBag] = useState<number[]>(() => {
     const saved = loadFromStorage<PersistedSessionState>(STORAGE_KEYS.SESSION_STATE);
     return saved?.numberBag?.length ? saved.numberBag : createNumberBag(1, 10);
   });
-  const [, setLastNumber] = useState<number | null>(() => {
+  const [lastNumber, setLastNumber] = useState<number | null>(() => {
     const saved = loadFromStorage<PersistedSessionState>(STORAGE_KEYS.SESSION_STATE);
     return saved?.lastNumber ?? null;
   });
@@ -130,6 +140,65 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
     }
   }, [onExit, routerFallbackExit]);
 
+  const handleRetryLoadStudents = useCallback(() => {
+    setStudentsLoading(true);
+    setStudentsError(null);
+    studentService
+      .getStudents('tk-default')
+      .then((data) => {
+        setStudents(data);
+        setStudentsError(null);
+      })
+      .catch(() => {
+        setStudentsError('Gagal memuat daftar murid. Silakan coba lagi.');
+      })
+      .finally(() => {
+        setStudentsLoading(false);
+      });
+  }, []);
+
+  const prepareQuestionForStudent = useCallback(
+    async (student: Student, bagToUse: number[], prevNum: number | null) => {
+      const drawn = drawNextNumber(bagToUse, prevNum);
+      setCurrentStudent(student);
+      setCurrentNumber(drawn.nextNumber);
+      setNumberBag(drawn.remainingBag);
+      setLastNumber(drawn.nextNumber);
+      saveToStorage<PersistedSessionState>(STORAGE_KEYS.SESSION_STATE, {
+        completedStudentIds,
+        numberBag: drawn.remainingBag,
+        lastNumber: drawn.nextNumber,
+      });
+      await preloadImages(getNumberAssetUrls(drawn.nextNumber));
+      setScreen('ready');
+    },
+    [completedStudentIds],
+  );
+
+  const handleSelectArabicNumbers = useCallback(() => {
+    audioManager.playSfx('tap');
+    audioManager.startMusic();
+    if (students.length > 0 && completedStudentIds.length >= students.length) {
+      setScreen('allDone');
+      return;
+    }
+    setScreen('studentPick');
+  }, [completedStudentIds.length, students.length]);
+
+  const handleSelectInitialStudent = useCallback(
+    (student: Student) => {
+      audioManager.playSfx('tap');
+      void prepareQuestionForStudent(student, numberBag, lastNumber);
+    },
+    [lastNumber, numberBag, prepareQuestionForStudent],
+  );
+
+  const handleStartQuestion = useCallback(async () => {
+    audioManager.playSfx('tap');
+    await preloadImages(getNumberAssetUrls(currentNumber));
+    setScreen('question');
+  }, [currentNumber]);
+
   const bindRouterExit = useCallback((fn: () => void) => {
     setRouterFallbackExit(() => fn);
   }, []);
@@ -147,12 +216,35 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
       />
 
       <main className="relative h-full w-full">
-        <div className="flex h-full w-full items-center justify-center pt-20 text-white">
-          <p className="rounded-3xl bg-slate-900/40 px-8 py-4 text-3xl font-bold">
-            Layar aktif: {screen} ({studentsLoading ? 'memuat...' : `${students.length} murid`}
-            {studentsError ? ` - ${studentsError}` : ''})
-          </p>
-        </div>
+        {screen === 'menu' && (
+          <MenuScreen
+            onSelectArabicNumbers={handleSelectArabicNumbers}
+            onComingSoonClick={() => audioManager.playSfx('comingSoon')}
+          />
+        )}
+
+        {screen === 'studentPick' && (
+          <StudentPickScreen
+            students={students}
+            completedStudentIds={completedStudentIds}
+            loading={studentsLoading}
+            error={studentsError}
+            onRetryLoad={handleRetryLoadStudents}
+            onSelectStudent={handleSelectInitialStudent}
+          />
+        )}
+
+        {screen === 'ready' && currentStudent && (
+          <ReadyScreen student={currentStudent} onStart={() => void handleStartQuestion()} />
+        )}
+
+        {screen === 'question' && currentStudent && (
+          <div className="flex h-full w-full items-center justify-center pt-20 text-white">
+            <p className="rounded-3xl bg-slate-900/40 px-8 py-4 text-3xl font-bold">
+              Soal Angka {currentNumber} untuk {currentStudent.name}
+            </p>
+          </div>
+        )}
       </main>
 
       <ExitConfirmModal
