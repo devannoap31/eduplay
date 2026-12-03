@@ -15,6 +15,11 @@ const PREVIEW_ASSETS = {
     'guided-writing',
     'properti/menu-guidedwriting-angka.webp',
   ),
+  plaqueLetters: getGameAssetUrl(
+    'kindergarten',
+    'guided-writing',
+    'properti/menu-guidedwriting-huruf.webp',
+  ),
   bubbleBlue: getGameAssetUrl('kindergarten', 'number-rush', 'bubble_blue.png'),
   bubbleGreen: getGameAssetUrl('kindergarten', 'number-rush', 'bubble_green.png'),
   bubblePink: getGameAssetUrl('kindergarten', 'number-rush', 'bubble_pink.png'),
@@ -74,13 +79,21 @@ export const KindergartenCardArt: React.FC<KindergartenCardArtProps> = ({ slug }
 
     case 'guided-writing':
       return (
-        <div className="relative w-full h-full flex items-center justify-center bg-gradient-to-b from-[#E5F7FF] via-[#CBEFFF] to-[#A4DFFB]">
-          <img
-            src={PREVIEW_ASSETS.plaqueNumbers}
-            alt=""
-            draggable={false}
-            className="w-28 h-28 md:w-36 md:h-36 2xl:w-48 2xl:h-48 object-contain drop-shadow-[0_6px_12px_rgba(12,74,110,0.28)]"
-          />
+        <div className="relative w-full h-full flex items-center justify-center bg-gradient-to-b from-[#E5F7FF] via-[#CBEFFF] to-[#A4DFFB] overflow-hidden">
+          <div className="flex items-center justify-center -space-x-8 md:-space-x-10 2xl:-space-x-12">
+            <img
+              src={PREVIEW_ASSETS.plaqueLetters}
+              alt="Huruf Hijaiyah"
+              draggable={false}
+              className="w-36 h-36 md:w-44 md:h-44 2xl:w-64 2xl:h-64 scale-125 -rotate-3 object-contain drop-shadow-[0_8px_14px_rgba(12,74,110,0.3)]"
+            />
+            <img
+              src={PREVIEW_ASSETS.plaqueNumbers}
+              alt="Angka Arab"
+              draggable={false}
+              className="w-36 h-36 md:w-44 md:h-44 2xl:w-64 2xl:h-64 scale-125 rotate-3 object-contain drop-shadow-[0_8px_14px_rgba(12,74,110,0.3)]"
+            />
+          </div>
         </div>
       );
 
