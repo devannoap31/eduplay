@@ -79,13 +79,21 @@ export const KindergartenCardArt: React.FC<KindergartenCardArtProps> = ({ slug }
 
     case 'guided-writing':
       return (
-        <div className="relative w-full h-full flex items-center justify-center bg-gradient-to-b from-[#E5F7FF] via-[#CBEFFF] to-[#A4DFFB]">
-          <img
-            src={PREVIEW_ASSETS.plaqueNumbers}
-            alt=""
-            draggable={false}
-            className="w-28 h-28 md:w-36 md:h-36 2xl:w-48 2xl:h-48 object-contain drop-shadow-[0_6px_12px_rgba(12,74,110,0.28)]"
-          />
+        <div className="relative w-full h-full flex items-center justify-center bg-gradient-to-b from-[#E5F7FF] via-[#CBEFFF] to-[#A4DFFB] overflow-hidden">
+          <div className="flex items-center justify-center -space-x-8 md:-space-x-10 2xl:-space-x-12">
+            <img
+              src={PREVIEW_ASSETS.plaqueLetters}
+              alt="Huruf Hijaiyah"
+              draggable={false}
+              className="w-36 h-36 md:w-44 md:h-44 2xl:w-64 2xl:h-64 scale-125 -rotate-3 object-contain drop-shadow-[0_8px_14px_rgba(12,74,110,0.3)]"
+            />
+            <img
+              src={PREVIEW_ASSETS.plaqueNumbers}
+              alt="Angka Arab"
+              draggable={false}
+              className="w-36 h-36 md:w-44 md:h-44 2xl:w-64 2xl:h-64 scale-125 rotate-3 object-contain drop-shadow-[0_8px_14px_rgba(12,74,110,0.3)]"
+            />
+          </div>
         </div>
       );
 
@@ -121,13 +129,18 @@ export const KindergartenCardArt: React.FC<KindergartenCardArtProps> = ({ slug }
 
     case 'trace-it':
       return (
-        <div className="relative w-full h-full flex items-center justify-center bg-gradient-to-b from-[#F5E8FF] via-[#E9D5FF] to-[#D8B4FE]">
-          <img
-            src={PREVIEW_ASSETS.plaqueLetters}
-            alt=""
-            draggable={false}
-            className="w-28 h-28 md:w-36 md:h-36 2xl:w-48 2xl:h-48 object-contain drop-shadow-[0_6px_12px_rgba(88,28,135,0.25)]"
-          />
+        <div className="relative w-full h-full flex items-center justify-center gap-3 md:gap-4 px-4 bg-gradient-to-b from-[#F5E8FF] via-[#E9D5FF] to-[#D8B4FE]">
+          <div className="flex items-center gap-2.5 md:gap-3 px-5 py-3 2xl:px-7 2xl:py-4 rounded-2xl bg-[#FFFDF9] border-4 border-dashed border-[#9333EA] shadow-[0_6px_0_#7E22CE]">
+            <span className="font-kid-display text-3xl md:text-4xl 2xl:text-6xl font-bold text-[#7E22CE]">
+              A
+            </span>
+            <span className="font-kid-display text-3xl md:text-4xl 2xl:text-6xl font-bold text-[#EC4899]">
+              B
+            </span>
+            <span className="font-kid-display text-3xl md:text-4xl 2xl:text-6xl font-bold text-[#0EA5E9]">
+              1
+            </span>
+          </div>
         </div>
       );
 

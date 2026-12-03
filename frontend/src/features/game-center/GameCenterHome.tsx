@@ -238,12 +238,12 @@ export const GameCenterHome: React.FC = () => {
                       draggable={false}
                       className="absolute inset-0 w-full h-full object-contain drop-shadow-[0_4px_8px_rgba(12,74,110,0.28)]"
                     />
-                    <span className="relative z-10 inline-flex items-center gap-2 font-kid-display text-white font-bold text-lg sm:text-xl 2xl:text-3xl drop-shadow-[0_2px_3px_rgba(0,0,0,0.55)]">
+                    <span className="relative z-10 inline-flex items-center justify-center gap-1 pr-2 pb-[3%] font-kid-display text-white font-bold text-lg sm:text-xl 2xl:text-3xl drop-shadow-[0_2px_3px_rgba(0,0,0,0.55)]">
                       <img
                         src={OCEAN_THEME_ASSETS.playGlyph}
                         alt=""
                         draggable={false}
-                        className="w-4 h-4 sm:w-5 sm:h-5 2xl:w-7 2xl:h-7 object-contain"
+                        className="-mx-3 sm:-mx-3.5 2xl:-mx-5 w-12 h-12 sm:w-14 sm:h-14 2xl:w-20 2xl:h-20 object-contain"
                       />
                       <span>Main!</span>
                     </span>
