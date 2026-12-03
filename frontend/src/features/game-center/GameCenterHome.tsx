@@ -48,14 +48,19 @@ const CARD_PALETTES: Record<string, CardPalette> = {
     bottomShadow: 'shadow-[0_10px_0_#15803D]',
     titleColor: 'text-[#0F3D5E]',
   },
-  'trace-it': {
-    shellBorder: 'border-[#A855F7]',
-    bottomShadow: 'shadow-[0_10px_0_#7E22CE]',
-    titleColor: 'text-[#0F3D5E]',
-  },
   'number-rush': {
     shellBorder: 'border-[#38BDF8]',
     bottomShadow: 'shadow-[0_10px_0_#0284C7]',
+    titleColor: 'text-[#0F3D5E]',
+  },
+  mathquest: {
+    shellBorder: 'border-[#6366F1]',
+    bottomShadow: 'shadow-[0_10px_0_#4338CA]',
+    titleColor: 'text-[#0F3D5E]',
+  },
+  'monster-tavern': {
+    shellBorder: 'border-[#D97706]',
+    bottomShadow: 'shadow-[0_10px_0_#92400E]',
     titleColor: 'text-[#0F3D5E]',
   },
 };
@@ -65,8 +70,9 @@ const KID_FRIENDLY_SUMMARIES: Record<string, string> = {
   'picture-word-match': 'Cocokkan gambar hewan & benda',
   'guided-writing': 'Tulis angka 1–10 dan huruf Arab',
   'sort-it': 'Kelompokkan bentuk dan warna',
-  'trace-it': 'Tebalkan huruf A–Z dan angka',
   'number-rush': 'Tembak gelembung angka dari kapal',
+  mathquest: 'Jawab soal berhitung & bantu ksatria',
+  'monster-tavern': 'Racik pesanan monster sesuai angka',
 };
 
 export const GameCenterHome: React.FC = () => {
@@ -193,10 +199,10 @@ export const GameCenterHome: React.FC = () => {
           </div>
         </header>
 
-        {/* 6 Ocean Game Portal Cards */}
+        {/* Ocean Game Portal Cards */}
         <div
           ref={gridRef}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6 lg:gap-7 2xl:gap-10"
+          className="flex flex-wrap justify-center gap-5 md:gap-6 lg:gap-7 2xl:gap-10"
         >
           {games.map(({ definition }) => {
             const palette =
@@ -210,7 +216,7 @@ export const GameCenterHome: React.FC = () => {
                 to={`/game-center/play/${definition.slug}`}
                 onClick={() => handleStartGame(definition.slug)}
                 data-testid={`game-card-${definition.slug}`}
-                className={`ocean-game-card group bg-[#FFFDF7] rounded-[2rem] p-3.5 md:p-4 2xl:p-6 border-4 ${palette.shellBorder} ${palette.bottomShadow} flex flex-col justify-between transition-transform duration-150 hover:-translate-y-1.5 active:translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300`}
+                className={`ocean-game-card group w-full sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1.2rem)] bg-[#FFFDF7] rounded-[2rem] p-3.5 md:p-4 2xl:p-6 border-4 ${palette.shellBorder} ${palette.bottomShadow} flex flex-col justify-between transition-transform duration-150 hover:-translate-y-1.5 active:translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300`}
               >
                 {/* Framed Illustration Window */}
                 <div className="w-full h-36 sm:h-40 lg:h-44 2xl:h-64 rounded-[1.4rem] overflow-hidden border-2 border-[#BAE6FD] shadow-inner">

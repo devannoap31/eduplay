@@ -53,8 +53,8 @@ const SPOTLIGHTS: ActivitySpotlight[] = [
   {
     slug: 'guided-writing',
     to: '/game-center/play/guided-writing',
-    title: 'Menulis & Menebalkan',
-    subtitle: 'Belajar menulis angka dan huruf dengan jari atau stylus',
+    title: 'Belajar Menulis',
+    subtitle: 'Berlatih menulis angka dan huruf Arab dengan jari atau stylus',
     borderClass: 'border-[#FB7185]',
     shadowClass: 'shadow-[0_10px_0_#E11D48]',
     artBgClass: 'from-[#FFE4EC] to-[#FECDD3]',
@@ -266,7 +266,7 @@ export const LandingPage: React.FC = () => {
               </div>
 
               <p className="mt-3 text-center font-kid-display text-lg sm:text-xl 2xl:text-3xl font-bold text-[#0C4A6E]">
-                6 Permainan Seru Siap Dimainkan!
+                7 Permainan Seru Siap Dimainkan!
               </p>
             </div>
           </div>

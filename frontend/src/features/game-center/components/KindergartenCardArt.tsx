@@ -15,11 +15,6 @@ const PREVIEW_ASSETS = {
     'guided-writing',
     'properti/menu-guidedwriting-angka.webp',
   ),
-  plaqueLetters: getGameAssetUrl(
-    'kindergarten',
-    'guided-writing',
-    'properti/menu-guidedwriting-huruf.webp',
-  ),
   bubbleBlue: getGameAssetUrl('kindergarten', 'number-rush', 'bubble_blue.png'),
   bubbleGreen: getGameAssetUrl('kindergarten', 'number-rush', 'bubble_green.png'),
   bubblePink: getGameAssetUrl('kindergarten', 'number-rush', 'bubble_pink.png'),
@@ -119,15 +114,52 @@ export const KindergartenCardArt: React.FC<KindergartenCardArtProps> = ({ slug }
         </div>
       );
 
-    case 'trace-it':
+    case 'mathquest':
       return (
-        <div className="relative w-full h-full flex items-center justify-center bg-gradient-to-b from-[#F5E8FF] via-[#E9D5FF] to-[#D8B4FE]">
+        <div className="relative w-full h-full flex items-center justify-center gap-3 md:gap-4 px-4 bg-gradient-to-b from-[#172554] via-[#1E3A8A] to-[#0F172A]">
           <img
-            src={PREVIEW_ASSETS.plaqueLetters}
+            src="/standalone/mathquest/assets/sprites/icons/Icon_05.png"
             alt=""
             draggable={false}
-            className="w-28 h-28 md:w-36 md:h-36 2xl:w-48 2xl:h-48 object-contain drop-shadow-[0_6px_12px_rgba(88,28,135,0.25)]"
+            style={{ imageRendering: 'pixelated' }}
+            className="w-16 h-16 md:w-20 md:h-20 2xl:w-28 2xl:h-28 object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)]"
           />
+          <div className="px-3.5 py-2 rounded-2xl bg-[#091526]/90 border-2 border-[#38BDF8] shadow-md text-center">
+            <span className="block font-kid-display text-lg md:text-xl 2xl:text-3xl font-bold text-[#FDE047]">
+              2 + 3 = ?
+            </span>
+          </div>
+          <img
+            src="/standalone/mathquest/assets/sprites/icons/Icon_03.png"
+            alt=""
+            draggable={false}
+            style={{ imageRendering: 'pixelated' }}
+            className="w-12 h-12 md:w-14 md:h-14 2xl:w-20 2xl:h-20 object-contain drop-shadow-md"
+          />
+        </div>
+      );
+
+    case 'monster-tavern':
+      return (
+        <div className="relative w-full h-full flex items-center justify-center gap-3 md:gap-4 px-4 bg-gradient-to-b from-[#503527] via-[#3A241A] to-[#211713]">
+          <div
+            aria-hidden="true"
+            style={{
+              backgroundImage: 'url(/standalone/monster-tavern/sprites/orc-idle.png)',
+              backgroundSize: '600% 100%',
+              backgroundPosition: '0% 50%',
+              imageRendering: 'pixelated',
+            }}
+            className="w-24 h-24 md:w-28 md:h-28 2xl:w-36 2xl:h-36 shrink-0 scale-125"
+          />
+          <div className="px-3.5 py-2 rounded-2xl bg-[#FFF3D4] border-2 border-[#D97706] shadow-md text-center">
+            <span className="block text-xl md:text-2xl 2xl:text-4xl leading-none">
+              🍎 🧀 🧪
+            </span>
+            <span className="block mt-1 font-kid-display text-xs md:text-sm 2xl:text-xl font-bold text-[#78350F]">
+              Order!
+            </span>
+          </div>
         </div>
       );
 

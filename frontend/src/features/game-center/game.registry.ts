@@ -4,8 +4,9 @@ import { NumberOrderingGame } from './kindergarten/number-ordering/NumberOrderin
 import { PictureWordMatchGame } from './kindergarten/picture-word-match/PictureWordMatchGame';
 import { GuidedWritingGame } from './kindergarten/guided-writing/GuidedWritingGame';
 import { SortItGame } from './kindergarten/sort-it/SortItGame';
-import { TraceItGame } from './kindergarten/trace-it/TraceItGame';
 import { NumberRushGame } from './kindergarten/number-rush/NumberRushGame';
+import { MathQuestGame } from './standalone/MathQuestGame';
+import { MonsterTavernGame } from './standalone/MonsterTavernGame';
 
 export interface RegisteredGame {
   definition: GameDefinition;
@@ -57,17 +58,6 @@ export const GAME_REGISTRY: Record<string, RegisteredGame> = {
     },
     component: SortItGame,
   },
-  'trace-it': {
-    definition: {
-      slug: 'trace-it',
-      title: 'Tebalkan Huruf & Angka',
-      category: 'Literasi & Numerasi',
-      stage: 'TK',
-      description: 'Menebalkan huruf Latin A-Z dan angka dengan panduan titik-titik.',
-      supportedModes: ['INDIVIDUAL', 'COOPERATIVE'],
-    },
-    component: TraceItGame,
-  },
   'number-rush': {
     definition: {
       slug: 'number-rush',
@@ -78,6 +68,28 @@ export const GAME_REGISTRY: Record<string, RegisteredGame> = {
       supportedModes: ['INDIVIDUAL', 'COOPERATIVE', 'TEAM_BATTLE'],
     },
     component: NumberRushGame,
+  },
+  mathquest: {
+    definition: {
+      slug: 'mathquest',
+      title: 'MathQuest: Kingdom Siege',
+      category: 'Matematika',
+      stage: 'TK',
+      description: 'Pimpin Ksatria Biru, jawab soal berhitung, dan rebut kembali kerajaan.',
+      supportedModes: ['INDIVIDUAL'],
+    },
+    component: MathQuestGame,
+  },
+  'monster-tavern': {
+    definition: {
+      slug: 'monster-tavern',
+      title: 'Monster Tavern',
+      category: 'Matematika & Logika',
+      stage: 'TK',
+      description: 'Layani monster lucu dan racik pesanan mereka sesuai angka & cerita.',
+      supportedModes: ['INDIVIDUAL'],
+    },
+    component: MonsterTavernGame,
   },
 };
 
