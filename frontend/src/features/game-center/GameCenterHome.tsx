@@ -202,13 +202,15 @@ export const GameCenterHome: React.FC = () => {
         {/* Ocean Game Portal Cards */}
         <div
           ref={gridRef}
-          className="flex flex-wrap justify-center gap-5 md:gap-6 lg:gap-7 2xl:gap-10"
+          className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5 md:gap-6 lg:gap-7 2xl:gap-10"
         >
-          {games.map(({ definition }) => {
+          {games.map(({ definition }, idx) => {
             const palette =
               CARD_PALETTES[definition.slug] ?? CARD_PALETTES['number-ordering'];
             const shortSummary =
               KID_FRIENDLY_SUMMARIES[definition.slug] ?? definition.description;
+            const centerLastSingle =
+              idx === games.length - 1 && games.length % 3 === 1 ? 'md:col-start-2' : '';
 
             return (
               <Link
@@ -216,7 +218,7 @@ export const GameCenterHome: React.FC = () => {
                 to={`/game-center/play/${definition.slug}`}
                 onClick={() => handleStartGame(definition.slug)}
                 data-testid={`game-card-${definition.slug}`}
-                className={`ocean-game-card group w-full sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1.2rem)] bg-[#FFFDF7] rounded-[2rem] p-3.5 md:p-4 2xl:p-6 border-4 ${palette.shellBorder} ${palette.bottomShadow} flex flex-col justify-between transition-transform duration-150 hover:-translate-y-1.5 active:translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300`}
+                className={`ocean-game-card group bg-[#FFFDF7] rounded-[2rem] p-3.5 md:p-4 2xl:p-6 border-4 ${palette.shellBorder} ${palette.bottomShadow} flex flex-col justify-between transition-transform duration-150 hover:-translate-y-1.5 active:translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300 ${centerLastSingle}`}
               >
                 {/* Framed Illustration Window */}
                 <div className="w-full h-36 sm:h-40 lg:h-44 2xl:h-64 rounded-[1.4rem] overflow-hidden border-2 border-[#BAE6FD] shadow-inner">
