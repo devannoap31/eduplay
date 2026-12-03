@@ -5,6 +5,7 @@ import {
   GuidedWritingScreen,
   GuidedWritingSettings,
   Student,
+  TracingMetrics,
 } from './types';
 import {
   GUIDED_WRITING_ASSETS,
@@ -15,6 +16,7 @@ import {
 import { STORAGE_KEYS } from './constants';
 import { audioManager } from './audio/AudioManager';
 import { studentService } from './services/studentService';
+import { guidedWritingService } from './services/guidedWritingService';
 import {
   createNumberBag,
   drawNextNumber,
@@ -30,6 +32,7 @@ import { ExitConfirmModal } from './components/ExitConfirmModal';
 import { MenuScreen } from './components/MenuScreen';
 import { StudentPickScreen } from './components/StudentPickScreen';
 import { ReadyScreen } from './components/ReadyScreen';
+import { QuestionScreen } from './components/QuestionScreen';
 import './guided-writing.css';
 
 interface PersistedSessionState {
@@ -199,6 +202,25 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
     setScreen('question');
   }, [currentNumber]);
 
+  const handleQuestionComplete = useCallback(
+    (metrics: TracingMetrics) => {
+      if (!currentStudent) return;
+      audioManager.playSfx('complete');
+      void guidedWritingService.submitResult({
+        studentId: currentStudent.id,
+        mode: 'angka',
+        itemKey: `angka-${currentNumber}`,
+        completed: true,
+        durationMs: metrics.durationMs,
+        strokeCount: metrics.strokeCount,
+        coverage: metrics.coverage,
+        finishedAt: new Date().toISOString(),
+      });
+      setScreen('reward');
+    },
+    [currentNumber, currentStudent],
+  );
+
   const bindRouterExit = useCallback((fn: () => void) => {
     setRouterFallbackExit(() => fn);
   }, []);
@@ -238,12 +260,14 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
           <ReadyScreen student={currentStudent} onStart={() => void handleStartQuestion()} />
         )}
 
-        {screen === 'question' && currentStudent && (
-          <div className="flex h-full w-full items-center justify-center pt-20 text-white">
-            <p className="rounded-3xl bg-slate-900/40 px-8 py-4 text-3xl font-bold">
-              Soal Angka {currentNumber} untuk {currentStudent.name}
-            </p>
-          </div>
+        {(screen === 'question' || screen === 'reward') && currentStudent && (
+          <QuestionScreen
+            student={currentStudent}
+            number={currentNumber}
+            isLocked={screen !== 'question'}
+            onComplete={handleQuestionComplete}
+            onValidStrokeStart={() => audioManager.playSfx('tap')}
+          />
         )}
       </main>
 
