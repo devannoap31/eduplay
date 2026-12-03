@@ -24,26 +24,28 @@ export const QuestionScreen: React.FC<QuestionScreenProps> = ({
   if (!entry) return null;
 
   return (
-    <div className="gw-screen-enter relative flex h-full w-full items-center justify-center pt-20">
-      {/* Info murid aktif di pojok kiri bawah */}
-      <div className="pointer-events-none absolute bottom-8 left-10 flex items-center gap-4 rounded-[32px] border-4 border-white/85 bg-white/85 px-6 py-4 shadow-xl">
-        <img
-          src={avatarUrl}
-          alt={student.name}
-          draggable={false}
-          className="h-20 w-20 object-contain"
-        />
-        <div className="pr-2">
-          <span className="block text-[18px] font-bold tracking-wide text-amber-700 uppercase">
+    <div className="gw-screen-enter relative flex flex-1 w-full items-center justify-center px-6 pb-4">
+      {/* Info murid aktif di pojok kiri bawah — ringkas & proporsional */}
+      <div className="pointer-events-none absolute bottom-5 left-5 flex items-center gap-2.5 rounded-[22px] border-3 border-white/85 bg-white/90 px-3.5 py-2 shadow-lg lg:bottom-6 lg:left-7 lg:px-4">
+        <div className="flex h-11 w-11 items-center justify-center overflow-hidden lg:h-14 lg:w-14">
+          <img
+            src={avatarUrl}
+            alt={student.name}
+            draggable={false}
+            className="h-[62px] w-[62px] max-w-none shrink-0 object-contain lg:h-[78px] lg:w-[78px]"
+          />
+        </div>
+        <div className="pr-1.5">
+          <span className="block text-[10px] font-bold tracking-wide text-amber-700 uppercase lg:text-xs">
             Giliran
           </span>
-          <span className="gw-font-latin block text-[30px] font-bold text-indigo-950">
+          <span className="gw-font-latin block text-base font-bold text-indigo-950 lg:text-xl">
             {student.name}
           </span>
         </div>
       </div>
 
-      {/* Papan Kerang Utama di Tengah */}
+      {/* Papan Kerang Utama di Tengah — diperbesar agar leluasa menulis */}
       <TracingBoard
         key={`${student.id}-${number}`}
         number={number}
@@ -52,13 +54,13 @@ export const QuestionScreen: React.FC<QuestionScreenProps> = ({
         onValidStrokeStart={onValidStrokeStart}
       />
 
-      {/* Panel Petunjuk di Pojok Kanan Bawah */}
+      {/* Panel Petunjuk di Pojok Kanan Bawah — sedikit lebih kecil & seimbang */}
       <aside
         aria-label="Contoh dan nama angka Arab"
-        className="pointer-events-none absolute right-10 bottom-8 flex flex-col items-center gap-2"
+        className="pointer-events-none absolute right-5 bottom-5 flex flex-col items-center gap-0.5 lg:right-7 lg:bottom-6"
       >
         {/* frame-contoh berisi angka jadi (N.webp) */}
-        <div className="relative flex h-[230px] w-[230px] items-center justify-center">
+        <div className="relative flex h-[112px] w-[112px] items-center justify-center lg:h-[134px] lg:w-[134px] xl:h-[152px] xl:w-[152px]">
           <img
             src={GUIDED_WRITING_ASSETS.frameContoh}
             alt=""
@@ -70,12 +72,12 @@ export const QuestionScreen: React.FC<QuestionScreenProps> = ({
             src={entry.jadi}
             alt={`Contoh angka ${entry.arabLatin}`}
             draggable={false}
-            className="absolute h-[135px] w-[135px] object-contain drop-shadow"
+            className="absolute h-[66px] w-[66px] object-contain drop-shadow lg:h-[78px] lg:w-[78px] xl:h-[90px] xl:w-[90px]"
           />
         </div>
 
         {/* frame-nama memanjang di bawah frame-contoh */}
-        <div className="relative flex h-[112px] w-[320px] items-center justify-center">
+        <div className="relative flex h-[86px] w-[158px] items-center justify-center lg:h-[104px] lg:w-[190px] xl:h-[118px] xl:w-[216px]">
           <img
             src={GUIDED_WRITING_ASSETS.frameNama}
             alt=""
@@ -83,15 +85,15 @@ export const QuestionScreen: React.FC<QuestionScreenProps> = ({
             draggable={false}
             className="h-full w-full object-contain drop-shadow-xl"
           />
-          <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center leading-tight">
+          <div className="absolute inset-0 flex flex-col items-center justify-center px-4 text-center leading-tight">
             <span
               dir="rtl"
               lang="ar"
-              className="gw-font-arabic text-[34px] font-bold text-amber-950"
+              className="gw-font-arabic text-[18px] font-bold text-amber-950 lg:text-[22px] xl:text-[26px]"
             >
               {entry.arabName}
             </span>
-            <span className="gw-font-latin -mt-1 text-[20px] font-bold text-amber-800">
+            <span className="gw-font-latin -mt-0.5 text-[12px] font-bold text-amber-800 lg:text-[14px] xl:text-[16px]">
               {entry.arabLatin}
             </span>
           </div>

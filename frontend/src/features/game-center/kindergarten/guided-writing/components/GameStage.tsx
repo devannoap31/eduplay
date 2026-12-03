@@ -1,54 +1,30 @@
-import React, { useEffect, useState } from 'react';
-import { STAGE_HEIGHT, STAGE_WIDTH } from '../constants';
+import React from 'react';
 
 interface GameStageProps {
   backgroundUrl: string;
   children: React.ReactNode;
 }
 
-function computeStageScale(): number {
-  if (typeof window === 'undefined') return 1;
-  return Math.min(window.innerWidth / STAGE_WIDTH, window.innerHeight / STAGE_HEIGHT);
-}
-
 export const GameStage: React.FC<GameStageProps> = ({ backgroundUrl, children }) => {
-  const [scale, setScale] = useState<number>(computeStageScale);
-
-  useEffect(() => {
-    const handleResize = () => {
-      setScale(computeStageScale());
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center overflow-hidden bg-slate-950 select-none gw-font-latin"
-      style={{ touchAction: 'none' }}
+      className="fixed inset-0 z-40 overflow-x-hidden overflow-y-auto bg-sky-500 select-none gw-font-latin"
+      style={{ touchAction: 'pan-y' }}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div
-        className="relative overflow-hidden shadow-2xl"
-        style={{
-          width: `${STAGE_WIDTH}px`,
-          height: `${STAGE_HEIGHT}px`,
-          transform: `scale(${scale})`,
-          transformOrigin: 'center center',
-          flexShrink: 0,
-        }}
-      >
-        {backgroundUrl && (
-          <img
-            src={backgroundUrl}
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover select-none"
-          />
-        )}
-        <div className="relative z-10 h-full w-full">{children}</div>
-      </div>
+      {/* Background tetap full layar mengikuti ukuran viewport/IFP tanpa bar hitam */}
+      {backgroundUrl && (
+        <img
+          src={backgroundUrl}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="pointer-events-none fixed inset-0 z-0 h-full w-full object-cover select-none"
+        />
+      )}
+
+      {/* Konten operasional full layar & responsif (bisa scroll jika konten memanjang) */}
+      <div className="relative z-10 flex min-h-full w-full flex-col">{children}</div>
     </div>
   );
 };

@@ -13,6 +13,14 @@ interface TracingBoardProps {
 interface SamplePoint {
   x: number;
   y: number;
+  compId: number;
+}
+
+interface TapDotInfo {
+  cx: number;
+  cy: number;
+  fillRadius: number;
+  sampleIndices: number[];
 }
 
 interface CachedNumberMask {
@@ -20,6 +28,7 @@ interface CachedNumberMask {
   jadiImg: HTMLImageElement;
   allowedMask: Uint8Array;
   samplePoints: SamplePoint[];
+  tapDots: Map<number, TapDotInfo>;
   /** Spatial bucket grid for O(1) neighborhood sample lookup. */
   buckets: Map<number, number[]>;
   bucketCols: number;
@@ -45,7 +54,6 @@ function buildDilatedAllowedMask(alphaMask: Uint8Array, size: number, radius: nu
 
   const DIAG = 1.41421356;
 
-  // Forward pass
   for (let y = 0; y < size; y += 1) {
     const row = y * size;
     const prevRow = (y - 1) * size;
@@ -63,7 +71,6 @@ function buildDilatedAllowedMask(alphaMask: Uint8Array, size: number, radius: nu
     }
   }
 
-  // Backward pass
   for (let y = size - 1; y >= 0; y -= 1) {
     const row = y * size;
     const nextRow = (y + 1) * size;
@@ -86,6 +93,98 @@ function buildDilatedAllowedMask(alphaMask: Uint8Array, size: number, radius: nu
     allowed[i] = dist[i] <= radius ? 1 : 0;
   }
   return allowed;
+}
+
+interface ComponentStats {
+  id: number;
+  count: number;
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  sumX: number;
+  sumY: number;
+}
+
+function labelConnectedComponents(
+  alphaMask: Uint8Array,
+  size: number,
+): { compGrid: Int32Array; tapDots: Map<number, TapDotInfo> } {
+  const total = size * size;
+  const compGrid = new Int32Array(total);
+  const queue = new Int32Array(total);
+  const statsList: ComponentStats[] = [];
+  let nextId = 1;
+
+  for (let start = 0; start < total; start += 1) {
+    if (alphaMask[start] !== 1 || compGrid[start] !== 0) continue;
+
+    const id = nextId++;
+    let head = 0;
+    let tail = 0;
+    queue[tail++] = start;
+    compGrid[start] = id;
+
+    let count = 0;
+    let minX = size;
+    let minY = size;
+    let maxX = 0;
+    let maxY = 0;
+    let sumX = 0;
+    let sumY = 0;
+
+    while (head < tail) {
+      const idx = queue[head++];
+      const x = idx % size;
+      const y = (idx - x) / size;
+      count += 1;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+      sumX += x;
+      sumY += y;
+
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= size) continue;
+        for (let dx = -1; dx <= 1; dx += 1) {
+          if (dx === 0 && dy === 0) continue;
+          const nx = x + dx;
+          if (nx < 0 || nx >= size) continue;
+          const nIdx = ny * size + nx;
+          if (alphaMask[nIdx] === 1 && compGrid[nIdx] === 0) {
+            compGrid[nIdx] = id;
+            queue[tail++] = nIdx;
+          }
+        }
+      }
+    }
+
+    if (count >= 40) {
+      statsList.push({ id, count, minX, minY, maxX, maxY, sumX, sumY });
+    }
+  }
+
+  const tapDots = new Map<number, TapDotInfo>();
+  if (statsList.length >= 2) {
+    const maxCount = Math.max(...statsList.map((s) => s.count));
+    for (const st of statsList) {
+      if (st.count < maxCount * 0.45) {
+        const cx = st.sumX / st.count;
+        const cy = st.sumY / st.count;
+        const halfDiag = Math.hypot((st.maxX - st.minX) / 2, (st.maxY - st.minY) / 2);
+        tapDots.set(st.id, {
+          cx,
+          cy,
+          fillRadius: halfDiag + 26,
+          sampleIndices: [],
+        });
+      }
+    }
+  }
+
+  return { compGrid, tapDots };
 }
 
 function getOrBuildNumberMask(num: number): Promise<CachedNumberMask | null> {
@@ -123,6 +222,7 @@ function getOrBuildNumberMask(num: number): Promise<CachedNumberMask | null> {
       size,
       TRACING_CONFIG.TOUCH_TOLERANCE_PX,
     );
+    const { compGrid, tapDots } = labelConnectedComponents(alphaMask, size);
 
     const samplePoints: SamplePoint[] = [];
     const step = TRACING_CONFIG.SAMPLE_GRID_STEP_PX;
@@ -132,9 +232,17 @@ function getOrBuildNumberMask(num: number): Promise<CachedNumberMask | null> {
 
     for (let y = Math.floor(step / 2); y < size; y += step) {
       for (let x = Math.floor(step / 2); x < size; x += step) {
-        if (alphaMask[y * size + x] === 1) {
+        const pixelIdx = y * size + x;
+        if (alphaMask[pixelIdx] === 1) {
+          const compId = compGrid[pixelIdx];
           const sampleIdx = samplePoints.length;
-          samplePoints.push({ x, y });
+          samplePoints.push({ x, y, compId });
+
+          const dot = tapDots.get(compId);
+          if (dot) {
+            dot.sampleIndices.push(sampleIdx);
+          }
+
           const bx = Math.floor(x / cellSize);
           const by = Math.floor(y / cellSize);
           const bucketKey = by * bucketCols + bx;
@@ -148,7 +256,6 @@ function getOrBuildNumberMask(num: number): Promise<CachedNumberMask | null> {
       }
     }
 
-    // Release temporary offscreen canvas backing store
     offscreen.width = 0;
     offscreen.height = 0;
 
@@ -157,6 +264,7 @@ function getOrBuildNumberMask(num: number): Promise<CachedNumberMask | null> {
       jadiImg,
       allowedMask,
       samplePoints,
+      tapDots,
       buckets,
       bucketCols,
       cellSize,
@@ -174,9 +282,9 @@ function createBrushStamp(radius: number): HTMLCanvasElement {
   stamp.height = diameter;
   const ctx = stamp.getContext('2d');
   if (ctx) {
-    const grad = ctx.createRadialGradient(radius, radius, radius * 0.65, radius, radius, radius);
+    const grad = ctx.createRadialGradient(radius, radius, radius * 0.78, radius, radius, radius);
     grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-    grad.addColorStop(0.85, 'rgba(255, 255, 255, 0.92)');
+    grad.addColorStop(0.92, 'rgba(255, 255, 255, 0.96)');
     grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
@@ -199,6 +307,7 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
 
   const maskRef = useRef<CachedNumberMask | null>(null);
   const coveredRef = useRef<Uint8Array | null>(null);
+  const filledTapDotsRef = useRef<Set<number>>(new Set());
   const coveredCountRef = useRef(0);
   const dirtyRef = useRef(false);
   const activePointerIdRef = useRef<number | null>(null);
@@ -237,13 +346,13 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
     let active = true;
     const dpr = Math.min(window.devicePixelRatio || 1, TRACING_CONFIG.MAX_CANVAS_DPR);
 
-    // Reset refs for this mount/number
     completedRef.current = false;
     activePointerIdRef.current = null;
     prevPointRef.current = null;
     startTimeRef.current = null;
     strokeCountRef.current = 0;
     coveredCountRef.current = 0;
+    filledTapDotsRef.current = new Set();
     dirtyRef.current = false;
 
     const displayCanvas = displayCanvasRef.current;
@@ -344,46 +453,15 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
     return mask.allowedMask[iy * mask.size + ix] === 1;
   };
 
-  const stampBrushAt = (x: number, y: number) => {
+  const stampBrushAt = (x: number, y: number, customRadius?: number) => {
     const bCanvas = brushCanvasRef.current;
     const stamp = brushStampRef.current;
     if (!bCanvas || !stamp) return;
     const bCtx = bCanvas.getContext('2d');
     if (!bCtx) return;
-    const r = TRACING_CONFIG.BRUSH_RADIUS_PX;
+    const r = customRadius ?? TRACING_CONFIG.BRUSH_RADIUS_PX;
     bCtx.drawImage(stamp, x - r, y - r, r * 2, r * 2);
     dirtyRef.current = true;
-  };
-
-  const markCoverageNear = (x: number, y: number) => {
-    const mask = maskRef.current;
-    const covered = coveredRef.current;
-    if (!mask || !covered || mask.samplePoints.length === 0) return;
-
-    const r = TRACING_CONFIG.BRUSH_RADIUS_PX;
-    const rSq = r * r;
-    const bx = Math.floor(x / mask.cellSize);
-    const by = Math.floor(y / mask.cellSize);
-
-    for (let ny = by - 1; ny <= by + 1; ny += 1) {
-      if (ny < 0 || ny >= mask.bucketCols) continue;
-      for (let nx = bx - 1; nx <= bx + 1; nx += 1) {
-        if (nx < 0 || nx >= mask.bucketCols) continue;
-        const indices = mask.buckets.get(ny * mask.bucketCols + nx);
-        if (!indices) continue;
-        for (let k = 0; k < indices.length; k += 1) {
-          const idx = indices[k];
-          if (covered[idx] === 1) continue;
-          const pt = mask.samplePoints[idx];
-          const dx = pt.x - x;
-          const dy = pt.y - y;
-          if (dx * dx + dy * dy <= rSq) {
-            covered[idx] = 1;
-            coveredCountRef.current += 1;
-          }
-        }
-      }
-    }
   };
 
   const spawnSparkle = (x: number, y: number) => {
@@ -395,6 +473,59 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
     scheduleTimeout(() => {
       setSparkles((prev) => prev.filter((item) => item.id !== id));
     }, 480);
+  };
+
+  const markCoverageNear = (x: number, y: number) => {
+    const mask = maskRef.current;
+    const covered = coveredRef.current;
+    if (!mask || !covered || mask.samplePoints.length === 0) return;
+
+    const r = TRACING_CONFIG.BRUSH_RADIUS_PX;
+    const rSq = r * r;
+    const bx = Math.floor(x / mask.cellSize);
+    const by = Math.floor(y / mask.cellSize);
+    const touchedTapDotIds = new Set<number>();
+
+    for (let ny = by - 1; ny <= by + 1; ny += 1) {
+      if (ny < 0 || ny >= mask.bucketCols) continue;
+      for (let nx = bx - 1; nx <= bx + 1; nx += 1) {
+        if (nx < 0 || nx >= mask.bucketCols) continue;
+        const indices = mask.buckets.get(ny * mask.bucketCols + nx);
+        if (!indices) continue;
+        for (let k = 0; k < indices.length; k += 1) {
+          const idx = indices[k];
+          const pt = mask.samplePoints[idx];
+          const dx = pt.x - x;
+          const dy = pt.y - y;
+          if (dx * dx + dy * dy <= rSq) {
+            if (mask.tapDots.has(pt.compId)) {
+              touchedTapDotIds.add(pt.compId);
+            }
+            if (covered[idx] === 0) {
+              covered[idx] = 1;
+              coveredCountRef.current += 1;
+            }
+          }
+        }
+      }
+    }
+
+    // 1 ketukan saja untuk titik kecil (seperti titik pada angka 10)
+    touchedTapDotIds.forEach((compId) => {
+      if (filledTapDotsRef.current.has(compId)) return;
+      const dot = mask.tapDots.get(compId);
+      if (!dot) return;
+      filledTapDotsRef.current.add(compId);
+      stampBrushAt(dot.cx, dot.cy, dot.fillRadius);
+      for (let i = 0; i < dot.sampleIndices.length; i += 1) {
+        const sIdx = dot.sampleIndices[i];
+        if (covered[sIdx] === 0) {
+          covered[sIdx] = 1;
+          coveredCountRef.current += 1;
+        }
+      }
+      spawnSparkle(dot.cx, dot.cy);
+    });
   };
 
   const checkCompletion = () => {
@@ -543,7 +674,7 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
   return (
     <div className="relative flex flex-col items-center justify-center">
       {isDebug && (
-        <div className="mb-2 rounded-full bg-slate-900/80 px-5 py-1.5 text-[20px] font-bold text-emerald-300 shadow">
+        <div className="mb-2 rounded-full bg-slate-900/80 px-5 py-1.5 text-base font-bold text-emerald-300 shadow lg:text-lg">
           DEBUG Angka {number} • Coverage: {Math.round(debugCoverage * 100)}% (Target{' '}
           {Math.round(TRACING_CONFIG.COMPLETION_COVERAGE_THRESHOLD * 100)}%)
         </div>
@@ -559,8 +690,8 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
         onContextMenu={(e) => e.preventDefault()}
         className="relative select-none"
         style={{
-          width: `${boardSize}px`,
-          height: `${boardSize}px`,
+          width: 'clamp(420px, 73vh, 740px)',
+          height: 'clamp(420px, 73vh, 740px)',
           touchAction: 'none',
           userSelect: 'none',
         }}
@@ -600,7 +731,7 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
           }`}
         />
 
-        {/* Layer 3: Angka jadi penuh saat selesai + efek pop */}
+        {/* Layer 3: Angka jadi penuh saat selesai + efek zoom & kedut smooth */}
         {isCompleted && (
           <img
             src={entry.jadi}
@@ -625,8 +756,8 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
               <div
                 className="gw-reveal-sparkle absolute h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-full"
                 style={{
-                  left: `${sp.x}px`,
-                  top: `${sp.y}px`,
+                  left: `${(sp.x / boardSize) * 100}%`,
+                  top: `${(sp.y / boardSize) * 100}%`,
                   background:
                     'radial-gradient(circle, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 70%)',
                 }}
@@ -634,8 +765,8 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
               <div
                 className="gw-touch-glow absolute h-16 w-16 rounded-full"
                 style={{
-                  left: `${sp.x}px`,
-                  top: `${sp.y}px`,
+                  left: `${(sp.x / boardSize) * 100}%`,
+                  top: `${(sp.y / boardSize) * 100}%`,
                   background:
                     'radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(253,224,71,0.75) 45%, rgba(253,224,71,0) 75%)',
                 }}

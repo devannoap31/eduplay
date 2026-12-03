@@ -28,7 +28,6 @@ import {
 import { GameStage } from './components/GameStage';
 import { HudBar } from './components/HudBar';
 import { SettingsModal } from './components/SettingsModal';
-import { StudentListModal } from './components/StudentListModal';
 import { ExitConfirmModal } from './components/ExitConfirmModal';
 import { MenuScreen } from './components/MenuScreen';
 import { StudentPickScreen } from './components/StudentPickScreen';
@@ -65,6 +64,8 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
   const [routerFallbackExit, setRouterFallbackExit] = useState<(() => void) | null>(null);
 
   const [screen, setScreen] = useState<GuidedWritingScreen>('menu');
+  const [screenBeforeStudentList, setScreenBeforeStudentList] =
+    useState<GuidedWritingScreen>('menu');
   const [students, setStudents] = useState<Student[]>([]);
   const [studentsLoading, setStudentsLoading] = useState(true);
   const [studentsError, setStudentsError] = useState<string | null>(null);
@@ -91,7 +92,6 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
 
   const [isExitOpen, setIsExitOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isStudentListOpen, setIsStudentListOpen] = useState(false);
 
   useEffect(() => {
     void preloadImages(getAllInitialAssetUrls());
@@ -272,6 +272,39 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
     students,
   ]);
 
+  const handleOpenStudentListPage = useCallback(() => {
+    audioManager.playSfx('tap');
+    if (screen === 'studentList') {
+      setScreen(screenBeforeStudentList);
+      return;
+    }
+    setScreenBeforeStudentList(screen);
+    setScreen('studentList');
+  }, [screen, screenBeforeStudentList]);
+
+  const handleBackClick = useCallback(() => {
+    audioManager.playSfx('tap');
+    switch (screen) {
+      case 'studentList':
+        setScreen(screenBeforeStudentList);
+        break;
+      case 'question':
+      case 'reward':
+        setScreen(currentStudent ? 'ready' : 'studentPick');
+        break;
+      case 'ready':
+        setScreen('studentPick');
+        break;
+      case 'studentPick':
+      case 'allDone':
+        setScreen('menu');
+        break;
+      case 'menu':
+        setIsExitOpen(true);
+        break;
+    }
+  }, [currentStudent, screen, screenBeforeStudentList]);
+
   const bindRouterExit = useCallback((fn: () => void) => {
     setRouterFallbackExit(() => fn);
   }, []);
@@ -283,12 +316,13 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
       <HudBar
         musicEnabled={settings.musicEnabled}
         onHomeClick={() => setIsExitOpen(true)}
+        onBackClick={handleBackClick}
         onToggleMusic={() => handleUpdateSettings({ musicEnabled: !settings.musicEnabled })}
         onOpenSettings={() => setIsSettingsOpen(true)}
-        onOpenStudentList={() => setIsStudentListOpen(true)}
+        onOpenStudentList={handleOpenStudentListPage}
       />
 
-      <main className="relative h-full w-full">
+      <main className="relative flex flex-1 w-full flex-col">
         {screen === 'menu' && (
           <MenuScreen
             onSelectArabicNumbers={handleSelectArabicNumbers}
@@ -296,14 +330,17 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
           />
         )}
 
-        {screen === 'studentPick' && (
+        {(screen === 'studentPick' || screen === 'studentList') && (
           <StudentPickScreen
             students={students}
             completedStudentIds={completedStudentIds}
+            currentStudentId={currentStudent?.id ?? null}
+            isInfoOnly={screen === 'studentList'}
             loading={studentsLoading}
             error={studentsError}
             onRetryLoad={handleRetryLoadStudents}
             onSelectStudent={handleSelectInitialStudent}
+            onResetStudents={handleResetStudents}
           />
         )}
 
@@ -346,15 +383,6 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
         settings={settings}
         onClose={() => setIsSettingsOpen(false)}
         onUpdateSettings={handleUpdateSettings}
-        onResetStudents={handleResetStudents}
-      />
-
-      <StudentListModal
-        isOpen={isStudentListOpen}
-        students={students}
-        completedStudentIds={completedStudentIds}
-        currentStudentId={currentStudent?.id ?? null}
-        onClose={() => setIsStudentListOpen(false)}
       />
     </GameStage>
   );

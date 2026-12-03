@@ -16,26 +16,26 @@ export const TRACING_CONFIG = {
   ALPHA_THRESHOLD: 40,
   /** Jarak antar titik sampel (px dalam koordinat kanvas logika) untuk menghitung coverage. */
   SAMPLE_GRID_STEP_PX: 10,
-  /** Radius kuas pengungkapan (px dalam koordinat kanvas logika). */
-  BRUSH_RADIUS_PX: 34,
+  /** Radius kuas pengungkapan (px dalam koordinat kanvas logika) — pas memenuhi lebar garis angka. */
+  BRUSH_RADIUS_PX: 52,
   /** Toleransi jarak sentuh dari piksel buram angka agar jari anak tetap terasa responsif. */
-  TOUCH_TOLERANCE_PX: 28,
-  /** Ambang penyelesaian jejak (92% titik sampel tercakup dalam radius kuas). */
-  COMPLETION_COVERAGE_THRESHOLD: 0.92,
+  TOUCH_TOLERANCE_PX: 34,
+  /** Ambang penyelesaian jejak (90% titik sampel tercakup dalam radius kuas). */
+  COMPLETION_COVERAGE_THRESHOLD: 0.9,
   /** Jarak langkah interpolasi pointer agar tidak ada celah saat menarik jari cepat. */
   INTERPOLATION_STEP_PX: 6,
   /** Batas maksimum area kontak pointer (px) untuk menolak sentuhan telapak tangan. */
   PALM_REJECTION_MAX_CONTACT_PX: 110,
   /** Jeda antara penekanan selesai dan transisi ke overlay hadiah (ms). */
-  FINAL_POP_DURATION_MS: 850,
+  FINAL_POP_DURATION_MS: 1020,
   /** Batas jumlah kilau/glow sentuhan aktif di DOM agar tidak membebani render. */
   MAX_ACTIVE_SPARKLES: 10,
 } as const;
 
 export const REWARD_CONFIG = {
   STAR_COUNT: 5,
-  STAR_STAGGER_MS: 320,
-  NEXT_BUTTON_DELAY_AFTER_STARS_MS: 360,
+  STAR_STAGGER_MS: 165,
+  NEXT_BUTTON_DELAY_AFTER_STARS_MS: 220,
   /** Gunakan backdrop blur ringan; bisa dimatikan jika perangkat lambat (cadangan gelap tetap aktif). */
   USE_BACKDROP_BLUR: true,
   BACKDROP_BLUR_CLASS: 'backdrop-blur-sm',
@@ -49,17 +49,17 @@ export const STORAGE_KEYS = {
 
 /**
  * Kalibrasi posisi gambar angka jadi (N-*.webp) di atas kerang berjejak (N-garis.webp).
- * Semua angka memiliki dimensi asli 2048x2048, dengan penyesuaian halus x/y/w relatif terhadap kotak kerang.
+ * Semua angka memiliki dimensi asli 2048x2048; angka 1-5 & 7-10 sejajar tepat 1:1.
  */
 export const NUMBER_LAYOUT: Record<number, NumberLayoutConfig> = {
-  1: { x: 0.0478, y: 0.0322, w: 0.92 },
-  2: { x: 0.02, y: 0.02, w: 0.96 },
+  1: { x: 0, y: 0, w: 1 },
+  2: { x: 0, y: 0, w: 1 },
   3: { x: 0, y: 0, w: 1 },
   4: { x: 0, y: 0, w: 1 },
   5: { x: 0, y: 0, w: 1 },
-  6: { x: 0.04, y: 0.04, w: 0.92 },
+  6: { x: 0.0549, y: 0.0542, w: 0.891 },
   7: { x: 0, y: 0, w: 1 },
   8: { x: 0, y: 0, w: 1 },
   9: { x: 0, y: 0, w: 1 },
-  10: { x: 0.0791, y: 0.0009, w: 0.92 },
+  10: { x: 0, y: 0, w: 1 },
 };

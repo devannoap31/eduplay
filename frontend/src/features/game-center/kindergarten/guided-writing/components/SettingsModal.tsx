@@ -1,15 +1,13 @@
-import React, { useState } from 'react';
-import { Volume2, Music, RotateCcw } from 'lucide-react';
+import React from 'react';
+import { createPortal } from 'react-dom';
 import { GUIDED_WRITING_ASSETS } from '../assets';
 import { GuidedWritingSettings } from '../types';
-import { Button } from '@/components/ui/Button';
 
 interface SettingsModalProps {
   isOpen: boolean;
   settings: GuidedWritingSettings;
   onClose: () => void;
   onUpdateSettings: (partial: Partial<GuidedWritingSettings>) => void;
-  onResetStudents: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -17,94 +15,53 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
   onClose,
   onUpdateSettings,
-  onResetStudents,
 }) => {
-  const [confirmingReset, setConfirmingReset] = useState(false);
-
   if (!isOpen) return null;
 
-  const handleClose = () => {
-    setConfirmingReset(false);
-    onClose();
-  };
+  const { close, btnMusic, btnPlay } = GUIDED_WRITING_ASSETS.icons;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-8"
+      className="gw-font-latin fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-6 backdrop-blur-xs select-none"
       role="dialog"
       aria-modal="true"
       aria-label="Pengaturan Game"
     >
-      <div className="gw-modal-pop relative w-[760px] rounded-[44px] border-8 border-amber-400 bg-gradient-to-b from-amber-50 to-orange-50 p-10 shadow-2xl">
+      <div className="gw-modal-pop relative flex w-full max-w-[580px] flex-col items-center rounded-[38px] border-6 border-amber-400 bg-gradient-to-b from-amber-50 to-orange-50 px-8 py-9 shadow-2xl lg:px-10 lg:py-10">
         {/* Tombol Close */}
         <button
           type="button"
-          onClick={handleClose}
+          onClick={onClose}
           aria-label="Tutup pengaturan"
-          className="absolute -top-9 -right-9 flex h-[136px] w-[136px] cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90 hover:scale-105 focus:outline-none"
+          className="absolute -top-7 -right-7 flex h-[84px] w-[84px] cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-90 focus:outline-none lg:h-[98px] lg:w-[98px]"
         >
           <img
-            src={GUIDED_WRITING_ASSETS.icons.close}
+            src={close}
             alt="Tutup"
             draggable={false}
             className="h-full w-full object-contain drop-shadow-xl"
           />
         </button>
 
-        <h2 className="gw-font-latin mb-8 text-center text-[44px] font-bold text-amber-950">
+        <h2 className="gw-font-latin mb-7 text-center text-3xl font-bold text-amber-950 lg:text-4xl">
           Pengaturan
         </h2>
 
-        <div className="space-y-6">
-          {/* Musik */}
-          <div className="flex items-center justify-between rounded-3xl border-4 border-amber-200 bg-white px-7 py-5 shadow-sm">
-            <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
-                <Music className="h-9 w-9" />
-              </div>
-              <span className="text-[30px] font-bold text-slate-800">Musik Latar</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => onUpdateSettings({ musicEnabled: !settings.musicEnabled })}
-              aria-label={settings.musicEnabled ? 'Matikan musik latar' : 'Nyalakan musik latar'}
-              className={`min-h-[136px] min-w-[190px] cursor-pointer rounded-3xl border-4 px-6 text-[26px] font-bold transition-transform active:scale-95 ${
-                settings.musicEnabled
-                  ? 'border-emerald-500 bg-emerald-400 text-emerald-950'
-                  : 'border-slate-300 bg-slate-200 text-slate-600'
-              }`}
-            >
-              {settings.musicEnabled ? 'HIDUP' : 'MATI'}
-            </button>
-          </div>
+        {/* Volume dengan icon btn-music.svg dan geret kapasitas di sampingnya */}
+        <div className="flex w-full items-center gap-5 rounded-[28px] border-4 border-amber-200 bg-white px-6 py-5 shadow-sm">
+          <img
+            src={btnMusic}
+            alt="Volume Musik"
+            draggable={false}
+            className="h-[80px] w-[80px] shrink-0 object-contain drop-shadow lg:h-[92px] lg:w-[92px]"
+          />
 
-          {/* Efek Suara */}
-          <div className="flex items-center justify-between rounded-3xl border-4 border-amber-200 bg-white px-7 py-5 shadow-sm">
-            <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
-                <Volume2 className="h-9 w-9" />
-              </div>
-              <span className="text-[30px] font-bold text-slate-800">Efek Suara</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => onUpdateSettings({ sfxEnabled: !settings.sfxEnabled })}
-              aria-label={settings.sfxEnabled ? 'Matikan efek suara' : 'Nyalakan efek suara'}
-              className={`min-h-[136px] min-w-[190px] cursor-pointer rounded-3xl border-4 px-6 text-[26px] font-bold transition-transform active:scale-95 ${
-                settings.sfxEnabled
-                  ? 'border-emerald-500 bg-emerald-400 text-emerald-950'
-                  : 'border-slate-300 bg-slate-200 text-slate-600'
-              }`}
-            >
-              {settings.sfxEnabled ? 'HIDUP' : 'MATI'}
-            </button>
-          </div>
-
-          {/* Volume */}
-          <div className="rounded-3xl border-4 border-amber-200 bg-white px-7 py-5 shadow-sm">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-[28px] font-bold text-slate-800">Volume</span>
-              <span className="text-[28px] font-bold text-amber-700">
+          <div className="flex flex-1 flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <span className="gw-font-latin text-xl font-bold text-slate-800 lg:text-2xl">
+                Volume
+              </span>
+              <span className="gw-font-latin text-xl font-bold text-amber-700 lg:text-2xl">
                 {Math.round(settings.volume * 100)}%
               </span>
             </div>
@@ -113,53 +70,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               min={0}
               max={100}
               value={Math.round(settings.volume * 100)}
-              onChange={(e) => onUpdateSettings({ volume: Number(e.target.value) / 100 })}
-              aria-label="Atur volume"
+              onChange={(e) => {
+                const vol = Number(e.target.value) / 100;
+                onUpdateSettings({
+                  volume: vol,
+                  musicEnabled: vol > 0 ? settings.musicEnabled : false,
+                });
+              }}
+              aria-label="Atur besar volume"
               className="h-8 w-full cursor-pointer accent-amber-500"
             />
           </div>
-
-          {/* Reset Daftar Murid */}
-          {!confirmingReset ? (
-            <button
-              type="button"
-              onClick={() => setConfirmingReset(true)}
-              className="flex min-h-[136px] w-full cursor-pointer items-center justify-center gap-3 rounded-3xl border-4 border-rose-400 bg-rose-100 px-6 py-4 text-[28px] font-bold text-rose-900 transition-transform active:scale-95 hover:bg-rose-200"
-            >
-              <RotateCcw className="h-8 w-8" />
-              <span>Reset Daftar Murid</span>
-            </button>
-          ) : (
-            <div className="rounded-3xl border-4 border-rose-400 bg-rose-50 p-6 text-center">
-              <p className="mb-4 text-[24px] font-bold text-rose-950">
-                Reset semua giliran murid dan mulai dari awal?
-              </p>
-              <div className="flex justify-center gap-5">
-                <Button
-                  variant="secondary"
-                  size="kid-xl"
-                  onClick={() => setConfirmingReset(false)}
-                  className="min-h-[136px] min-w-[200px] rounded-3xl border-4 border-slate-300 text-[26px]"
-                >
-                  Batal
-                </Button>
-                <Button
-                  variant="danger"
-                  size="kid-xl"
-                  onClick={() => {
-                    setConfirmingReset(false);
-                    onResetStudents();
-                    onClose();
-                  }}
-                  className="min-h-[136px] min-w-[200px] rounded-3xl border-4 border-rose-700 text-[26px]"
-                >
-                  Ya, Reset
-                </Button>
-              </div>
-            </div>
-          )}
         </div>
+
+        {/* Di bawah volume: tombol lanjut hanya memakai icon btn-play.svg */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Lanjut"
+          className="mt-7 flex h-[92px] w-[92px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus:outline-none lg:h-[108px] lg:w-[108px]"
+        >
+          <img
+            src={btnPlay}
+            alt="Lanjut"
+            draggable={false}
+            className="h-full w-full object-contain drop-shadow-xl"
+          />
+        </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

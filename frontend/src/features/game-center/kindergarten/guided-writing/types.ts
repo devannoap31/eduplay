@@ -15,6 +15,7 @@ export interface Student {
 export type GuidedWritingScreen =
   | 'menu'
   | 'studentPick'
+  | 'studentList'
   | 'ready'
   | 'question'
   | 'reward'

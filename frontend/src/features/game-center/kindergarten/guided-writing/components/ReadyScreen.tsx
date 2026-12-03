@@ -12,50 +12,56 @@ export const ReadyScreen: React.FC<ReadyScreenProps> = ({ student, onStart }) =>
   const { framePlay, play } = GUIDED_WRITING_ASSETS.icons;
 
   return (
-    <div className="gw-screen-enter flex h-full w-full flex-col items-center justify-center px-12 pt-24 pb-10">
-      <div className="flex flex-col items-center rounded-[52px] border-8 border-amber-300 bg-white/90 px-20 py-10 shadow-2xl">
-        <span className="mb-3 rounded-full bg-amber-100 px-8 py-2 text-[28px] font-bold text-amber-800">
+    <div className="gw-screen-enter flex flex-1 w-full flex-col items-center justify-center px-8 py-4">
+      {/* Kartu profil murid proporsional */}
+      <div className="flex w-[290px] flex-col items-center rounded-[38px] border-6 border-amber-300 bg-white/95 px-8 py-6 shadow-2xl lg:w-[340px] lg:py-7">
+        <span className="mb-2 rounded-full bg-amber-100 px-5 py-1 text-base font-bold text-amber-800 lg:text-lg">
           Giliran Sekarang
         </span>
 
-        <img
-          src={avatarUrl}
-          alt={student.name}
-          draggable={false}
-          className="h-[290px] w-[290px] object-contain drop-shadow-lg"
-        />
+        <div className="flex h-[175px] w-[200px] items-center justify-center overflow-hidden lg:h-[210px] lg:w-[230px]">
+          <img
+            src={avatarUrl}
+            alt={student.name}
+            draggable={false}
+            className="h-[250px] w-[250px] max-w-none shrink-0 object-contain drop-shadow-md lg:h-[295px] lg:w-[295px]"
+          />
+        </div>
 
-        <h2 className="gw-font-latin mt-3 text-[64px] font-bold tracking-wide text-indigo-950">
+        <h2 className="gw-font-latin mt-1 text-3xl font-bold tracking-wide text-indigo-950 lg:text-4xl">
           {student.name}
         </h2>
       </div>
 
-      {/* Tombol Mulai: frame-play.svg + play.svg + teks "Mulai" */}
+      {/* Tombol Mulai proporsional & simetris dengan kartu */}
       <button
         type="button"
         onClick={onStart}
         aria-label={`Mulai permainan untuk ${student.name}`}
-        className="relative mt-8 flex h-[170px] w-[420px] cursor-pointer items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none"
+        className="relative mt-5 flex h-[96px] w-[270px] cursor-pointer items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none lg:mt-6 lg:h-[112px] lg:w-[310px]"
       >
         <img
           src={framePlay}
           alt=""
           aria-hidden="true"
           draggable={false}
-          className="h-full w-full object-contain drop-shadow-xl"
+          className="h-[151px] w-[270px] max-w-none shrink-0 object-contain drop-shadow-xl lg:h-[173px] lg:w-[310px]"
         />
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-4 pb-2">
+        <div
+          className="pointer-events-none absolute inset-x-0 flex -translate-y-1/2 items-center justify-center gap-1 pr-3"
+          style={{ top: '48.5%' }}
+        >
           <img
             src={play}
             alt=""
             aria-hidden="true"
             draggable={false}
-            className="h-[68px] w-[68px] object-contain drop-shadow"
+            className="-mx-4 h-[88px] w-[88px] shrink-0 object-contain drop-shadow lg:h-[104px] lg:w-[104px]"
           />
           <span
-            className="gw-font-latin text-[52px] font-bold text-white"
+            className="gw-font-latin text-3xl font-bold text-white lg:text-4xl"
             style={{
-              textShadow: '0 4px 0 rgba(15, 23, 42, 0.45)',
+              textShadow: '0 3px 0 rgba(15, 23, 42, 0.45)',
             }}
           >
             Mulai

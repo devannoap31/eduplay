@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/Button';
 
 interface ExitConfirmModalProps {
@@ -14,26 +15,26 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
 }) => {
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-8"
+      className="gw-font-latin fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-6 backdrop-blur-xs select-none"
       role="dialog"
       aria-modal="true"
       aria-label="Konfirmasi Keluar"
     >
-      <div className="gw-modal-pop w-[640px] rounded-[40px] border-8 border-amber-400 bg-white p-10 text-center shadow-2xl">
-        <h2 className="gw-font-latin mb-3 text-[40px] font-bold text-indigo-950">
+      <div className="gw-modal-pop w-full max-w-[520px] rounded-[36px] border-6 border-amber-400 bg-white p-8 text-center shadow-2xl">
+        <h2 className="gw-font-latin mb-3 text-3xl font-bold text-indigo-950">
           Keluar Permainan?
         </h2>
-        <p className="mb-8 text-[26px] font-semibold text-slate-600">
+        <p className="mb-7 text-lg font-semibold text-slate-600 lg:text-xl">
           Apakah kamu yakin ingin kembali ke menu utama?
         </p>
-        <div className="flex justify-center gap-6">
+        <div className="flex justify-center gap-5">
           <Button
             variant="secondary"
             size="kid-xl"
             onClick={onCancel}
-            className="min-h-[136px] min-w-[220px] rounded-3xl border-4 border-slate-300 text-[28px]"
+            className="min-h-[64px] min-w-[155px] rounded-2xl border-4 border-slate-300 text-xl"
           >
             Batal
           </Button>
@@ -41,12 +42,13 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
             variant="danger"
             size="kid-xl"
             onClick={onConfirm}
-            className="min-h-[136px] min-w-[220px] rounded-3xl border-4 border-rose-700 text-[28px]"
+            className="min-h-[64px] min-w-[155px] rounded-2xl border-4 border-rose-700 text-xl"
           >
             Ya, Keluar
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
