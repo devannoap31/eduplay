@@ -21,6 +21,7 @@ import {
   createNumberBag,
   drawNextNumber,
   loadFromStorage,
+  pickRandomRemainingStudent,
   removeFromStorage,
   saveToStorage,
 } from './utils/shuffleBag';
@@ -33,6 +34,8 @@ import { MenuScreen } from './components/MenuScreen';
 import { StudentPickScreen } from './components/StudentPickScreen';
 import { ReadyScreen } from './components/ReadyScreen';
 import { QuestionScreen } from './components/QuestionScreen';
+import { RewardOverlay } from './components/RewardOverlay';
+import { AllDoneScreen } from './components/AllDoneScreen';
 import './guided-writing.css';
 
 interface PersistedSessionState {
@@ -161,21 +164,26 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
   }, []);
 
   const prepareQuestionForStudent = useCallback(
-    async (student: Student, bagToUse: number[], prevNum: number | null) => {
+    async (
+      student: Student,
+      bagToUse: number[],
+      prevNum: number | null,
+      nextCompletedIds: string[],
+    ) => {
       const drawn = drawNextNumber(bagToUse, prevNum);
       setCurrentStudent(student);
       setCurrentNumber(drawn.nextNumber);
       setNumberBag(drawn.remainingBag);
       setLastNumber(drawn.nextNumber);
       saveToStorage<PersistedSessionState>(STORAGE_KEYS.SESSION_STATE, {
-        completedStudentIds,
+        completedStudentIds: nextCompletedIds,
         numberBag: drawn.remainingBag,
         lastNumber: drawn.nextNumber,
       });
       await preloadImages(getNumberAssetUrls(drawn.nextNumber));
       setScreen('ready');
     },
-    [completedStudentIds],
+    [],
   );
 
   const handleSelectArabicNumbers = useCallback(() => {
@@ -191,9 +199,9 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
   const handleSelectInitialStudent = useCallback(
     (student: Student) => {
       audioManager.playSfx('tap');
-      void prepareQuestionForStudent(student, numberBag, lastNumber);
+      void prepareQuestionForStudent(student, numberBag, lastNumber, completedStudentIds);
     },
-    [lastNumber, numberBag, prepareQuestionForStudent],
+    [completedStudentIds, lastNumber, numberBag, prepareQuestionForStudent],
   );
 
   const handleStartQuestion = useCallback(async () => {
@@ -220,6 +228,42 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
     },
     [currentNumber, currentStudent],
   );
+
+  const handleStarAppear = useCallback(() => {
+    audioManager.playSfx('star');
+  }, []);
+
+  const handleRewardNext = useCallback(() => {
+    if (!currentStudent) return;
+    audioManager.playSfx('next');
+
+    const nextCompletedIds = completedStudentIds.includes(currentStudent.id)
+      ? completedStudentIds
+      : [...completedStudentIds, currentStudent.id];
+
+    setCompletedStudentIds(nextCompletedIds);
+
+    const nextStudent = pickRandomRemainingStudent(students, nextCompletedIds);
+    if (!nextStudent) {
+      setCurrentStudent(null);
+      saveToStorage<PersistedSessionState>(STORAGE_KEYS.SESSION_STATE, {
+        completedStudentIds: nextCompletedIds,
+        numberBag,
+        lastNumber,
+      });
+      setScreen('allDone');
+      return;
+    }
+
+    void prepareQuestionForStudent(nextStudent, numberBag, lastNumber, nextCompletedIds);
+  }, [
+    completedStudentIds,
+    currentStudent,
+    lastNumber,
+    numberBag,
+    prepareQuestionForStudent,
+    students,
+  ]);
 
   const bindRouterExit = useCallback((fn: () => void) => {
     setRouterFallbackExit(() => fn);
@@ -268,6 +312,19 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
             onComplete={handleQuestionComplete}
             onValidStrokeStart={() => audioManager.playSfx('tap')}
           />
+        )}
+
+        {screen === 'reward' && currentStudent && (
+          <RewardOverlay
+            student={currentStudent}
+            number={currentNumber}
+            onStarAppear={handleStarAppear}
+            onNext={handleRewardNext}
+          />
+        )}
+
+        {screen === 'allDone' && (
+          <AllDoneScreen totalStudents={students.length} onReset={handleResetStudents} />
         )}
       </main>
 
