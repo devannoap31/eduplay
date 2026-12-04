@@ -1,19 +1,20 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { getAssetUrl, getBackgroundAssetUrl, getGameAssetUrl } from '@/utils/asset.util';
 
 /* =========================================================================
-   RESOLVER ASET PROYEK (eduplay-devano/frontend/src/assets)
-   Menyesuaikan langsung dengan aset milik Mifta:
-   - Kartu angka: /src/assets/games/kindergarten/number-ordering/angka/card-{n}.svg
-   - Latar laut: /src/assets/backgrounds/games/bg-1.webp
-   - Ikon tombol: /src/assets/icons/btn-{nama}.svg
+   RESOLVER ASET PROYEK (via asset.util untuk kompatibilitas Vite production/Netlify)
+   - Kartu angka: games/kindergarten/number-ordering/angka/card-{n}.svg
+   - Latar laut: backgrounds/games/bg-1.webp
+   - Ikon tombol: icons/btn-{nama}.svg
    ========================================================================= */
 const ASSET_PATHS = {
-  numberCard: (num: number) => `/src/assets/games/kindergarten/number-ordering/angka/card-${num}.svg`,
-  bgOcean: '/src/assets/backgrounds/games/bg-1.webp',
-  iconHome: '/src/assets/icons/btn-home.svg',
-  iconBack: '/src/assets/icons/btn-back.svg',
-  iconSoundOn: '/src/assets/icons/btn-sound-on.svg',
-  iconSoundOff: '/src/assets/icons/btn-sound-off.svg',
+  numberCard: (num: number) =>
+    getGameAssetUrl('kindergarten', 'number-ordering', `angka/card-${num}.svg`),
+  bgOcean: getBackgroundAssetUrl('games', 'bg-1.webp'),
+  iconHome: getAssetUrl('icons/btn-home.svg'),
+  iconBack: getAssetUrl('icons/btn-back.svg'),
+  iconSoundOn: getAssetUrl('icons/btn-sound-on.svg'),
+  iconSoundOff: getAssetUrl('icons/btn-sound-off.svg'),
 };
 
 const CARD_COLOR_THEMES = [
