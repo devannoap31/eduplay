@@ -1,20 +1,19 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { getAssetUrl, getBackgroundAssetUrl, getGameAssetUrl } from '@/utils/asset.util';
 
 /* =========================================================================
-   RESOLVER ASET PROYEK (via asset.util untuk kompatibilitas Vite production/Netlify)
-   - Kartu angka: games/kindergarten/number-ordering/angka/card-{n}.svg
-   - Latar laut: backgrounds/games/bg-1.webp
-   - Ikon tombol: icons/btn-{nama}.svg
+   KONFIGURASI ASET PROYEK (eduplay-devano/frontend/src/assets)
    ========================================================================= */
 const ASSET_PATHS = {
-  numberCard: (num: number) =>
-    getGameAssetUrl('kindergarten', 'number-ordering', `angka/card-${num}.svg`),
-  bgOcean: getBackgroundAssetUrl('games', 'bg-1.webp'),
-  iconHome: getAssetUrl('icons/btn-home.svg'),
-  iconBack: getAssetUrl('icons/btn-back.svg'),
-  iconSoundOn: getAssetUrl('icons/btn-sound-on.svg'),
-  iconSoundOff: getAssetUrl('icons/btn-sound-off.svg'),
+  numberCard: (num: number) => `/src/assets/games/kindergarten/number-ordering/angka/card-${num}.svg`,
+  iconHome: '/src/assets/icons/btn-home.svg',
+  iconBack: '/src/assets/icons/btn-back.svg',
+  iconPlay: '/src/assets/icons/btn-play.svg',
+  iconClose: '/src/assets/icons/btn-close.svg',
+  iconSoundOn: '/src/assets/icons/btn-sound-on.svg',
+  iconSoundOff: '/src/assets/icons/btn-sound-off.svg',
+  iconSettings: '/src/assets/icons/btn-settings.svg',
+  iconMusic: '/src/assets/icons/btn-music.svg',
+  bgOcean: '/src/assets/backgrounds/games/bg-1.webp',
 };
 
 const CARD_COLOR_THEMES = [
@@ -25,11 +24,20 @@ const CARD_COLOR_THEMES = [
   { bg: 'from-[#64b5f6] to-[#2196f3]', border: 'border-[#90caf9]', shadow: 'shadow-[0_6px_0_#1565c0]', digit: '#4fc3f7', digitShadow: '#0277bd' },
 ];
 
+/* =========================================================================
+   TIPE DATA & KONFIGURASI LEVEL & DAFTAR MURID
+   ========================================================================= */
 type GameType = 'sort' | 'missing';
-type PlayMode = 'individual' | 'multiplayer';
 type SortOrder = 'asc' | 'desc';
 type SortModeOption = 'asc' | 'desc' | 'mixed';
-type ScreenView = 'modes' | 'playmode' | 'levels' | 'gameplay';
+type PlayMode = 'individual' | 'multiplayer';
+type ScreenView = 'modes' | 'playmode' | 'students' | 'levels' | 'gameplay';
+
+interface StudentProfile {
+  id: string;
+  name: string;
+  gender: 'girl' | 'boy';
+}
 
 interface SortLevelConfig {
   level: number;
@@ -60,6 +68,7 @@ interface ProgressEventPayload {
   gameId: string;
   level: number;
   stars: number;
+  studentName?: string;
   timestamp: string;
 }
 
@@ -67,10 +76,22 @@ interface PersistedState {
   unlockedLevelByMode: Record<GameType, number>;
   starsByMode: Record<GameType, Record<number, number>>;
   soundEnabled: boolean;
+  volumePercent: number;
   demoMode: boolean;
   sortMode: SortModeOption;
   pendingSyncQueue: ProgressEventPayload[];
 }
+
+const DEFAULT_STUDENTS: StudentProfile[] = [
+  { id: 's1', name: 'Aisyah', gender: 'girl' },
+  { id: 's2', name: 'Faiz', gender: 'boy' },
+  { id: 's3', name: 'Zahra', gender: 'girl' },
+  { id: 's4', name: 'Rayyan', gender: 'boy' },
+  { id: 's5', name: 'Nadia', gender: 'girl' },
+  { id: 's6', name: 'Hafiz', gender: 'boy' },
+  { id: 's7', name: 'Khadijah', gender: 'girl' },
+  { id: 's8', name: 'Arkan', gender: 'boy' },
+];
 
 const SORT_LEVELS: SortLevelConfig[] = [
   { level: 1, label: 'LEVEL 01', slotCount: 3, defaultOrder: 'asc', pools: [[1, 2, 3], [2, 3, 4], [3, 4, 5], [1, 3, 5]] },
@@ -95,13 +116,13 @@ const MISSING_LEVELS: MissingLevelConfig[] = [
 ];
 
 const NUMBER_WORDS_ID: Record<number, string> = {
-  1: 'satu!', 2: 'dua!', 3: 'tiga!', 4: 'empat!', 5: 'lima!',
-  6: 'enam!', 7: 'tujuh!', 8: 'delapan!', 9: 'sembilan!', 10: 'sepuluh!',
-  11: 'sebelas!', 12: 'dua belas!', 13: 'tiga belas!', 14: 'empat belas!', 15: 'lima belas!',
-  16: 'enam belas!', 17: 'tujuh belas!', 18: 'delapan belas!', 19: 'sembilan belas!', 20: 'dua puluh!',
+  1: 'satu', 2: 'dua', 3: 'tiga', 4: 'empat', 5: 'lima',
+  6: 'enam', 7: 'tujuh', 8: 'delapan', 9: 'sembilan', 10: 'sepuluh',
+  11: 'sebelas', 12: 'dua belas', 13: 'tiga belas', 14: 'empat belas', 15: 'lima belas',
+  16: 'enam belas', 17: 'tujuh belas', 18: 'delapan belas', 19: 'sembilan belas', 20: 'dua puluh',
 };
 
-const STORAGE_KEY = 'eduplay_number_ordering_v2';
+const STORAGE_KEY = 'eduplay_number_ordering_v3';
 
 function shuffleArray<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -118,10 +139,109 @@ function ordinalSlotName(index: number): string {
 }
 
 /* =========================================================================
-   KOMPONEN SVG MASKOT PENYU & BINTANG
+   KOMPONEN TOMBOL GELEMBUNG KACA BENING (PERSIS IKON ASET KELOMPOK)
    ========================================================================= */
+const BubbleAssetButton: React.FC<{
+  assetSrc?: string;
+  alt: string;
+  title: string;
+  onClick: () => void;
+  sizeClass?: string;
+  badge?: string;
+  fallbackSvg: React.ReactNode;
+}> = ({
+  assetSrc,
+  alt,
+  title,
+  onClick,
+  sizeClass = 'w-14 h-14 sm:w-16 sm:h-16 md:w-[70px] md:h-[70px]',
+  badge,
+  fallbackSvg,
+}) => {
+    const [imgFailed, setImgFailed] = useState(false);
+
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        title={title}
+        aria-label={alt}
+        className={`relative ${sizeClass} rounded-full flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer select-none shrink-0`}
+      >
+        {assetSrc && !imgFailed ? (
+          <img
+            src={assetSrc}
+            alt={alt}
+            draggable={false}
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-contain pointer-events-none select-none drop-shadow-[0_6px_12px_rgba(3,35,66,0.38)]"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center drop-shadow-[0_6px_12px_rgba(3,35,66,0.38)]">
+            {fallbackSvg}
+          </div>
+        )}
+        {badge && (
+          <span className="absolute -bottom-1 -right-1 bg-[#facc15] text-[#082032] border-2 border-white font-extrabold text-[10px] sm:text-xs px-1.5 py-0.2 rounded-full shadow">
+            {badge}
+          </span>
+        )}
+      </button>
+    );
+  };
+
+/* =========================================================================
+   AVATAR MURID, MASKOT PENYU & BINTANG
+   ========================================================================= */
+const StudentAvatarSVG: React.FC<{ gender: 'girl' | 'boy'; dimmed?: boolean }> = ({
+  gender,
+  dimmed = false,
+}) => (
+  <svg
+    viewBox="0 0 100 100"
+    className={`w-14 h-14 sm:w-16 sm:h-16 transition-all ${dimmed ? 'grayscale opacity-65' : ''}`}
+  >
+    <defs>
+      <linearGradient id="avatarHair" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#818cf8" />
+        <stop offset="100%" stopColor="#4f46e5" />
+      </linearGradient>
+      <linearGradient id="avatarSkin" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#f5f3ff" />
+        <stop offset="100%" stopColor="#ddd6fe" />
+      </linearGradient>
+      <linearGradient id="avatarShirt" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#a5b4fc" />
+        <stop offset="100%" stopColor="#6366f1" />
+      </linearGradient>
+    </defs>
+
+    {gender === 'girl' && (
+      <path d="M24 44 C22 24, 78 24, 76 44 L80 72 C68 76, 32 76, 20 72 Z" fill="url(#avatarHair)" />
+    )}
+
+    <path d="M26 88 C26 70, 74 70, 74 88 Z" fill="url(#avatarShirt)" />
+    <path d="M44 71 L50 86 L56 71 Z" fill="#4338ca" />
+
+    <circle cx="50" cy="46" r="20" fill="url(#avatarSkin)" />
+
+    {gender === 'girl' ? (
+      <>
+        <path d="M30 44 C30 25, 70 25, 70 44 C64 33, 52 33, 46 40 C40 33, 33 36, 30 44 Z" fill="url(#avatarHair)" />
+        <rect x="62" y="29" width="8" height="3.5" rx="1.7" transform="rotate(24 62 29)" fill="#c7d2fe" />
+      </>
+    ) : (
+      <path d="M29 44 C29 22, 71 22, 71 43 C66 32, 56 32, 50 36 C42 30, 34 34, 29 44 Z" fill="url(#avatarHair)" />
+    )}
+
+    <circle cx="43" cy="47" r="2.2" fill="#312e81" />
+    <circle cx="57" cy="47" r="2.2" fill="#312e81" />
+    <path d="M45 54 Q50 58 55 54" stroke="#4338ca" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+  </svg>
+);
+
 const TurtleMascotSVG: React.FC<{ celebrating?: boolean }> = ({ celebrating = false }) => (
-  <svg className="w-full h-full drop-shadow-[0_6px_12px_rgba(0,0,0,0.4)]" viewBox="0 0 160 150">
+  <svg className="w-full h-full drop-shadow-[0_6px_12px_rgba(3,25,48,0.45)]" viewBox="0 0 160 150">
     <ellipse cx="44" cy="118" rx="16" ry="10" transform="rotate(-25 44 118)" fill="#66bb6a" stroke="#2e7d32" strokeWidth="3" />
     <ellipse cx="116" cy="118" rx="16" ry="10" transform="rotate(25 116 118)" fill="#66bb6a" stroke="#2e7d32" strokeWidth="3" />
     {celebrating ? (
@@ -154,10 +274,10 @@ const StarBadgeSVG: React.FC<{ earned: boolean; className?: string }> = ({
   earned,
   className = 'w-14 h-14 sm:w-16 sm:h-16',
 }) => (
-  <svg className={`${className} ${earned ? 'drop-shadow-[0_4px_0_#b45309]' : 'opacity-45'}`} viewBox="0 0 64 64">
+  <svg className={`${className} ${earned ? 'drop-shadow-[0_4px_0_#b45309]' : ''}`} viewBox="0 0 64 64">
     {earned && (
       <defs>
-        <linearGradient id="goldStarOceanDark" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="goldStarEdu" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#fef08a" />
           <stop offset="55%" stopColor="#facc15" />
           <stop offset="100%" stopColor="#eab308" />
@@ -166,7 +286,7 @@ const StarBadgeSVG: React.FC<{ earned: boolean; className?: string }> = ({
     )}
     <path
       d="M32 5 L39.8 21.2 L57.6 23.6 L44.6 36 L47.8 53.7 L32 45.2 L16.2 53.7 L19.4 36 L6.4 23.6 L24.2 21.2 Z"
-      fill={earned ? 'url(#goldStarOceanDark)' : '#334155'}
+      fill={earned ? 'url(#goldStarEdu)' : '#334155'}
       stroke={earned ? '#fef9c3' : '#64748b'}
       strokeWidth="2.5"
       strokeLinejoin="round"
@@ -175,7 +295,7 @@ const StarBadgeSVG: React.FC<{ earned: boolean; className?: string }> = ({
 );
 
 /* =========================================================================
-   KOMPONEN UTAMA: NumberOrderingGame (Tampilan Seragam EduPlay TK • Bawah Laut)
+   KOMPONEN UTAMA: NumberOrderingGame
    ========================================================================= */
 export interface NumberOrderingGameProps {
   onProgressSync?: (payload: ProgressEventPayload) => Promise<void> | void;
@@ -186,11 +306,20 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
   onProgressSync,
   turnBannerSlot,
 }) => {
+  const handleExitToGameCenter = useCallback(() => {
+    if (typeof window !== 'undefined' && window.location.pathname.includes('/game-center')) {
+      window.location.assign('/game-center');
+    } else {
+      setScreen('modes');
+    }
+  }, []);
+
   const [persisted, setPersisted] = useState<PersistedState>(() => {
     const defaults: PersistedState = {
       unlockedLevelByMode: { sort: 1, missing: 1 },
       starsByMode: { sort: {}, missing: {} },
       soundEnabled: true,
+      volumePercent: 70,
       demoMode: false,
       sortMode: 'mixed',
       pendingSyncQueue: [],
@@ -202,6 +331,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       return {
         ...defaults,
         ...parsed,
+        volumePercent: typeof parsed.volumePercent === 'number' ? parsed.volumePercent : 70,
         unlockedLevelByMode: { ...defaults.unlockedLevelByMode, ...(parsed.unlockedLevelByMode || {}) },
         starsByMode: {
           sort: { ...(parsed.starsByMode?.sort || {}) },
@@ -222,16 +352,24 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
     }
   }, [persisted]);
 
-  // Alur Layar:
-  // 1. 'modes'    -> 1. Pilih Permainan (Susun Angka / Angka Hilang)
-  // 2. 'playmode' -> 2. Mode Pemain (Individu / Multiplayer)
-  // 3. 'levels'   -> 3. Pilih Level (Level 1 - 8)
-  // 4. 'gameplay' -> Arena Bermain
+  // Alur Layar & Manajemen Daftar Murid
   const [screen, setScreen] = useState<ScreenView>('modes');
   const [gameType, setGameType] = useState<GameType>('sort');
   const [playMode, setPlayMode] = useState<PlayMode>('individual');
-  const [activePlayer, setActivePlayer] = useState<1 | 2>(1);
+  const [students] = useState<StudentProfile[]>(DEFAULT_STUDENTS);
+  const [playedStudentIds, setPlayedStudentIds] = useState<string[]>([]);
+  const [activePlayerIds, setActivePlayerIds] = useState<[string, string]>(['s1', 's2']);
+  const [activePlayerTurn, setActivePlayerTurn] = useState<1 | 2>(1);
   const [playerScores, setPlayerScores] = useState<{ p1: number; p2: number }>({ p1: 0, p2: 0 });
+  const [showRosterModal, setShowRosterModal] = useState<boolean>(false);
+  const [showSettingsModal, setShowSettingsModal] = useState<boolean>(false);
+  const [showExitConfirmModal, setShowExitConfirmModal] = useState<boolean>(false);
+  const [nextStudentAnnouncement, setNextStudentAnnouncement] = useState<{
+    student: StudentProfile;
+    turnNumber: 1 | 2;
+  } | null>(null);
+
+  // State Gameplay
   const [currentLevel, setCurrentLevel] = useState<number>(1);
   const [slotCount, setSlotCount] = useState<number>(3);
   const [activeOrder, setActiveOrder] = useState<SortOrder>('asc');
@@ -268,25 +406,43 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
     hasMoved: boolean;
   } | null>(null);
 
-  // Audio & Speech Synthesis
   const audioCtxRef = useRef<AudioContext | null>(null);
   const preferredVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  const speakTimerRef = useRef<number | null>(null);
+
+  const resolveIndonesianVoice = useCallback((): SpeechSynthesisVoice | null => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return null;
+
+    // Prioritaskan voice Bahasa Indonesia resmi (Google Bahasa Indonesia / Microsoft Gadis)
+    const idVoices = voices.filter((v) => {
+      const lang = (v.lang || '').toLowerCase().replace('_', '-');
+      return lang === 'id-id' || lang.startsWith('id-') || lang === 'id';
+    });
+
+    const chosen =
+      idVoices.find((v) => /google bahasa indonesia/i.test(v.name)) ||
+      idVoices.find((v) => /gadis|damayanti/i.test(v.name)) ||
+      idVoices[0] ||
+      null;
+
+    preferredVoiceRef.current = chosen;
+    return chosen;
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const pickVoice = () => {
-      const voices = window.speechSynthesis.getVoices();
-      if (!voices.length) return;
-      const idVoices = voices.filter((v) => (v.lang || '').toLowerCase().includes('id'));
-      preferredVoiceRef.current =
-        idVoices.find((v) => /gadis|damayanti|google|female|woman|child|anak/i.test(v.name)) ||
-        idVoices[0] ||
-        voices.find((v) => /female|woman|girl/i.test(v.name)) ||
-        voices[0];
+    resolveIndonesianVoice();
+    const handleVoicesChanged = () => {
+      resolveIndonesianVoice();
     };
-    pickVoice();
-    window.speechSynthesis.onvoiceschanged = pickVoice;
-  }, []);
+    window.speechSynthesis.addEventListener('voiceschanged', handleVoicesChanged);
+    return () => {
+      window.speechSynthesis.removeEventListener('voiceschanged', handleVoicesChanged);
+      if (speakTimerRef.current) window.clearTimeout(speakTimerRef.current);
+    };
+  }, [resolveIndonesianVoice]);
 
   const ensureAudioCtx = useCallback(() => {
     if (!audioCtxRef.current && typeof window !== 'undefined') {
@@ -296,13 +452,15 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       if (Ctx) audioCtxRef.current = new Ctx();
     }
     if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
-      audioCtxRef.current.resume().catch(() => {});
+      audioCtxRef.current.resume().catch(() => { });
     }
   }, []);
 
+  const volumeRatio = persisted.soundEnabled ? Math.max(0, Math.min(1, persisted.volumePercent / 100)) : 0;
+
   const playBubblePop = useCallback(
     (baseFreq = 540) => {
-      if (!persisted.soundEnabled) return;
+      if (volumeRatio <= 0) return;
       ensureAudioCtx();
       const ctx = audioCtxRef.current;
       if (!ctx) return;
@@ -315,7 +473,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.48, now + 0.09);
 
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.14, now + 0.015);
+      gain.gain.linearRampToValueAtTime(0.18 * volumeRatio, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
 
       osc.connect(gain);
@@ -323,11 +481,11 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       osc.start(now);
       osc.stop(now + 0.12);
     },
-    [persisted.soundEnabled, ensureAudioCtx]
+    [volumeRatio, ensureAudioCtx]
   );
 
   const playWhooshDrop = useCallback(() => {
-    if (!persisted.soundEnabled) return;
+    if (volumeRatio <= 0) return;
     ensureAudioCtx();
     const ctx = audioCtxRef.current;
     if (!ctx) return;
@@ -340,17 +498,17 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
     osc.frequency.exponentialRampToValueAtTime(680, now + 0.09);
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.12, now + 0.015);
+    gain.gain.linearRampToValueAtTime(0.16 * volumeRatio, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
 
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.11);
-  }, [persisted.soundEnabled, ensureAudioCtx]);
+  }, [volumeRatio, ensureAudioCtx]);
 
   const playSoftGentleWrong = useCallback(() => {
-    if (!persisted.soundEnabled) return;
+    if (volumeRatio <= 0) return;
     ensureAudioCtx();
     const ctx = audioCtxRef.current;
     if (!ctx) return;
@@ -363,7 +521,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       osc.frequency.setValueAtTime(freq, now);
 
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.13, now + 0.02);
+      gain.gain.linearRampToValueAtTime(0.16 * volumeRatio, now + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
 
       osc.connect(gain);
@@ -371,10 +529,10 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       osc.start(now);
       osc.stop(now + 0.2);
     });
-  }, [persisted.soundEnabled, ensureAudioCtx]);
+  }, [volumeRatio, ensureAudioCtx]);
 
   const playSuccessFanfare = useCallback(() => {
-    if (!persisted.soundEnabled) return;
+    if (volumeRatio <= 0) return;
     ensureAudioCtx();
     const ctx = audioCtxRef.current;
     if (!ctx) return;
@@ -387,7 +545,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       osc.frequency.setValueAtTime(freq, now);
 
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.16, now + 0.02);
+      gain.gain.linearRampToValueAtTime(0.2 * volumeRatio, now + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
 
       osc.connect(gain);
@@ -395,9 +553,13 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       osc.start(now);
       osc.stop(now + 0.28);
     });
-  }, [persisted.soundEnabled, ensureAudioCtx]);
+  }, [volumeRatio, ensureAudioCtx]);
 
   const stopSpeech = useCallback(() => {
+    if (speakTimerRef.current) {
+      window.clearTimeout(speakTimerRef.current);
+      speakTimerRef.current = null;
+    }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
@@ -405,41 +567,78 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
 
   const speakText = useCallback(
     (text: string, isShortNumber = false) => {
-      if (!persisted.soundEnabled || !text) return;
+      if (volumeRatio <= 0 || !text) return;
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 
+      if (speakTimerRef.current) {
+        window.clearTimeout(speakTimerRef.current);
+      }
       window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'id-ID';
-      if (preferredVoiceRef.current) utter.voice = preferredVoiceRef.current;
-      utter.pitch = isShortNumber ? 1.46 : 1.4;
-      utter.rate = isShortNumber ? 1.28 : 1.22;
-      utter.volume = 1.0;
-      window.speechSynthesis.speak(utter);
+
+      // Beri jeda singkat 55ms setelah cancel() agar awal suku kata vokal ("e" pada empat/enam) tidak terpotong di localhost
+      speakTimerRef.current = window.setTimeout(() => {
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'id-ID';
+        const voice = preferredVoiceRef.current || resolveIndonesianVoice();
+        if (voice) utter.voice = voice;
+
+        // Gunakan pitch & rate normal-ramah anak agar artikulasi vokal awal tetap jernih di TTS desktop/localhost
+        utter.pitch = isShortNumber ? 1.12 : 1.15;
+        utter.rate = isShortNumber ? 0.96 : 1.05;
+        utter.volume = volumeRatio;
+        window.speechSynthesis.speak(utter);
+      }, 55);
     },
-    [persisted.soundEnabled]
+    [volumeRatio, resolveIndonesianVoice]
   );
 
   const speakNumber = useCallback(
     (num: number) => {
-      const word = NUMBER_WORDS_ID[num] || `${num}!`;
+      const word = NUMBER_WORDS_ID[num] || `${num}`;
       speakText(word, true);
     },
     [speakText]
   );
 
-  const handleExitToGameCenter = () => {
-    stopSpeech();
-    if (typeof window !== 'undefined' && window.location.pathname.includes('/game-center/play')) {
-      window.location.href = '/game-center';
-    } else {
-      setScreen('modes');
-    }
+  // Acak murid berikutnya dari yang belum bermain
+  const pickRandomNextStudent = useCallback(
+    (excludeIds: string[]): StudentProfile => {
+      const unplayed = students.filter((s) => !excludeIds.includes(s.id));
+      const pool = unplayed.length > 0 ? unplayed : students;
+      return pool[Math.floor(Math.random() * pool.length)];
+    },
+    [students]
+  );
+
+  // Guru memilih murid pertama dari daftar
+  const handleSelectFirstStudent = (student: StudentProfile) => {
+    playBubblePop(600);
+    const secondRandom = pickRandomNextStudent([student.id]);
+    setActivePlayerIds([student.id, secondRandom.id]);
+    setPlayedStudentIds((prev) => (prev.includes(student.id) ? prev : [...prev, student.id]));
+    setActivePlayerTurn(1);
+    setPlayerScores({ p1: 0, p2: 0 });
+    speakText(`Giliran pertama, ${student.name}! Ayo pilih level permainan!`, false);
+    setScreen('levels');
   };
 
-  // Mulai Level Baru (Susun Angka atau Angka Hilang)
+  // Reset daftar murid agar kembali aktif semua
+  const handleResetStudents = () => {
+    playBubblePop(480);
+    setPlayedStudentIds([]);
+    setActivePlayerTurn(1);
+    setPlayerScores({ p1: 0, p2: 0 });
+    speakText('Daftar murid berhasil direset! Silakan pilih murid yang maju duluan.', false);
+  };
+
+  const currentStudent =
+    students.find((s) => s.id === (activePlayerTurn === 1 ? activePlayerIds[0] : activePlayerIds[1])) ||
+    students[0];
+
+  // Mulai Level Baru
   const startLevel = useCallback(
-    (levelNum: number, targetGameType: GameType = gameType) => {
+    (levelNum: number, targetGameType: GameType = gameType, playerOverride?: StudentProfile) => {
+      const activeStudent = playerOverride || currentStudent;
       setShowPauseModal(false);
       setCompleteStars(null);
       setSelectedCardId(null);
@@ -489,10 +688,8 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
 
         const prompt =
           cfg.missingCount === 1
-            ? 'Halo teman! Angka berapa yang hilang di kotak kosong itu?'
-            : `Halo teman! Yuk lengkapi ${cfg.missingCount} angka yang hilang di barisan ini!`;
-
-        const turnPrefix = playMode === 'multiplayer' ? `Giliran Pemain ${activePlayer}! ` : '';
+            ? `Halo ${activeStudent.name}! Angka berapa yang hilang di kotak kosong itu?`
+            : `Halo ${activeStudent.name}! Yuk lengkapi ${cfg.missingCount} angka yang hilang!`;
 
         setGameType('missing');
         setCurrentLevel(cfg.level);
@@ -504,9 +701,9 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         setPresetSlots(nextPreset);
         setWrongSlots(Array(cfg.slotCount).fill(false));
         setCards(builtCards);
-        setTurtleText(turnPrefix + prompt);
+        setTurtleText(prompt);
         setScreen('gameplay');
-        speakText(turnPrefix + prompt, false);
+        speakText(prompt, false);
       } else {
         const cfg = SORT_LEVELS.find((l) => l.level === levelNum) || SORT_LEVELS[0];
         const order: SortOrder = persisted.sortMode === 'mixed' ? cfg.defaultOrder : persisted.sortMode;
@@ -523,10 +720,8 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
 
         const prompt =
           order === 'asc'
-            ? `Halo teman! Yuk, urutkan ${cfg.slotCount} angka ini dari yang terkecil!`
-            : `Halo teman! Yuk, urutkan ${cfg.slotCount} angka ini dari yang terbesar!`;
-
-        const turnPrefix = playMode === 'multiplayer' ? `Giliran Pemain ${activePlayer}! ` : '';
+            ? `Halo ${activeStudent.name}! Yuk, urutkan ${cfg.slotCount} angka ini dari yang terkecil!`
+            : `Halo ${activeStudent.name}! Yuk, urutkan ${cfg.slotCount} angka ini dari yang terbesar!`;
 
         setGameType('sort');
         setCurrentLevel(cfg.level);
@@ -545,12 +740,12 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
             isPreset: false,
           }))
         );
-        setTurtleText(turnPrefix + prompt);
+        setTurtleText(prompt);
         setScreen('gameplay');
-        speakText(turnPrefix + prompt, false);
+        speakText(prompt, false);
       }
     },
-    [gameType, playMode, activePlayer, persisted.sortMode, speakText]
+    [gameType, persisted.sortMode, speakText, currentStudent]
   );
 
   // Analisis Petunjuk Cerdas
@@ -742,6 +937,16 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       const earnedStars = nextAttempts === 1 ? 3 : nextAttempts === 2 ? 2 : 1;
       const maxLevels = gameType === 'missing' ? MISSING_LEVELS.length : SORT_LEVELS.length;
 
+      setPlayerScores((prev) =>
+        activePlayerTurn === 1
+          ? { ...prev, p1: prev.p1 + earnedStars }
+          : { ...prev, p2: prev.p2 + earnedStars }
+      );
+
+      setPlayedStudentIds((prev) =>
+        prev.includes(currentStudent.id) ? prev : [...prev, currentStudent.id]
+      );
+
       setPersisted((prev) => {
         const prevModeStars = prev.starsByMode[gameType] || {};
         const bestStars = Math.max(prevModeStars[currentLevel] || 0, earnedStars);
@@ -754,11 +959,12 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
           gameId: gameType === 'missing' ? 'missing-numbers' : 'number-ordering',
           level: currentLevel,
           stars: bestStars,
+          studentName: currentStudent.name,
           timestamp: new Date().toISOString(),
         };
 
         if (onProgressSync) {
-          Promise.resolve(onProgressSync(payload)).catch(() => {});
+          Promise.resolve(onProgressSync(payload)).catch(() => { });
         }
 
         return {
@@ -772,20 +978,8 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         };
       });
 
-      if (playMode === 'multiplayer') {
-        setPlayerScores((prev) => ({
-          p1: activePlayer === 1 ? prev.p1 + earnedStars : prev.p1,
-          p2: activePlayer === 2 ? prev.p2 + earnedStars : prev.p2,
-        }));
-      }
-
       playSuccessFanfare();
-      speakText(
-        playMode === 'multiplayer'
-          ? `Hore! Pemain ${activePlayer} hebat sekali! Berhasil menyelesaikan level ini!`
-          : 'Hore! Hebat sekali! Kamu berhasil menyelesaikan level ini!',
-        false
-      );
+      speakText(`Hore! Hebat sekali ${currentStudent.name}! Kamu berhasil menyelesaikan level ini!`, false);
       setCompleteStars(earnedStars);
     } else {
       playSoftGentleWrong();
@@ -879,7 +1073,6 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
     }
   };
 
-  // Render Kartu Angka (SVG card-{n}.svg dari asetmu + fallback warna cerah)
   const renderCardContent = (cardObj: CardItem, isFloating: boolean, floatIndex: number) => {
     const svgUrl = ASSET_PATHS.numberCard(cardObj.value);
     const theme = CARD_COLOR_THEMES[(cardObj.value - 1) % CARD_COLOR_THEMES.length];
@@ -888,9 +1081,8 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
 
     return (
       <div
-        className={`w-full h-full rounded-[18px] bg-gradient-to-b ${theme.bg} border-[3.5px] ${theme.border} ${theme.shadow} flex items-center justify-center relative overflow-hidden ${
-          isFloating ? 'no-card-float' : ''
-        }`}
+        className={`w-full h-full rounded-[18px] bg-gradient-to-b ${theme.bg} border-[3.5px] ${theme.border} ${theme.shadow} flex items-center justify-center relative overflow-hidden ${isFloating ? 'no-card-float' : ''
+          }`}
         style={isFloating ? { animationDelay: `${(floatIndex * 0.28).toFixed(2)}s` } : undefined}
       >
         <img
@@ -912,7 +1104,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
             paintOrder: 'stroke fill',
             textShadow: `0 4px 0 ${theme.digitShadow}`,
           }}
-          className={`no-font-display font-bold ${fontSizeClass} leading-none pointer-events-none`}
+          className={`font-edu-display font-bold ${fontSizeClass} leading-none pointer-events-none`}
         >
           {cardObj.value}
         </span>
@@ -928,20 +1120,27 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       ? MISSING_LEVELS.find((l) => l.level === currentLevel) || MISSING_LEVELS[0]
       : SORT_LEVELS.find((l) => l.level === currentLevel) || SORT_LEVELS[0];
 
-  const activeStepNumber =
-    screen === 'modes' ? 1 : screen === 'playmode' ? 2 : screen === 'levels' ? 3 : 4;
+  const stepIndex =
+    screen === 'modes'
+      ? 1
+      : screen === 'playmode'
+        ? 2
+        : screen === 'students'
+          ? 3
+          : 4;
+
+  const isVolumeActive = persisted.soundEnabled && persisted.volumePercent > 0;
 
   return (
-    <div className="no-font-body relative h-[100dvh] w-full flex flex-col justify-between select-none overflow-hidden bg-[#062138] text-white">
-      {turnBannerSlot && <div className="relative z-30 w-full shrink-0">{turnBannerSlot}</div>}
-
+    <div className="relative h-dvh max-h-dvh w-full flex flex-col justify-between select-none overflow-hidden bg-gradient-to-b from-[#178bc1] via-[#0d5c8a] to-[#083554] text-white font-edu-body">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
-        .no-font-body {
-          font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-        }
-        .no-font-display {
+
+        .font-edu-display {
           font-family: 'Fredoka', 'Plus Jakarta Sans', sans-serif;
+        }
+        .font-edu-body {
+          font-family: 'Plus Jakarta Sans', sans-serif;
         }
         @keyframes noCardFloat {
           0%, 100% { transform: translateY(0px); }
@@ -952,14 +1151,14 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         }
         @keyframes noTurtleFloat {
           0%, 100% { transform: translateY(0px) rotate(0deg); }
-          50% { transform: translateY(-5px) rotate(1.5deg); }
+          50% { transform: translateY(-4px) rotate(1.5deg); }
         }
         .no-turtle-idle {
           animation: noTurtleFloat 3.2s ease-in-out infinite;
         }
         @keyframes noHintPulse {
-          0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.75); }
-          50% { transform: scale(1.045); box-shadow: 0 0 0 9px rgba(250, 204, 21, 0); }
+          0%, 100% { transform: scale(1); box-shadow: 0 6px 0 #d97706, 0 0 0 0 rgba(250, 204, 21, 0.8); }
+          50% { transform: scale(1.045); box-shadow: 0 6px 0 #d97706, 0 0 0 9px rgba(250, 204, 21, 0); }
         }
         .no-hint-pulse {
           animation: noHintPulse 1.15s ease-in-out infinite !important;
@@ -977,7 +1176,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         }
       `}</style>
 
-      {/* LATAR BELAKANG BAWAH LAUT (Menggunakan bg-1.webp dari asetmu) */}
+      {/* Latar Belakang Bawah Laut */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
         <img
           src={ASSET_PATHS.bgOcean}
@@ -987,391 +1186,551 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
           }}
           className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#072642]/55 via-transparent to-[#04182b]/65" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#07263f]/35 via-transparent to-[#041b2e]/45" />
       </div>
 
-      {/* HEADER ATAS SERAGAM DENGAN NUMBER RUSH (Tombol Home/Back kiri, Judul + Stepper tengah, Suara kanan) */}
-      <header className="relative z-20 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-3 sm:pt-4 flex items-start justify-between gap-2 shrink-0">
-        {/* Tombol Bulat Kiri: Home & Back */}
-        <div className="flex items-center gap-2 sm:gap-2.5 pt-1">
-          <button
-            type="button"
+      {/* SLOT BANNER GILIRAN TIM TERDISTRIBUSI */}
+      {React.isValidElement(turnBannerSlot) && <div className="relative z-20">{turnBannerSlot}</div>}
+
+      {/* =====================================================================
+          HEADER SERAGAM EDUPLAY TK • BAWAH LAUT (IKON GELEMBUNG KACA BENING)
+          ===================================================================== */}
+      <header className="relative z-20 w-full max-w-[1440px] mx-auto px-4 sm:px-8 pt-2.5 sm:pt-3 pb-1 flex items-start justify-between gap-2 shrink-0">
+        {/* Kiri: Tombol Gelembung Home & Back */}
+        <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-[140px] sm:min-w-[175px]">
+          <BubbleAssetButton
+            assetSrc={ASSET_PATHS.iconHome}
+            alt="Home"
+            title="Beranda Game Center"
             onClick={() => {
               playBubblePop(460);
-              handleExitToGameCenter();
+              setShowExitConfirmModal(true);
             }}
-            title="Beranda Game Center"
-            className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-b from-[#7dd3fc] to-[#0284c7] border-2 border-white/90 shadow-[0_4px_12px_rgba(2,132,199,0.5)] flex items-center justify-center hover:scale-105 active:scale-95 transition cursor-pointer overflow-hidden p-1.5"
-          >
-            <img
-              src={ASSET_PATHS.iconHome}
-              alt="Home"
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-                const fb = e.currentTarget.nextElementSibling as HTMLElement | null;
-                if (fb) fb.style.display = 'block';
-              }}
-              className="w-full h-full object-contain"
-            />
-            <svg style={{ display: 'none' }} className="w-5 h-5 sm:w-6 sm:h-6 text-white" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 3.2L3 10.4V20.5C3 21.05 3.45 21.5 4 21.5H9.5V15C9.5 14.45 9.95 14 10.5 14H13.5C14.05 14 14.5 14.45 14.5 15V21.5H20C20.55 21.5 21 21.05 21 20.5V10.4L12 3.2Z" />
-            </svg>
-          </button>
-
-          {screen !== 'modes' && (
-            <button
-              type="button"
-              onClick={() => {
-                playBubblePop(460);
-                stopSpeech();
-                if (screen === 'gameplay') setScreen('levels');
-                else if (screen === 'levels') setScreen('playmode');
-                else setScreen('modes');
-              }}
-              title="Kembali"
-              className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-b from-[#7dd3fc] to-[#0284c7] border-2 border-white/90 shadow-[0_4px_12px_rgba(2,132,199,0.5)] flex items-center justify-center hover:scale-105 active:scale-95 transition cursor-pointer overflow-hidden p-1.5"
-            >
-              <img
-                src={ASSET_PATHS.iconBack}
-                alt="Back"
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none';
-                  const fb = e.currentTarget.nextElementSibling as HTMLElement | null;
-                  if (fb) fb.style.display = 'block';
-                }}
-                className="w-full h-full object-contain"
-              />
-              <svg style={{ display: 'none' }} className="w-5 h-5 sm:w-6 sm:h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M15 18l-6-6 6-6" />
+            fallbackSvg={
+              <svg viewBox="0 0 96 96" className="w-full h-full">
+                <defs>
+                  <radialGradient id="bGlassHome" cx="35%" cy="28%" r="70%">
+                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.92" />
+                    <stop offset="42%" stopColor="#38bdf8" stopOpacity="0.68" />
+                    <stop offset="85%" stopColor="#0284c7" stopOpacity="0.88" />
+                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.98" />
+                  </radialGradient>
+                </defs>
+                <circle cx="48" cy="48" r="42" fill="url(#bGlassHome)" stroke="#e0f2fe" strokeWidth="2.5" />
+                <circle cx="48" cy="48" r="36" fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.5" />
+                <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
+                <circle cx="22" cy="38" r="2.8" fill="#ffffff" fillOpacity="0.7" />
+                <path
+                  d="M48 28 L31 43 H36 V62 C36 63.5 37 64.5 38.5 64.5 H44 V53 H52 V64.5 H57.5 C59 64.5 60 63.5 60 62 V43 H65 L48 28 Z"
+                  fill="#ffffff"
+                  stroke="#0369a1"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
               </svg>
-            </button>
-          )}
+            }
+          />
+
+          <BubbleAssetButton
+            assetSrc={ASSET_PATHS.iconBack}
+            alt="Back"
+            title="Kembali"
+            onClick={() => {
+              playBubblePop(460);
+              stopSpeech();
+              if (screen === 'gameplay') setScreen('levels');
+              else if (screen === 'levels') setScreen('students');
+              else if (screen === 'students') setScreen('playmode');
+              else if (screen === 'playmode') setScreen('modes');
+              else setShowExitConfirmModal(true);
+            }}
+            fallbackSvg={
+              <svg viewBox="0 0 96 96" className="w-full h-full">
+                <defs>
+                  <radialGradient id="bGlassBack" cx="35%" cy="28%" r="70%">
+                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.92" />
+                    <stop offset="42%" stopColor="#38bdf8" stopOpacity="0.68" />
+                    <stop offset="85%" stopColor="#0284c7" stopOpacity="0.88" />
+                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.98" />
+                  </radialGradient>
+                </defs>
+                <circle cx="48" cy="48" r="42" fill="url(#bGlassBack)" stroke="#e0f2fe" strokeWidth="2.5" />
+                <circle cx="48" cy="48" r="36" fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.5" />
+                <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
+                <circle cx="77" cy="22" r="5" fill="#e0f7fa" fillOpacity="0.85" stroke="#ffffff" strokeWidth="1.2" />
+                <circle cx="84" cy="31" r="2.6" fill="#ffffff" fillOpacity="0.85" />
+                <path
+                  d="M45 31 L29 45.5 L45 60 V51.5 H53 C58.5 51.5 62.5 55 62.5 60.5 V63.5 C64.5 52.5 58 40.5 45 40.5 V31 Z"
+                  fill="#ffffff"
+                  stroke="#0369a1"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            }
+          />
         </div>
 
-        {/* Tengah: Lencana Judul "EDUPLAY TK • BAWAH LAUT / NUMBER ORDERING" + Stepper */}
-        <div className="flex flex-col items-center text-center">
-          <div className="bg-[#09233a]/90 border border-[#38bdf8]/40 rounded-2xl px-5 sm:px-8 py-1.5 sm:py-2 shadow-[0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-md">
-            <p className="text-[10px] sm:text-xs font-extrabold tracking-[0.2em] text-[#7dd3fc] uppercase">
+        {/* Tengah: Lencana Judul & Stepper Tahap */}
+        <div className="flex flex-col items-center gap-1.5">
+          <div className="bg-[#08263e]/90 border-2 border-[#38bdf8]/45 rounded-2xl px-5 sm:px-9 py-1.5 sm:py-2 text-center shadow-[0_8px_20px_rgba(4,22,38,0.45)]">
+            <p className="font-edu-display font-bold text-[10px] sm:text-xs tracking-[0.18em] text-[#7dd3fc] uppercase">
               EDUPLAY TK • BAWAH LAUT
             </p>
-            <h1 className="no-font-display font-bold text-xl sm:text-3xl tracking-wide text-white uppercase leading-tight">
+            <h1 className="font-edu-display font-bold text-xl sm:text-3xl tracking-wide text-white leading-tight">
               NUMBER ORDERING
             </h1>
           </div>
 
-          {/* Stepper 3 Langkah seperti Number Rush */}
           {screen !== 'gameplay' ? (
-            <div className="mt-2 bg-[#09233a]/85 border border-white/15 rounded-full p-1 inline-flex items-center gap-1 sm:gap-1.5 shadow-md backdrop-blur-md">
+            <div className="inline-flex flex-wrap items-center justify-center gap-1.5 bg-[#08263e]/85 border border-white/15 rounded-full px-2 py-1 shadow-md">
               {[
-                { step: 1, label: '1. Jenis Game' },
-                { step: 2, label: '2. Mode Pemain' },
-                { step: 3, label: '3. Pilih Level' },
-              ].map((item) => {
-                const isCurrent = activeStepNumber === item.step;
-                const isDone = activeStepNumber > item.step;
+                { num: 1, label: '1. Jenis Game' },
+                { num: 2, label: '2. Mode Pemain' },
+                { num: 3, label: '3. Pilih Murid' },
+                { num: 4, label: '4. Pilih Level' },
+              ].map((st) => {
+                const isDone = stepIndex > st.num;
+                const isCurrent = stepIndex === st.num;
                 return (
                   <span
-                    key={item.step}
-                    className={`px-3 sm:px-4 py-1 rounded-full text-xs sm:text-sm font-extrabold transition ${
-                      isCurrent
-                        ? 'bg-[#22d3ee] text-[#062138] shadow-sm'
+                    key={st.num}
+                    className={`font-bold text-[11px] sm:text-xs px-3 py-0.5 rounded-full transition ${isCurrent
+                        ? 'bg-[#22d3ee] text-[#06243b] shadow-sm'
                         : isDone
-                        ? 'bg-[#0f4c5c] text-[#6ee7b7]'
-                        : 'text-slate-300/80'
-                    }`}
+                          ? 'bg-[#134e4a]/80 text-[#5eead4]'
+                          : 'text-slate-300'
+                      }`}
                   >
-                    {isDone ? `✓ ${item.label}` : item.label}
+                    {isDone ? `✓ ${st.label}` : st.label}
                   </span>
                 );
               })}
             </div>
           ) : (
-            <div className="mt-2 inline-flex flex-wrap items-center justify-center gap-2">
-              <span className="bg-[#09233a]/90 border border-[#38bdf8]/40 px-4 py-1 rounded-full text-xs sm:text-sm font-extrabold text-[#22d3ee] tracking-wider">
+            <div className="inline-flex flex-wrap items-center justify-center gap-2 bg-[#08263e]/90 border border-[#38bdf8]/40 rounded-full px-4 py-1 shadow-md">
+              <span className="font-edu-display font-bold text-xs sm:text-sm text-[#facc15]">
                 {activeLevelCfg.label}
               </span>
-              {playMode === 'multiplayer' && (
-                <div className="bg-[#09233a]/90 border border-[#facc15]/50 px-3.5 py-1 rounded-full inline-flex items-center gap-2 text-xs sm:text-sm font-extrabold">
-                  <span className={activePlayer === 1 ? 'text-[#22d3ee]' : 'text-slate-400'}>
-                    P1: {playerScores.p1}★
-                  </span>
-                  <span className="text-slate-600">|</span>
-                  <span className={activePlayer === 2 ? 'text-[#facc15]' : 'text-slate-400'}>
-                    P2: {playerScores.p2}★
-                  </span>
-                </div>
-              )}
+              <span className="text-white/40">•</span>
+              <span className="font-bold text-xs sm:text-sm text-[#22d3ee]">
+                {playMode === 'multiplayer'
+                  ? `Giliran ${activePlayerTurn}: ${currentStudent.name} (⭐ ${activePlayerTurn === 1 ? playerScores.p1 : playerScores.p2
+                  })`
+                  : `Pemain: ${currentStudent.name}`}
+              </span>
             </div>
           )}
         </div>
 
-        {/* Tombol Bulat Kanan: Pause (saat gameplay) & Suara */}
-        <div className="flex items-center gap-2 sm:gap-2.5 pt-1">
-          {screen === 'gameplay' && (
-            <button
-              type="button"
-              onClick={() => {
-                playBubblePop(450);
-                setShowPauseModal(true);
-              }}
-              title="Jeda Permainan"
-              className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-b from-[#7dd3fc] to-[#0284c7] border-2 border-white/90 shadow-[0_4px_12px_rgba(2,132,199,0.5)] flex items-center justify-center text-white hover:scale-105 active:scale-95 transition cursor-pointer"
-            >
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-                <rect x="6.5" y="5" width="4" height="14" rx="1.5" />
-                <rect x="13.5" y="5" width="4" height="14" rx="1.5" />
-              </svg>
-            </button>
-          )}
-
-          <button
-            type="button"
+        {/* Kanan: Tombol Gelembung Suara, Pengaturan (Volume %), & Profil Murid */}
+        <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-[140px] sm:min-w-[175px] justify-end">
+          <BubbleAssetButton
+            assetSrc={isVolumeActive ? ASSET_PATHS.iconSoundOn : ASSET_PATHS.iconSoundOff}
+            alt="Suara"
+            title={isVolumeActive ? 'Matikan Suara' : 'Aktifkan Suara'}
             onClick={() => {
-              const nextSound = !persisted.soundEnabled;
-              setPersisted((prev) => ({ ...prev, soundEnabled: nextSound }));
-              if (nextSound) playBubblePop(600);
+              const nextVal = !persisted.soundEnabled;
+              setPersisted((prev) => ({
+                ...prev,
+                soundEnabled: nextVal,
+                volumePercent: nextVal && prev.volumePercent === 0 ? 70 : prev.volumePercent,
+              }));
+              if (nextVal) playBubblePop(600);
               else stopSpeech();
             }}
-            title={persisted.soundEnabled ? 'Matikan Suara' : 'Nyalakan Suara'}
-            className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-b from-[#7dd3fc] to-[#0284c7] border-2 border-white/90 shadow-[0_4px_12px_rgba(2,132,199,0.5)] flex items-center justify-center hover:scale-105 active:scale-95 transition cursor-pointer overflow-hidden p-1.5"
-          >
-            <img
-              src={persisted.soundEnabled ? ASSET_PATHS.iconSoundOn : ASSET_PATHS.iconSoundOff}
-              alt="Audio"
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-                const fb = e.currentTarget.nextElementSibling as HTMLElement | null;
-                if (fb) fb.style.display = 'block';
-              }}
-              className="w-full h-full object-contain"
-            />
-            <svg style={{ display: 'none' }} className="w-5 h-5 sm:w-6 sm:h-6 text-white" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z" />
-            </svg>
-          </button>
+            fallbackSvg={
+              <svg viewBox="0 0 96 96" className="w-full h-full">
+                <defs>
+                  <radialGradient id="bGlassSound" cx="35%" cy="28%" r="70%">
+                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.92" />
+                    <stop offset="42%" stopColor="#38bdf8" stopOpacity="0.68" />
+                    <stop offset="85%" stopColor="#0284c7" stopOpacity="0.88" />
+                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.98" />
+                  </radialGradient>
+                </defs>
+                <circle cx="48" cy="48" r="42" fill="url(#bGlassSound)" stroke="#e0f2fe" strokeWidth="2.5" />
+                <circle cx="48" cy="48" r="36" fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.5" />
+                <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
+                <circle cx="77" cy="22" r="5" fill="#e0f7fa" fillOpacity="0.85" stroke="#ffffff" strokeWidth="1.2" />
+                <path
+                  d="M31 41 H39 L49 32 V64 L39 55 H31 Z"
+                  fill="#ffffff"
+                  stroke="#0369a1"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+                {isVolumeActive ? (
+                  <>
+                    <path d="M55 41 A10 10 0 0 1 55 55" fill="none" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
+                    <path d="M61 36 A17 17 0 0 1 61 60" fill="none" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
+                  </>
+                ) : (
+                  <path d="M56 41 L67 55 M67 41 L56 55" stroke="#fda4af" strokeWidth="3.5" strokeLinecap="round" />
+                )}
+              </svg>
+            }
+          />
+
+          <BubbleAssetButton
+            assetSrc={ASSET_PATHS.iconSettings}
+            alt="Pengaturan"
+            title={`Pengaturan Volume (${persisted.volumePercent}%)`}
+            onClick={() => {
+              playBubblePop(540);
+              setShowSettingsModal(true);
+            }}
+            fallbackSvg={
+              <svg viewBox="0 0 96 96" className="w-full h-full">
+                <defs>
+                  <radialGradient id="bGlassGear" cx="35%" cy="28%" r="70%">
+                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.92" />
+                    <stop offset="42%" stopColor="#38bdf8" stopOpacity="0.68" />
+                    <stop offset="85%" stopColor="#0284c7" stopOpacity="0.88" />
+                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.98" />
+                  </radialGradient>
+                </defs>
+                <circle cx="48" cy="48" r="42" fill="url(#bGlassGear)" stroke="#e0f2fe" strokeWidth="2.5" />
+                <circle cx="48" cy="48" r="36" fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.5" />
+                <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
+                <circle cx="77" cy="22" r="5" fill="#e0f7fa" fillOpacity="0.85" stroke="#ffffff" strokeWidth="1.2" />
+                <path
+                  d="M45 27 H51 L52.5 32.5 C54.2 33.1 55.8 34 57.2 35.1 L62.6 33.4 L65.6 38.6 L61.5 42.5 C61.9 44.3 62.1 46.1 62.1 48 C62.1 49.9 61.9 51.7 61.5 53.5 L65.6 57.4 L62.6 62.6 L57.2 60.9 C55.8 62 54.2 62.9 52.5 63.5 L51 69 H45 L43.5 63.5 C41.8 62.9 40.2 62 38.8 60.9 L33.4 62.6 L30.4 57.4 L34.5 53.5 C34.1 51.7 33.9 49.9 33.9 48 C33.9 46.1 34.1 44.3 34.5 42.5 L30.4 38.6 L33.4 33.4 L38.8 35.1 C40.2 34 41.8 33.1 43.5 32.5 L45 27 Z"
+                  fill="#ffffff"
+                  stroke="#0369a1"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+                <circle cx="48" cy="48" r="7.5" fill="#0284c7" stroke="#0369a1" strokeWidth="1.5" />
+              </svg>
+            }
+          />
+
+          <BubbleAssetButton
+            alt="Daftar Siswa"
+            title={`Siswa Maju: ${playedStudentIds.length} dari ${students.length} siswa`}
+            badge={`${playedStudentIds.length}/${students.length}`}
+            onClick={() => {
+              playBubblePop(540);
+              setShowRosterModal(true);
+            }}
+            fallbackSvg={
+              <svg viewBox="0 0 96 96" className="w-full h-full">
+                <defs>
+                  <radialGradient id="bGlassUser" cx="35%" cy="28%" r="70%">
+                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.92" />
+                    <stop offset="42%" stopColor="#38bdf8" stopOpacity="0.68" />
+                    <stop offset="85%" stopColor="#0284c7" stopOpacity="0.88" />
+                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.98" />
+                  </radialGradient>
+                </defs>
+                <circle cx="48" cy="48" r="42" fill="url(#bGlassUser)" stroke="#e0f2fe" strokeWidth="2.5" />
+                <circle cx="48" cy="48" r="36" fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.5" />
+                <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
+                <circle cx="77" cy="22" r="5" fill="#e0f7fa" fillOpacity="0.85" stroke="#ffffff" strokeWidth="1.2" />
+                <circle cx="48" cy="39" r="9.5" fill="#ffffff" stroke="#0369a1" strokeWidth="1.8" />
+                <path
+                  d="M32 63 C32 53.5 64 53.5 64 63 C64 65.5 61.5 66.5 58 66.5 H38 C34.5 66.5 32 65.5 32 63 Z"
+                  fill="#ffffff"
+                  stroke="#0369a1"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            }
+          />
         </div>
       </header>
 
-      {/* PANEL UTAMA KACA BIRU TUA (SAMA PERSIS GAYA NUMBER RUSH) */}
-      <main className="relative z-10 flex-1 min-h-0 w-full max-w-5xl mx-auto px-4 sm:px-6 py-2.5 sm:py-3 flex flex-col">
-        <div className="flex-1 min-h-0 w-full bg-[#0b253c]/90 border-2 border-[#38bdf8]/35 rounded-[28px] shadow-[0_18px_45px_rgba(0,0,0,0.48)] backdrop-blur-md px-5 sm:px-8 py-4 sm:py-6 flex flex-col justify-between overflow-hidden">
-          {/* ===============================================================
-              LANGKAH 1: PILIH JENIS PERMAINAN (SUSUN ANGKA / ANGKA HILANG)
-              =============================================================== */}
-          {screen === 'modes' && (
-            <section className="flex-1 flex flex-col items-center justify-center text-center">
-              <h2 className="no-font-display font-bold text-2xl sm:text-4xl text-white">
+      {/* =====================================================================
+          AREA KONTEN UTAMA (PAS 1 LAYAR PENUH IFP)
+          ===================================================================== */}
+      <main className="relative z-10 flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-8 flex flex-col justify-center min-h-0 py-1.5 sm:py-2">
+        {/* 1. PILIH JENIS PERMAINAN */}
+        {screen === 'modes' && (
+          <section className="w-full max-w-5xl mx-auto bg-[#0b253c]/90 backdrop-blur-md border-2 border-[#38bdf8]/35 rounded-[32px] p-5 sm:p-8 shadow-[0_20px_50px_rgba(3,18,34,0.6)] flex flex-col items-center text-center">
+            <div className="flex items-center justify-center gap-3 mb-1">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 no-turtle-idle">
+                <TurtleMascotSVG celebrating />
+              </div>
+              <h2 className="font-edu-display font-bold text-2xl sm:text-4xl text-white">
                 Pilih Jenis Permainan
               </h2>
-              <p className="text-slate-300 text-sm sm:text-base font-semibold mt-1 mb-5 sm:mb-7">
-                Tentukan tantangan berhitung yang ingin dimainkan di papan IFP.
-              </p>
+            </div>
+            <p className="text-sm sm:text-base text-slate-200 max-w-xl mb-5 sm:mb-7">
+              Tentukan aktivitas berhitung yang akan dimainkan anak pada papan interaktif IFP.
+            </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 w-full max-w-4xl">
-                {/* Kartu 1: Susun Angka (Bingkai Kuning Terang + Gradasi Biru seperti kartu Individu) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGameType('sort');
-                    playBubblePop(580);
-                    setScreen('playmode');
-                  }}
-                  className="group bg-gradient-to-b from-[#0867a8]/90 to-[#064575]/95 border-[3px] border-[#facc15] rounded-2xl p-5 sm:p-7 flex flex-col items-center text-center shadow-[0_0_25px_rgba(250,204,21,0.18)] hover:scale-[1.02] active:scale-[0.99] transition cursor-pointer"
-                >
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#22d3ee] flex items-center justify-center gap-1.5 px-2 mb-3 sm:mb-4 shadow-md">
-                    {[3, 1, 2].map((n) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 w-full">
+              {/* Kartu 1: Susun Angka */}
+              <button
+                type="button"
+                onClick={() => {
+                  setGameType('sort');
+                  playBubblePop(580);
+                  setScreen('playmode');
+                }}
+                className="group bg-gradient-to-b from-[#0f5c96] to-[#0a3c66] hover:from-[#126cb0] hover:to-[#0d4a7d] border-[3px] border-[#facc15] rounded-[26px] p-5 sm:p-7 text-center shadow-[0_0_25px_rgba(250,204,21,0.22)] transition-all hover:-translate-y-1 active:translate-y-0.5 cursor-pointer flex flex-col items-center"
+              >
+                <div className="flex items-center justify-center gap-2 mb-4">
+                  {[3, 1, 2].map((num) => {
+                    const t = CARD_COLOR_THEMES[(num - 1) % CARD_COLOR_THEMES.length];
+                    return (
                       <span
-                        key={n}
-                        className="no-font-display font-bold text-xl sm:text-2xl text-[#062138] bg-white/90 rounded-lg w-6 h-8 sm:w-7 sm:h-9 flex items-center justify-center"
+                        key={num}
+                        className={`w-12 h-14 sm:w-14 sm:h-16 rounded-2xl bg-gradient-to-b ${t.bg} border-2 ${t.border} shadow-md flex items-center justify-center`}
                       >
-                        {n}
+                        <span
+                          style={{ color: t.digit, WebkitTextStroke: '2.5px #ffffff', paintOrder: 'stroke fill' }}
+                          className="font-edu-display font-bold text-2xl sm:text-3xl"
+                        >
+                          {num}
+                        </span>
                       </span>
-                    ))}
-                  </div>
-                  <h3 className="no-font-display font-bold text-2xl sm:text-3xl text-white">
-                    Susun Angka
-                  </h3>
-                  <p className="text-sm sm:text-base font-extrabold text-white/95 mt-1">
-                    Urutkan Angka • Terkecil &amp; Terbesar
-                  </p>
-                  <p className="text-xs sm:text-sm text-sky-200/85 mt-1.5 max-w-xs">
-                    Susun kartu angka secara berurutan dari terkecil ke terbesar atau sebaliknya!
-                  </p>
-                </button>
+                    );
+                  })}
+                </div>
+                <h3 className="font-edu-display font-bold text-2xl sm:text-3xl text-white">
+                  Susun Angka
+                </h3>
+                <p className="font-bold text-xs sm:text-sm text-[#fde047] mt-1">
+                  Urutkan Terkecil • Terbesar • Campuran
+                </p>
+                <p className="text-xs sm:text-sm text-slate-200 mt-2">
+                  Melatih anak mengurutkan kartu angka secara berurutan dari terkecil hingga terbesar.
+                </p>
+              </button>
 
-                {/* Kartu 2: Angka Hilang (Bingkai Abu-abu Elegan seperti kartu Multiplayer) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGameType('missing');
-                    playBubblePop(620);
-                    setScreen('playmode');
-                  }}
-                  className="group bg-[#18334c]/80 hover:bg-[#1e3f5e]/90 border-2 border-slate-500/70 hover:border-[#facc15] rounded-2xl p-5 sm:p-7 flex flex-col items-center text-center hover:scale-[1.02] active:scale-[0.99] transition cursor-pointer"
-                >
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#facc15] flex items-center justify-center gap-1.5 px-2 mb-3 sm:mb-4 shadow-md">
-                    <span className="no-font-display font-bold text-xl sm:text-2xl text-[#062138] bg-white/90 rounded-lg w-6 h-8 sm:w-7 sm:h-9 flex items-center justify-center">
+              {/* Kartu 2: Angka Hilang */}
+              <button
+                type="button"
+                onClick={() => {
+                  setGameType('missing');
+                  playBubblePop(620);
+                  setScreen('playmode');
+                }}
+                className="group bg-[#15344f]/85 hover:bg-[#1a4366] border-2 border-slate-400/45 hover:border-[#22d3ee] rounded-[26px] p-5 sm:p-7 text-center transition-all hover:-translate-y-1 active:translate-y-0.5 cursor-pointer flex flex-col items-center"
+              >
+                <div className="flex items-center justify-center gap-2 mb-4">
+                  <span className="w-12 h-14 sm:w-14 sm:h-16 rounded-2xl bg-gradient-to-b from-[#64b5f6] to-[#2196f3] border-2 border-[#90caf9] shadow-md flex items-center justify-center">
+                    <span
+                      style={{ color: '#4fc3f7', WebkitTextStroke: '2.5px #ffffff', paintOrder: 'stroke fill' }}
+                      className="font-edu-display font-bold text-2xl sm:text-3xl"
+                    >
                       1
                     </span>
-                    <span className="no-font-display font-bold text-xl sm:text-2xl text-[#062138] border-2 border-dashed border-[#062138] rounded-lg w-6 h-8 sm:w-7 sm:h-9 flex items-center justify-center">
+                  </span>
+                  <span className="w-12 h-14 sm:w-14 sm:h-16 rounded-2xl bg-[#0b253c] border-2 border-dashed border-[#22d3ee] flex items-center justify-center">
+                    <span className="font-edu-display font-bold text-2xl sm:text-3xl text-[#22d3ee]">
                       ?
                     </span>
-                    <span className="no-font-display font-bold text-xl sm:text-2xl text-[#062138] bg-white/90 rounded-lg w-6 h-8 sm:w-7 sm:h-9 flex items-center justify-center">
+                  </span>
+                  <span className="w-12 h-14 sm:w-14 sm:h-16 rounded-2xl bg-gradient-to-b from-[#ffb74d] to-[#fb8c00] border-2 border-[#ffcc80] shadow-md flex items-center justify-center">
+                    <span
+                      style={{ color: '#ab47bc', WebkitTextStroke: '2.5px #ffffff', paintOrder: 'stroke fill' }}
+                      className="font-edu-display font-bold text-2xl sm:text-3xl"
+                    >
                       3
                     </span>
-                  </div>
-                  <h3 className="no-font-display font-bold text-2xl sm:text-3xl text-white">
-                    Angka Hilang
-                  </h3>
-                  <p className="text-sm sm:text-base font-extrabold text-white/95 mt-1">
-                    Lengkapi Barisan • Tebak Angka Kosong
-                  </p>
-                  <p className="text-xs sm:text-sm text-slate-300 mt-1.5 max-w-xs">
-                    Cari dan lengkapi kartu angka yang hilang di tengah barisan berhitung!
-                  </p>
-                </button>
-              </div>
-            </section>
-          )}
-
-          {/* ===============================================================
-              LANGKAH 2: PILIH MODE PEMAIN (INDIVIDU vs MULTIPLAYER)
-              =============================================================== */}
-          {screen === 'playmode' && (
-            <section className="flex-1 flex flex-col items-center justify-center text-center">
-              <h2 className="no-font-display font-bold text-2xl sm:text-4xl text-white">
-                Pilih Mode Permainan
-              </h2>
-              <p className="text-slate-300 text-sm sm:text-base font-semibold mt-1 mb-5 sm:mb-7">
-                Tentukan apakah sesi dimainkan oleh 1 anak atau duel 2 anak bersamaan.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 w-full max-w-4xl">
-                {/* Kartu Individu (Persis gaya screenshot Number Rush) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPlayMode('individual');
-                    setActivePlayer(1);
-                    playBubblePop(580);
-                    speakText('Mode individu satu pemain!', false);
-                    setScreen('levels');
-                  }}
-                  className="bg-gradient-to-b from-[#0867a8]/90 to-[#064575]/95 border-[3px] border-[#facc15] rounded-2xl p-5 sm:p-7 flex flex-col items-center text-center shadow-[0_0_25px_rgba(250,204,21,0.18)] hover:scale-[1.02] active:scale-[0.99] transition cursor-pointer"
-                >
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#22d3ee] flex items-center justify-center text-[#062138] mb-3 sm:mb-4 shadow-md">
-                    <svg className="w-9 h-9 sm:w-11 sm:h-11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="8" r="4" />
-                      <path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" />
-                    </svg>
-                  </div>
-                  <h3 className="no-font-display font-bold text-2xl sm:text-3xl text-white">
-                    Individu
-                  </h3>
-                  <p className="text-sm sm:text-base font-extrabold text-white/95 mt-1">
-                    1 Pemain • Layar Penuh
-                  </p>
-                  <p className="text-xs sm:text-sm text-sky-200/85 mt-1.5 max-w-xs">
-                    Cocok untuk latihan fokus satu anak di depan papan IFP.
-                  </p>
-                </button>
-
-                {/* Kartu Multiplayer (Persis gaya screenshot Number Rush) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPlayMode('multiplayer');
-                    setActivePlayer(1);
-                    setPlayerScores({ p1: 0, p2: 0 });
-                    playBubblePop(620);
-                    speakText('Mode multiplayer dua pemain bergantian!', false);
-                    setScreen('levels');
-                  }}
-                  className="bg-[#18334c]/80 hover:bg-[#1e3f5e]/90 border-2 border-slate-500/70 hover:border-[#facc15] rounded-2xl p-5 sm:p-7 flex flex-col items-center text-center hover:scale-[1.02] active:scale-[0.99] transition cursor-pointer"
-                >
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#facc15] flex items-center justify-center text-[#062138] mb-3 sm:mb-4 shadow-md">
-                    <svg className="w-10 h-10 sm:w-12 sm:h-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="9" cy="8.5" r="3.2" />
-                      <path d="M3 19.5c0-3 2.7-5.2 6-5.2s6 2.2 6 5.2" />
-                      <path d="M16.5 6.5a3 3 0 0 1 0 5.5" />
-                      <path d="M17.5 14.8c2.2.5 3.8 2.2 3.8 4.7" />
-                    </svg>
-                  </div>
-                  <h3 className="no-font-display font-bold text-2xl sm:text-3xl text-white">
-                    Multiplayer
-                  </h3>
-                  <p className="text-sm sm:text-base font-extrabold text-white/95 mt-1">
-                    2 Pemain Bergantian • Papan IFP
-                  </p>
-                  <p className="text-xs sm:text-sm text-slate-300 mt-1.5 max-w-xs">
-                    Pemain 1 dan Pemain 2 bergantian menyelesaikan level &amp; adu bintang!
-                  </p>
-                </button>
-              </div>
-            </section>
-          )}
-
-          {/* ===============================================================
-              LANGKAH 3: PILIH LEVEL (LEVEL 1 - 8 DALAM PANEL GELAP ELEGAN)
-              =============================================================== */}
-          {screen === 'levels' && (
-            <section className="flex-1 flex flex-col items-center justify-between text-center">
-              <div>
-                <h2 className="no-font-display font-bold text-2xl sm:text-4xl text-white">
-                  {gameType === 'missing' ? 'Pilih Level Angka Hilang' : 'Pilih Level Susun Angka'}
-                </h2>
-                <p className="text-slate-300 text-xs sm:text-sm font-semibold mt-1">
-                  Sentuh nomor level untuk mulai bermain ({playMode === 'multiplayer' ? 'Multiplayer 2 Pemain' : 'Individu 1 Pemain'}).
+                  </span>
+                </div>
+                <h3 className="font-edu-display font-bold text-2xl sm:text-3xl text-white">
+                  Angka Hilang
+                </h3>
+                <p className="font-bold text-xs sm:text-sm text-[#67e8f9] mt-1">
+                  Lengkapi Barisan Angka Kosong
                 </p>
+                <p className="text-xs sm:text-sm text-slate-300 mt-2">
+                  Melatih logika urutan bilangan dengan menemukan angka yang hilang di barisan.
+                </p>
+              </button>
+            </div>
+          </section>
+        )}
 
-                {/* Pilihan Urutan (Khusus Susun Angka) */}
-                {gameType === 'sort' && (
-                  <div className="mt-3 inline-flex flex-wrap items-center justify-center gap-1.5 bg-[#061829]/90 border border-white/15 rounded-full p-1">
-                    {(
-                      [
-                        { id: 'asc', label: 'Dari Terkecil', voice: 'Urutkan dari yang terkecil!' },
-                        { id: 'desc', label: 'Dari Terbesar', voice: 'Urutkan dari yang terbesar!' },
-                        { id: 'mixed', label: 'Campuran', voice: 'Mode campuran siap dimainkan!' },
-                      ] as const
-                    ).map((opt) => {
-                      const selected = persisted.sortMode === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => {
-                            setPersisted((prev) => ({ ...prev, sortMode: opt.id }));
-                            playBubblePop(580);
-                            speakText(opt.voice, false);
-                          }}
-                          className={
-                            selected
-                              ? 'px-4 py-1 rounded-full bg-[#22d3ee] text-[#062138] font-extrabold text-xs sm:text-sm cursor-pointer'
-                              : 'px-4 py-1 rounded-full text-slate-300 hover:text-white font-bold text-xs sm:text-sm cursor-pointer'
-                          }
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+        {/* 2. PILIH MODE PEMAIN (INDIVIDU vs MULTIPLAYER) */}
+        {screen === 'playmode' && (
+          <section className="w-full max-w-5xl mx-auto bg-[#0b253c]/90 backdrop-blur-md border-2 border-[#38bdf8]/35 rounded-[32px] p-5 sm:p-8 shadow-[0_20px_50px_rgba(3,18,34,0.6)] flex flex-col items-center text-center">
+            <h2 className="font-edu-display font-bold text-2xl sm:text-4xl text-white">
+              Pilih Mode Permainan
+            </h2>
+            <p className="text-sm sm:text-base text-slate-200 max-w-xl mt-1 mb-5 sm:mb-7">
+              Tentukan apakah sesi dimainkan oleh 1 anak atau duel bergantian 2 anak bersamaan.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 w-full">
+              {/* Mode Individu */}
+              <button
+                type="button"
+                onClick={() => {
+                  setPlayMode('individual');
+                  playBubblePop(580);
+                  setScreen('students');
+                }}
+                className="bg-gradient-to-b from-[#0f5c96] to-[#0a3c66] hover:from-[#126cb0] hover:to-[#0d4a7d] border-[3px] border-[#facc15] rounded-[26px] p-5 sm:p-8 text-center shadow-[0_0_25px_rgba(250,204,21,0.22)] transition-all hover:-translate-y-1 active:translate-y-0.5 cursor-pointer flex flex-col items-center"
+              >
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#22d3ee] text-[#06243b] flex items-center justify-center mb-4 shadow-md">
+                  <svg className="w-9 h-9 sm:w-10 sm:h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                </div>
+                <h3 className="font-edu-display font-bold text-2xl sm:text-3xl text-white">
+                  Individu
+                </h3>
+                <p className="font-bold text-xs sm:text-sm text-white mt-1">
+                  1 Pemain • Layar Penuh
+                </p>
+                <p className="text-xs sm:text-sm text-slate-200 mt-2">
+                  Cocok untuk latihan fokus satu anak di depan papan IFP.
+                </p>
+              </button>
+
+              {/* Mode Multiplayer */}
+              <button
+                type="button"
+                onClick={() => {
+                  setPlayMode('multiplayer');
+                  playBubblePop(620);
+                  setScreen('students');
+                }}
+                className="bg-[#15344f]/85 hover:bg-[#1a4366] border-2 border-slate-400/45 hover:border-[#facc15] rounded-[26px] p-5 sm:p-8 text-center transition-all hover:-translate-y-1 active:translate-y-0.5 cursor-pointer flex flex-col items-center"
+              >
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#facc15] text-[#06243b] flex items-center justify-center mb-4 shadow-md">
+                  <svg className="w-9 h-9 sm:w-10 sm:h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                </div>
+                <h3 className="font-edu-display font-bold text-2xl sm:text-3xl text-white">
+                  Multiplayer
+                </h3>
+                <p className="font-bold text-xs sm:text-sm text-white mt-1">
+                  2 Pemain Bergantian • Skor Bintang
+                </p>
+                <p className="text-xs sm:text-sm text-slate-300 mt-2">
+                  Bermain bergantian dua anak dengan penghitungan bintang otomatis!
+                </p>
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* 3. PILIH MURID YANG MAJU DULUAN (DIBERI JARAK LEGA DARI STEPPER ATAS) */}
+        {screen === 'students' && (
+          <section className="w-full max-w-5xl mx-auto flex flex-col justify-center mt-2 sm:mt-3">
+            <div className="flex items-center justify-between gap-3 mb-3.5 sm:mb-4 px-1">
+              <div className="bg-white/95 text-[#0f2942] font-edu-display font-bold text-base sm:text-xl px-5 sm:px-7 py-2 sm:py-2.5 rounded-full shadow-[0_6px_16px_rgba(3,22,40,0.35)]">
+                Pilih Murid yang Maju Duluan
               </div>
 
-              {/* Grid 8 Level */}
-              <div className="grid grid-cols-4 gap-3 sm:gap-5 w-full max-w-3xl my-2">
-                {(gameType === 'missing' ? MISSING_LEVELS : SORT_LEVELS).map((cfg) => {
-                  const modeUnlocked = persisted.unlockedLevelByMode[gameType] || 1;
-                  const modeStars = persisted.starsByMode[gameType] || {};
-                  const maxLevels = gameType === 'missing' ? MISSING_LEVELS.length : SORT_LEVELS.length;
-                  const unlockedMax = persisted.demoMode ? maxLevels : modeUnlocked;
-                  const isUnlocked = cfg.level <= unlockedMax;
-                  const isCurrentTarget = cfg.level === Math.min(modeUnlocked, maxLevels);
-                  const starsEarned = modeStars[cfg.level] || 0;
+              <button
+                type="button"
+                onClick={handleResetStudents}
+                className="bg-gradient-to-b from-[#fb7185] to-[#e11d48] hover:from-[#f43f5e] hover:to-[#be123c] border-2 border-[#fecdd3] text-white font-edu-display font-bold text-sm sm:text-lg px-5 sm:px-7 py-2 sm:py-2.5 rounded-full shadow-[0_5px_0_#9f1239,0_8px_18px_rgba(3,22,40,0.35)] active:translate-y-0.5 transition cursor-pointer inline-flex items-center gap-2"
+              >
+                <svg className="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                  <polyline points="3 3 3 8 8 8" />
+                </svg>
+                <span>Reset</span>
+              </button>
+            </div>
 
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 w-full">
+              {students.map((student) => {
+                const isAlreadyPlayed = playedStudentIds.includes(student.id);
+                return (
+                  <button
+                    key={student.id}
+                    type="button"
+                    disabled={isAlreadyPlayed}
+                    onClick={() => handleSelectFirstStudent(student)}
+                    className={`relative rounded-[24px] p-3 sm:p-4 flex flex-col items-center justify-center transition-all ${isAlreadyPlayed
+                        ? 'bg-[#6495b3]/65 border-2 border-white/25 text-[#0f2942]/75 cursor-not-allowed'
+                        : 'bg-white hover:bg-[#fffbeb] border-[4px] border-[#facc15] text-[#0f2942] shadow-[0_8px_0_#eab308,0_14px_24px_rgba(3,22,40,0.35)] hover:-translate-y-1 active:translate-y-0.5 cursor-pointer'
+                      }`}
+                  >
+                    {isAlreadyPlayed && (
+                      <span className="absolute top-2.5 right-2.5 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-slate-500/75 text-white flex items-center justify-center shadow-sm">
+                        <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M5 13l4 4L19 7" />
+                        </svg>
+                      </span>
+                    )}
+
+                    <StudentAvatarSVG gender={student.gender} dimmed={isAlreadyPlayed} />
+                    <span className="font-edu-display font-bold text-base sm:text-xl mt-1.5">
+                      {student.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="text-center text-xs sm:text-sm text-[#bae6fd] font-bold mt-3">
+              Guru cukup memilih murid pertama — murid berikutnya akan diacak otomatis oleh sistem!
+            </p>
+          </section>
+        )}
+
+        {/* 4. PILIH LEVEL */}
+        {screen === 'levels' && (
+          <section className="w-full max-w-5xl mx-auto bg-[#0b253c]/90 backdrop-blur-md border-2 border-[#38bdf8]/35 rounded-[32px] p-4 sm:p-7 shadow-[0_20px_50px_rgba(3,18,34,0.6)] flex flex-col items-center text-center">
+            <h2 className="font-edu-display font-bold text-2xl sm:text-4xl text-white">
+              {gameType === 'missing' ? 'Pilih Level Angka Hilang' : 'Pilih Level Susun Angka'}
+            </h2>
+            <p className="text-xs sm:text-base text-slate-200 mt-1 mb-4">
+              Giliran bermain: <span className="text-[#facc15] font-bold">{currentStudent.name}</span> — Sentuh bola level untuk mulai!
+            </p>
+
+            {gameType === 'sort' && (
+              <div className="inline-flex flex-wrap items-center justify-center gap-1.5 bg-[#15344f] border border-white/15 rounded-full p-1 mb-5">
+                {(
+                  [
+                    { id: 'asc', label: 'Dari Terkecil', voice: 'Urutkan dari yang terkecil!' },
+                    { id: 'desc', label: 'Dari Terbesar', voice: 'Urutkan dari yang terbesar!' },
+                    { id: 'mixed', label: 'Campuran', voice: 'Mode campuran siap dimainkan!' },
+                  ] as const
+                ).map((opt) => {
+                  const selected = persisted.sortMode === opt.id;
                   return (
                     <button
-                      key={cfg.level}
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setPersisted((prev) => ({ ...prev, sortMode: opt.id }));
+                        playBubblePop(580);
+                        speakText(opt.voice, false);
+                      }}
+                      className={
+                        selected
+                          ? 'font-edu-display font-bold text-xs sm:text-sm px-4 py-1.5 rounded-full bg-[#22d3ee] text-[#06243b] shadow cursor-pointer'
+                          : 'font-edu-display font-bold text-xs sm:text-sm px-4 py-1.5 rounded-full text-slate-200 hover:bg-white/10 cursor-pointer'
+                      }
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="grid grid-cols-4 gap-3 sm:gap-5 max-w-3xl mx-auto w-full">
+              {(gameType === 'missing' ? MISSING_LEVELS : SORT_LEVELS).map((cfg) => {
+                const modeUnlocked = persisted.unlockedLevelByMode[gameType] || 1;
+                const modeStars = persisted.starsByMode[gameType] || {};
+                const maxLevels = gameType === 'missing' ? MISSING_LEVELS.length : SORT_LEVELS.length;
+                const unlockedMax = persisted.demoMode ? maxLevels : modeUnlocked;
+                const isUnlocked = cfg.level <= unlockedMax;
+                const isCurrentTarget = cfg.level === Math.min(modeUnlocked, maxLevels);
+                const starsEarned = modeStars[cfg.level] || 0;
+
+                return (
+                  <div key={cfg.level} className="flex flex-col items-center gap-1.5">
+                    <button
                       type="button"
                       onClick={() => {
                         if (!isUnlocked) {
@@ -1381,260 +1740,263 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
                         playBubblePop(600);
                         startLevel(cfg.level, gameType);
                       }}
-                      className={`rounded-2xl p-2.5 sm:p-3.5 flex flex-col items-center justify-center transition ${
-                        isCurrentTarget && isUnlocked
-                          ? 'bg-[#22d3ee] text-[#062138] border-2 border-[#facc15] shadow-[0_0_18px_rgba(34,211,238,0.4)] hover:scale-105 cursor-pointer'
+                      className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full flex flex-col items-center justify-center transition-transform ${isCurrentTarget && isUnlocked
+                          ? 'bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] border-[3px] border-white shadow-[0_0_20px_rgba(250,204,21,0.5)] text-[#06243b] hover:scale-105 cursor-pointer'
                           : isUnlocked
-                          ? 'bg-[#16344f] hover:bg-[#1e4669] text-white border border-sky-400/40 hover:scale-105 cursor-pointer'
-                          : 'bg-[#0e2438]/70 text-slate-500 border border-slate-700/60 cursor-not-allowed'
-                      }`}
+                            ? 'bg-gradient-to-b from-[#1e4976] to-[#113255] border-2 border-[#38bdf8] text-white hover:scale-105 cursor-pointer'
+                            : 'bg-[#15344f]/60 border-2 border-slate-600/50 text-slate-400 opacity-75 cursor-not-allowed'
+                        }`}
                     >
-                      <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider opacity-80">
-                        LEVEL #{cfg.level}
-                      </span>
-                      <span className="no-font-display font-bold text-2xl sm:text-3xl leading-tight">
+                      <span className="font-edu-display font-bold text-2xl sm:text-3xl leading-none">
                         {cfg.level}
                       </span>
-                      <span className="text-[11px] font-bold opacity-85 mb-1">
-                        {cfg.slotCount} Kotak
-                      </span>
-                      <div className="flex items-center justify-center gap-0.5">
-                        {[1, 2, 3].map((s) => (
-                          <StarBadgeSVG key={s} earned={s <= starsEarned} className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                        ))}
-                      </div>
+                      <span className="text-[10px] font-bold opacity-85">{cfg.slotCount} Kotak</span>
                     </button>
-                  );
-                })}
+
+                    <div className="flex items-center justify-center gap-0.5">
+                      {[1, 2, 3].map((s) => (
+                        <StarBadgeSVG key={s} earned={s <= starsEarned} className="w-4 h-4 sm:w-5 sm:h-5" />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-4">
+              <label className="inline-flex items-center gap-2 bg-[#15344f] border border-white/15 rounded-full px-4 py-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={persisted.demoMode}
+                  onChange={(e) => {
+                    setPersisted((prev) => ({ ...prev, demoMode: e.target.checked }));
+                    playBubblePop(520);
+                  }}
+                  className="w-4 h-4 accent-[#22d3ee] cursor-pointer"
+                />
+                <span className="font-bold text-xs text-slate-200">Mode Demo (Buka Semua Level)</span>
+              </label>
+            </div>
+          </section>
+        )}
+
+        {/* 5. GAMEPLAY */}
+        {screen === 'gameplay' && (
+          <section className="w-full max-w-5xl mx-auto flex-1 flex flex-col items-center justify-between min-h-0 py-1">
+            {/* Maskot Penyu & Balon Instruksi */}
+            <div className="w-full flex items-center justify-center gap-3 sm:gap-4 shrink-0">
+              <div
+                onClick={() => {
+                  playBubblePop(540);
+                  speakText(turtleText, false);
+                }}
+                title="Ketuk penyu untuk mendengar instruksi"
+                className="no-turtle-idle w-16 h-16 sm:w-22 sm:h-22 shrink-0 flex items-center justify-center cursor-pointer"
+              >
+                <TurtleMascotSVG />
               </div>
 
-              {/* Footer Panel Level: Tombol Kembali & Mode Demo */}
-              <div className="w-full flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div
+                className={`bg-[#0b253c]/90 backdrop-blur-md border-2 rounded-2xl sm:rounded-full px-4 sm:px-6 py-2 sm:py-2.5 max-w-2xl flex items-center justify-between gap-3 transition ${isHintActive
+                    ? 'border-[#facc15] shadow-[0_0_20px_rgba(250,204,21,0.3)]'
+                    : 'border-[#38bdf8]/45 shadow-lg'
+                  }`}
+              >
+                <p className="font-bold text-sm sm:text-lg text-white leading-snug">{turtleText}</p>
                 <button
                   type="button"
-                  onClick={() => {
-                    playBubblePop(460);
-                    setScreen('playmode');
-                  }}
-                  className="bg-[#1e3a52] hover:bg-[#274b69] border border-slate-500/60 text-white font-bold text-xs sm:text-sm px-5 py-2 rounded-xl transition cursor-pointer"
-                >
-                  Kembali
-                </button>
-
-                <label className="inline-flex items-center gap-2 bg-[#061829]/85 border border-sky-400/30 rounded-full px-4 py-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={persisted.demoMode}
-                    onChange={(e) => {
-                      setPersisted((prev) => ({ ...prev, demoMode: e.target.checked }));
-                      playBubblePop(520);
-                    }}
-                    className="w-4 h-4 accent-[#22d3ee] cursor-pointer"
-                  />
-                  <span className="font-bold text-xs sm:text-sm text-sky-200">
-                    Mode Demo (Buka Semua Level)
-                  </span>
-                </label>
-              </div>
-            </section>
-          )}
-
-          {/* ===============================================================
-              LANGKAH 4: ARENA BERMAIN (SUSUN ANGKA & ANGKA HILANG)
-              =============================================================== */}
-          {screen === 'gameplay' && (
-            <section className="flex-1 min-h-0 flex flex-col items-center justify-between">
-              {/* Baris Maskot Penyu + Balon Instruksi */}
-              <div className="w-full max-w-4xl flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-4">
-                <div
                   onClick={() => {
                     playBubblePop(540);
                     speakText(turtleText, false);
                   }}
-                  title="Ketuk penyu untuk mendengar instruksi"
-                  className="no-turtle-idle w-16 h-16 sm:w-20 sm:h-20 shrink-0 flex items-center justify-center cursor-pointer"
-                >
-                  <TurtleMascotSVG />
-                </div>
-
-                <div
-                  className={`flex-1 bg-[#102f4c] border-2 rounded-2xl px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-3 transition ${
-                    isHintActive ? 'border-[#facc15]' : 'border-[#38bdf8]/45'
-                  }`}
-                >
-                  <p className="font-bold text-sm sm:text-lg text-white leading-snug">{turtleText}</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playBubblePop(540);
-                      speakText(turtleText, false);
-                    }}
-                    title="Dengarkan instruksi penyu"
-                    className="shrink-0 w-9 h-9 rounded-full bg-[#22d3ee] hover:bg-[#67e8f9] text-[#062138] flex items-center justify-center transition cursor-pointer"
-                  >
-                    <svg className="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-
-              {/* Papan Slot Atas & Pilihan Kartu Angka Bawah */}
-              <div
-                key={boardShakeKey}
-                className={`w-full max-w-4xl space-y-3 sm:space-y-4 my-1 ${boardShakeKey > 0 ? 'no-shake' : ''}`}
-              >
-                {/* Slot Jawaban */}
-                <div
-                  className={
-                    slotCount === 3
-                      ? 'grid grid-cols-3 gap-3 sm:gap-5 max-w-xl mx-auto'
-                      : slotCount === 4
-                      ? 'grid grid-cols-4 gap-3 sm:gap-4 max-w-3xl mx-auto'
-                      : 'grid grid-cols-5 gap-2.5 sm:gap-4 w-full'
-                  }
-                >
-                  {Array.from({ length: slotCount }, (_, i) => {
-                    const isLocked = lockedSlots[i];
-                    const isPreset = presetSlots[i];
-                    const isWrong = wrongSlots[i];
-                    const isHintSlot = hintTargetSlot === i;
-                    const isDragHover = dragOverSlot === i;
-                    const cardId = slots[i];
-                    const cardObj = cardId ? cards.find((c) => c.id === cardId) || null : null;
-
-                    return (
-                      <div
-                        key={i}
-                        ref={(el) => {
-                          slotRefs.current[i] = el;
-                        }}
-                        onClick={() => handleSlotTap(i)}
-                        className={`h-20 sm:h-24 lg:h-28 rounded-2xl border-2 flex flex-col items-center justify-center p-1.5 relative transition-all ${
-                          isDragHover
-                            ? 'scale-105 border-[#facc15] bg-[#1e4970]'
-                            : isLocked && !isPreset
-                            ? 'border-[#4ade80] bg-[#133b3a]'
-                            : isWrong
-                            ? 'border-[#fb7185] bg-[#3f1d2e]'
-                            : 'border-dashed border-[#38bdf8]/60 bg-[#071929]/85'
-                        } ${isHintSlot ? 'no-hint-pulse' : ''}`}
-                      >
-                        {cardObj ? (
-                          <>
-                            <div
-                              onPointerDown={!isLocked ? (e) => handleCardPointerDown(e, cardObj) : undefined}
-                              onPointerMove={!isLocked ? handleCardPointerMove : undefined}
-                              onPointerUp={!isLocked ? handleCardPointerUp : undefined}
-                              onPointerCancel={!isLocked ? handleCardPointerUp : undefined}
-                              onClick={
-                                isLocked
-                                  ? (e) => {
-                                      e.stopPropagation();
-                                      playBubblePop(660);
-                                      speakNumber(cardObj.value);
-                                    }
-                                  : undefined
-                              }
-                              style={{ touchAction: 'none' }}
-                              className={`w-full h-full flex items-center justify-center ${
-                                isLocked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
-                              } ${draggingCardId === cardObj.id ? 'opacity-35' : ''}`}
-                            >
-                              {renderCardContent(cardObj, false, i)}
-                            </div>
-
-                            {isLocked && !isPreset && (
-                              <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-[#22c55e] border-2 border-white text-white flex items-center justify-center shadow pointer-events-none">
-                                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                                  <path d="M5 13l4 4L19 7" />
-                                </svg>
-                              </span>
-                            )}
-                          </>
-                        ) : gameType === 'missing' ? (
-                          <>
-                            <span className="no-font-display font-bold text-3xl sm:text-4xl text-[#22d3ee] leading-none pointer-events-none">
-                              ?
-                            </span>
-                            <span className="font-bold text-xs text-slate-400 mt-0.5 pointer-events-none">
-                              Isi Angka
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            <span className="no-font-display font-bold text-2xl sm:text-3xl text-slate-400 leading-none pointer-events-none">
-                              {i + 1}
-                            </span>
-                            <span className="font-bold text-xs text-slate-400 mt-0.5 pointer-events-none">
-                              Slot
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Pilihan Kartu Angka (card-{n}.svg) */}
-                <div
-                  className={
-                    Math.max(unplacedCards.length, 3) <= 3
-                      ? 'grid grid-cols-3 gap-3 sm:gap-5 max-w-xl mx-auto min-h-[80px] sm:min-h-[112px]'
-                      : unplacedCards.length === 4
-                      ? 'grid grid-cols-4 gap-3 sm:gap-4 max-w-3xl mx-auto min-h-[80px] sm:min-h-[112px]'
-                      : 'grid grid-cols-5 gap-2.5 sm:gap-4 w-full min-h-[80px] sm:min-h-[112px]'
-                  }
-                >
-                  {unplacedCards.map((cardObj, idx) => {
-                    const isSelected = selectedCardId === cardObj.id;
-                    const isHintCard = hintTargetCardId === cardObj.id;
-
-                    return (
-                      <div
-                        key={cardObj.id}
-                        onPointerDown={(e) => handleCardPointerDown(e, cardObj)}
-                        onPointerMove={handleCardPointerMove}
-                        onPointerUp={handleCardPointerUp}
-                        onPointerCancel={handleCardPointerUp}
-                        style={{ touchAction: 'none' }}
-                        className={`w-full h-20 sm:h-24 lg:h-28 rounded-[18px] flex items-center justify-center relative cursor-grab active:cursor-grabbing transition-transform ${
-                          isSelected ? '-translate-y-1.5 scale-105 ring-4 ring-[#facc15]' : ''
-                        } ${isHintCard ? 'no-hint-pulse' : ''} ${
-                          draggingCardId === cardObj.id ? 'opacity-35' : ''
-                        }`}
-                      >
-                        {renderCardContent(cardObj, !isSelected, idx)}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Tombol Bawah: Petunjuk & Cek Jawaban (Gaya tombol ungu-biru glossy Number Rush) */}
-              <div className="w-full flex flex-wrap items-center justify-center gap-3 sm:gap-5 pt-1">
-                <button
-                  type="button"
-                  onClick={handleTriggerHint}
-                  className="no-font-display bg-gradient-to-b from-[#fde047] to-[#eab308] border-2 border-[#fef9c3] shadow-[0_5px_0_#a16207] text-[#062138] font-bold text-base sm:text-xl px-6 sm:px-8 py-2.5 rounded-2xl tracking-wide active:translate-y-1 transition cursor-pointer inline-flex items-center gap-2"
+                  title="Dengarkan instruksi penyu"
+                  className="shrink-0 w-9 h-9 rounded-full bg-[#22d3ee] text-[#06243b] flex items-center justify-center hover:scale-105 transition cursor-pointer"
                 >
                   <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2zm-2 18a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-1h-4v1z" />
+                    <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z" />
                   </svg>
-                  <span>Petunjuk</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleCheckAnswer}
-                  className="no-font-display bg-gradient-to-b from-[#a855f7] via-[#7e22ce] to-[#581c87] border-2 border-[#e9d5ff] shadow-[0_5px_0_#3b0764,0_0_20px_rgba(168,85,247,0.4)] text-white font-bold text-lg sm:text-xl px-9 sm:px-12 py-2.5 rounded-2xl tracking-wide active:translate-y-1 transition cursor-pointer"
-                >
-                  Cek Jawaban
                 </button>
               </div>
-            </section>
-          )}
-        </div>
+            </div>
+
+            {/* Papan Slot & Kartu Angka */}
+            <div
+              key={boardShakeKey}
+              className={`w-full space-y-2.5 sm:space-y-3.5 my-1 ${boardShakeKey > 0 ? 'no-shake' : ''}`}
+            >
+              {/* Baris Slot Target */}
+              <div
+                className={
+                  slotCount === 3
+                    ? 'grid grid-cols-3 gap-2.5 sm:gap-4 max-w-xl mx-auto'
+                    : slotCount === 4
+                      ? 'grid grid-cols-4 gap-2.5 sm:gap-4 max-w-3xl mx-auto'
+                      : 'grid grid-cols-5 gap-2 sm:gap-4 max-w-4xl mx-auto'
+                }
+              >
+                {Array.from({ length: slotCount }, (_, i) => {
+                  const isLocked = lockedSlots[i];
+                  const isPreset = presetSlots[i];
+                  const isWrong = wrongSlots[i];
+                  const isHintSlot = hintTargetSlot === i;
+                  const isDragHover = dragOverSlot === i;
+                  const cardId = slots[i];
+                  const cardObj = cardId ? cards.find((c) => c.id === cardId) || null : null;
+
+                  return (
+                    <div
+                      key={i}
+                      ref={(el) => {
+                        slotRefs.current[i] = el;
+                      }}
+                      onClick={() => handleSlotTap(i)}
+                      className={`h-22 sm:h-26 md:h-28 rounded-[20px] border-[3px] flex flex-col items-center justify-center p-1.5 relative transition-all ${isDragHover
+                          ? 'scale-105 border-[#facc15] bg-[#164e63]'
+                          : isLocked && !isPreset
+                            ? 'border-[#4ade80] bg-[#064e3b]/85'
+                            : isWrong
+                              ? 'border-[#fb7185] bg-[#4c0519]/85'
+                              : 'border-[#38bdf8]/55 bg-[#0b253c]/85'
+                        } ${isHintSlot ? 'no-hint-pulse' : ''}`}
+                    >
+                      {cardObj ? (
+                        <>
+                          <div
+                            onPointerDown={!isLocked ? (e) => handleCardPointerDown(e, cardObj) : undefined}
+                            onPointerMove={!isLocked ? handleCardPointerMove : undefined}
+                            onPointerUp={!isLocked ? handleCardPointerUp : undefined}
+                            onPointerCancel={!isLocked ? handleCardPointerUp : undefined}
+                            onClick={
+                              isLocked
+                                ? (e) => {
+                                  e.stopPropagation();
+                                  playBubblePop(660);
+                                  speakNumber(cardObj.value);
+                                }
+                                : undefined
+                            }
+                            style={{ touchAction: 'none' }}
+                            className={`w-full h-full flex items-center justify-center ${isLocked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
+                              } ${draggingCardId === cardObj.id ? 'opacity-35' : ''}`}
+                          >
+                            {renderCardContent(cardObj, false, i)}
+                          </div>
+
+                          {isLocked && !isPreset && (
+                            <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-[#22c55e] border-2 border-white text-white flex items-center justify-center shadow pointer-events-none">
+                              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M5 13l4 4L19 7" />
+                              </svg>
+                            </span>
+                          )}
+                        </>
+                      ) : gameType === 'missing' ? (
+                        <>
+                          <span className="font-edu-display font-bold text-2xl sm:text-3xl text-[#22d3ee] leading-none pointer-events-none">
+                            ?
+                          </span>
+                          <span className="font-bold text-[11px] text-slate-300 mt-1 pointer-events-none">
+                            Isi Angka
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-edu-display font-bold text-xl sm:text-2xl text-slate-300 leading-none pointer-events-none">
+                            {i + 1}
+                          </span>
+                          <span className="font-bold text-[11px] text-slate-400 mt-0.5 pointer-events-none">
+                            Slot
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Baris Kartu Angka Pilihan */}
+              <div
+                className={
+                  Math.max(unplacedCards.length, 3) <= 3
+                    ? 'grid grid-cols-3 gap-2.5 sm:gap-4 max-w-xl mx-auto min-h-[88px] sm:min-h-[112px]'
+                    : unplacedCards.length === 4
+                      ? 'grid grid-cols-4 gap-2.5 sm:gap-4 max-w-3xl mx-auto min-h-[88px] sm:min-h-[112px]'
+                      : 'grid grid-cols-5 gap-2 sm:gap-4 max-w-4xl mx-auto min-h-[88px] sm:min-h-[112px]'
+                }
+              >
+                {unplacedCards.map((cardObj, idx) => {
+                  const isSelected = selectedCardId === cardObj.id;
+                  const isHintCard = hintTargetCardId === cardObj.id;
+
+                  return (
+                    <div
+                      key={cardObj.id}
+                      onPointerDown={(e) => handleCardPointerDown(e, cardObj)}
+                      onPointerMove={handleCardPointerMove}
+                      onPointerUp={handleCardPointerUp}
+                      onPointerCancel={handleCardPointerUp}
+                      style={{ touchAction: 'none' }}
+                      className={`w-full h-22 sm:h-26 md:h-28 rounded-[20px] flex items-center justify-center relative cursor-grab active:cursor-grabbing transition-transform ${isSelected ? '-translate-y-1.5 scale-105 ring-4 ring-[#facc15]' : ''
+                        } ${isHintCard ? 'no-hint-pulse' : ''} ${draggingCardId === cardObj.id ? 'opacity-35' : ''
+                        }`}
+                    >
+                      {renderCardContent(cardObj, !isSelected, idx)}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Tombol Aksi Bawah */}
+            <div className="pb-1.5 flex flex-wrap items-center justify-center gap-3 sm:gap-4 shrink-0">
+              <button
+                type="button"
+                onClick={handleTriggerHint}
+                className="bg-[#facc15] hover:bg-[#fde047] text-[#06243b] font-edu-display font-bold text-base sm:text-xl px-6 sm:px-8 py-2.5 sm:py-3 rounded-full shadow-[0_5px_0_#ca8a04] active:translate-y-0.5 transition cursor-pointer inline-flex items-center gap-2"
+              >
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2zm-2 18a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-1h-4v1z" />
+                </svg>
+                <span>PETUNJUK</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCheckAnswer}
+                className="bg-gradient-to-r from-[#22d3ee] to-[#38bdf8] hover:brightness-105 text-[#06243b] font-edu-display font-bold text-base sm:text-xl px-8 sm:px-12 py-2.5 sm:py-3 rounded-full shadow-[0_5px_0_#0284c7] active:translate-y-0.5 transition cursor-pointer"
+              >
+                CEK JAWABAN
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playBubblePop(500);
+                  startLevel(currentLevel, gameType);
+                }}
+                title="Acak ulang susunan soal pada level ini"
+                className="bg-[#15344f] hover:bg-[#1e496e] border border-white/25 text-white font-edu-display font-bold text-base sm:text-lg px-5 py-2.5 sm:py-3 rounded-full active:translate-y-0.5 transition cursor-pointer inline-flex items-center gap-2"
+              >
+                <svg className="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                  <polyline points="3 3 3 8 8 8" />
+                </svg>
+                <span>Acak Ulang</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playBubblePop(450);
+                  setShowPauseModal(true);
+                }}
+                className="bg-[#15344f] hover:bg-[#1e496e] border border-white/25 text-white font-edu-display font-bold text-base sm:text-lg px-5 py-2.5 sm:py-3 rounded-full active:translate-y-0.5 transition cursor-pointer"
+              >
+                Jeda
+              </button>
+            </div>
+          </section>
+        )}
       </main>
 
       {/* DRAG GHOST FLOATING CARD */}
@@ -1656,65 +2018,362 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         </div>
       )}
 
-      {/* POP-UP MODAL: GAME DIJEDA */}
-      {showPauseModal && (
-        <div className="fixed inset-0 z-50 bg-[#031322]/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="relative w-full max-w-md bg-[#0b253c] border-2 border-[#38bdf8]/50 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.6)] px-6 sm:px-8 py-7 text-center">
-            <h2 className="no-font-display font-bold text-2xl sm:text-3xl text-white">Game Dijeda</h2>
-            <p className="text-slate-300 font-semibold text-base sm:text-lg mt-1 mb-6">
-              Mau lanjut bermain?
+      {/* POP-UP MODAL: KELUAR PERMAINAN? */}
+      {showExitConfirmModal && (
+        <div className="fixed inset-0 z-50 bg-[#031426]/65 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white border-[5px] border-[#facc15] rounded-[32px] px-6 sm:px-8 py-7 sm:py-8 text-center shadow-[0_20px_50px_rgba(3,18,34,0.65)]">
+            <h2 className="font-edu-display font-bold text-2xl sm:text-3xl text-[#1e1b4b] mb-2.5">
+              Keluar Permainan?
+            </h2>
+            <p className="font-bold text-sm sm:text-base text-[#475569] leading-relaxed mb-6 max-w-xs mx-auto">
+              Apakah kamu yakin ingin kembali ke menu utama?
             </p>
 
-            <div className="flex flex-col gap-3 max-w-xs mx-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  playBubblePop(540);
-                  setShowPauseModal(false);
-                }}
-                className="no-font-display bg-[#22d3ee] hover:bg-[#67e8f9] text-[#062138] font-bold text-lg py-3 rounded-2xl cursor-pointer transition"
-              >
-                Lanjut Bermain
-              </button>
-
+            <div className="flex items-center justify-center gap-3.5 sm:gap-4">
               <button
                 type="button"
                 onClick={() => {
                   playBubblePop(480);
-                  startLevel(currentLevel, gameType);
+                  setShowExitConfirmModal(false);
                 }}
-                className="no-font-display bg-[#16344f] hover:bg-[#1e4669] border border-sky-400/40 text-white font-bold text-lg py-3 rounded-2xl cursor-pointer transition"
+                className="flex-1 max-w-[155px] bg-[#e2e8f0] hover:bg-[#cbd5e1] border-2 border-[#cbd5e1] text-[#1e293b] font-edu-display font-bold text-base sm:text-lg py-3 rounded-2xl shadow-[0_4px_0_#94a3b8] active:translate-y-0.5 transition cursor-pointer"
               >
-                Ulangi Level
+                Batal
               </button>
 
               <button
                 type="button"
                 onClick={() => {
-                  playBubblePop(460);
+                  playBubblePop(540);
                   stopSpeech();
-                  setShowPauseModal(false);
-                  setScreen('modes');
+                  setShowExitConfirmModal(false);
+                  handleExitToGameCenter();
                 }}
-                className="no-font-display bg-[#1e293b] hover:bg-[#334155] text-slate-200 font-bold text-lg py-3 rounded-2xl cursor-pointer transition"
+                className="flex-1 max-w-[165px] bg-[#e11d48] hover:bg-[#be123c] border-2 border-[#be123c] text-white font-edu-display font-bold text-base sm:text-lg py-3 rounded-2xl shadow-[0_4px_0_#881337] active:translate-y-0.5 transition cursor-pointer"
               >
-                Pilih Permainan
+                Ya, Keluar
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* POP-UP MODAL: HEBAT SEKALI! */}
-      {completeStars !== null && (
-        <div className="fixed inset-0 z-50 bg-[#031322]/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-[#0b253c] border-2 border-[#facc15] rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.65)] px-6 sm:px-8 py-7 text-center">
-            <div className="w-24 h-24 sm:w-28 sm:h-28 mx-auto mb-2">
-              <TurtleMascotSVG celebrating />
+      {/* POP-UP MODAL: PENGATURAN VOLUME (%) */}
+      {showSettingsModal && (
+        <div className="fixed inset-0 z-50 bg-[#031426]/65 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="relative w-full max-w-lg bg-[#fffdf7] border-[5px] border-[#facc15] rounded-[34px] px-6 sm:px-9 pt-8 pb-8 text-center shadow-[0_20px_50px_rgba(3,18,34,0.65)]">
+            <button
+              type="button"
+              onClick={() => {
+                playBubblePop(480);
+                setShowSettingsModal(false);
+              }}
+              aria-label="Tutup Pengaturan"
+              className="absolute -top-4 -right-4 w-12 h-12 sm:w-14 sm:h-14 rounded-full hover:scale-105 active:scale-95 transition cursor-pointer"
+            >
+              <svg viewBox="0 0 96 96" className="w-full h-full drop-shadow-[0_6px_12px_rgba(3,35,66,0.38)]">
+                <defs>
+                  <radialGradient id="bGlassClose" cx="35%" cy="28%" r="70%">
+                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.95" />
+                    <stop offset="45%" stopColor="#38bdf8" stopOpacity="0.78" />
+                    <stop offset="88%" stopColor="#0284c7" stopOpacity="0.92" />
+                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="1" />
+                  </radialGradient>
+                </defs>
+                <circle cx="48" cy="48" r="42" fill="url(#bGlassClose)" stroke="#ffffff" strokeWidth="3" />
+                <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.75" />
+                <path
+                  d="M36 36 L60 60 M60 36 L36 60"
+                  stroke="#ffffff"
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+
+            <h2 className="font-edu-display font-bold text-2xl sm:text-4xl text-[#451a03] mb-6">
+              Pengaturan
+            </h2>
+
+            <div className="bg-white border-2 border-[#fde68a] rounded-3xl p-4 sm:p-6 shadow-sm flex items-center gap-4">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 shrink-0">
+                <svg viewBox="0 0 96 96" className="w-full h-full drop-shadow-[0_4px_8px_rgba(3,35,66,0.28)]">
+                  <defs>
+                    <radialGradient id="bGlassMusic" cx="35%" cy="28%" r="70%">
+                      <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.95" />
+                      <stop offset="45%" stopColor="#38bdf8" stopOpacity="0.75" />
+                      <stop offset="88%" stopColor="#0284c7" stopOpacity="0.92" />
+                      <stop offset="100%" stopColor="#bae6fd" stopOpacity="1" />
+                    </radialGradient>
+                  </defs>
+                  <circle cx="48" cy="48" r="42" fill="url(#bGlassMusic)" stroke="#e0f2fe" strokeWidth="2.5" />
+                  <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
+                  <circle cx="77" cy="22" r="5" fill="#e0f7fa" fillOpacity="0.85" stroke="#ffffff" strokeWidth="1.2" />
+                  <path
+                    d="M42 56 V35 L60 31 V52"
+                    fill="none"
+                    stroke="#ffffff"
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <circle cx="38" cy="57" r="5.5" fill="#ffffff" />
+                  <circle cx="56" cy="53" r="5.5" fill="#ffffff" />
+                </svg>
+              </div>
+
+              <div className="flex-1 text-left">
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="font-edu-display font-bold text-lg sm:text-xl text-[#0f2942]">
+                    Volume
+                  </span>
+                  <span className="font-edu-display font-bold text-lg sm:text-xl text-[#c2410c]">
+                    {persisted.soundEnabled ? `${persisted.volumePercent}%` : '0%'}
+                  </span>
+                </div>
+
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={persisted.soundEnabled ? persisted.volumePercent : 0}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setPersisted((prev) => ({
+                      ...prev,
+                      volumePercent: val,
+                      soundEnabled: val > 0,
+                    }));
+                  }}
+                  onMouseUp={() => playBubblePop(580)}
+                  onTouchEnd={() => playBubblePop(580)}
+                  className="w-full h-2.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-[#f59e0b]"
+                />
+              </div>
             </div>
 
-            <h2 className="no-font-display font-bold text-2xl sm:text-3xl text-[#facc15]">
-              Hebat Sekali!
+            <div className="mt-7 flex justify-center">
+              <button
+                type="button"
+                onClick={() => {
+                  playBubblePop(580);
+                  setShowSettingsModal(false);
+                }}
+                title="Simpan & Lanjut"
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-full hover:scale-105 active:scale-95 transition cursor-pointer"
+              >
+                <svg viewBox="0 0 96 96" className="w-full h-full drop-shadow-[0_6px_12px_rgba(3,35,66,0.35)]">
+                  <defs>
+                    <radialGradient id="bGlassPlay" cx="35%" cy="28%" r="70%">
+                      <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.95" />
+                      <stop offset="45%" stopColor="#38bdf8" stopOpacity="0.75" />
+                      <stop offset="88%" stopColor="#0284c7" stopOpacity="0.92" />
+                      <stop offset="100%" stopColor="#bae6fd" stopOpacity="1" />
+                    </radialGradient>
+                  </defs>
+                  <circle cx="48" cy="48" r="42" fill="url(#bGlassPlay)" stroke="#e0f2fe" strokeWidth="2.5" />
+                  <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
+                  <circle cx="77" cy="22" r="5" fill="#e0f7fa" fillOpacity="0.85" stroke="#ffffff" strokeWidth="1.2" />
+                  <polygon
+                    points="40,32 66,48 40,64"
+                    fill="#ffffff"
+                    stroke="#0369a1"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* POP-UP MODAL: REKAP SISWA YANG SUDAH MAJU */}
+      {showRosterModal && (
+        <div className="fixed inset-0 z-50 bg-[#031426]/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-[#0b253c] border-2 border-[#38bdf8] rounded-[28px] p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h2 className="font-edu-display font-bold text-xl sm:text-2xl text-white">
+                  Progres Siswa Maju
+                </h2>
+                <p className="text-xs sm:text-sm text-[#67e8f9] font-bold">
+                  Sudah Maju: {playedStudentIds.length} dari {students.length} Siswa
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  playBubblePop(480);
+                  setShowRosterModal(false);
+                }}
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="w-full h-3 bg-[#15344f] rounded-full overflow-hidden mb-4">
+              <div
+                className="h-full bg-gradient-to-r from-[#22d3ee] to-[#facc15] transition-all"
+                style={{ width: `${Math.round((playedStudentIds.length / students.length) * 100)}%` }}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 max-h-64 overflow-y-auto pr-1">
+              {students.map((s) => {
+                const done = playedStudentIds.includes(s.id);
+                return (
+                  <div
+                    key={s.id}
+                    className={`flex items-center justify-between px-3 py-2 rounded-xl border ${done
+                        ? 'bg-[#064e3b]/60 border-[#34d399]/50 text-white'
+                        : 'bg-[#15344f] border-white/10 text-slate-300'
+                      }`}
+                  >
+                    <span className="font-bold text-sm">{s.name}</span>
+                    <span
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${done ? 'bg-[#22c55e] text-[#052e16]' : 'bg-white/10 text-slate-300'
+                        }`}
+                    >
+                      {done ? 'Sudah Maju' : 'Belum'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={handleResetStudents}
+                className="bg-[#e11d48] hover:bg-[#be123c] text-white font-edu-display font-bold text-sm px-5 py-2.5 rounded-full cursor-pointer"
+              >
+                Reset Daftar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playBubblePop(540);
+                  setShowRosterModal(false);
+                }}
+                className="bg-[#22d3ee] text-[#06243b] font-edu-display font-bold text-sm px-6 py-2.5 rounded-full cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* POP-UP MODAL: PENGUMUMAN PEMAIN BERIKUTNYA */}
+      {nextStudentAnnouncement && (
+        <div className="fixed inset-0 z-50 bg-[#031426]/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#0b253c] border-[3px] border-[#22d3ee] rounded-[30px] p-6 sm:p-8 text-center shadow-[0_0_40px_rgba(34,211,238,0.35)]">
+            <span className="inline-block bg-[#22d3ee]/20 border border-[#22d3ee] text-[#67e8f9] font-edu-display font-bold text-xs sm:text-sm px-4 py-1 rounded-full mb-3">
+              GILIRAN BERIKUTNYA • PEMAIN {nextStudentAnnouncement.turnNumber}
+            </span>
+
+            <h2 className="font-edu-display font-bold text-2xl sm:text-3xl text-white mb-2">
+              Bersiap Bermain!
+            </h2>
+            <p className="text-sm text-slate-200 mb-4">
+              Sistem memilih pemain berikutnya secara acak:
+            </p>
+
+            <div className="mx-auto w-40 bg-white border-[4px] border-[#facc15] rounded-[24px] p-4 flex flex-col items-center justify-center shadow-[0_8px_0_#eab308] mb-6">
+              <StudentAvatarSVG gender={nextStudentAnnouncement.student.gender} />
+              <span className="font-edu-display font-bold text-xl text-[#0f2942] mt-1.5">
+                {nextStudentAnnouncement.student.name}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                const chosen = nextStudentAnnouncement.student;
+                const turnNum = nextStudentAnnouncement.turnNumber;
+                playBubblePop(600);
+                setNextStudentAnnouncement(null);
+                setActivePlayerTurn(turnNum);
+                setPlayedStudentIds((prev) =>
+                  prev.includes(chosen.id) ? prev : [...prev, chosen.id]
+                );
+                const maxLevels = gameType === 'missing' ? MISSING_LEVELS.length : SORT_LEVELS.length;
+                const nextLvl =
+                  playMode === 'multiplayer' && turnNum === 2
+                    ? currentLevel
+                    : currentLevel < maxLevels
+                      ? currentLevel + 1
+                      : 1;
+                startLevel(nextLvl, gameType, chosen);
+              }}
+              className="w-full bg-gradient-to-r from-[#facc15] to-[#f59e0b] hover:brightness-105 text-[#06243b] font-edu-display font-bold text-xl sm:text-2xl py-3.5 rounded-full shadow-[0_5px_0_#b45309] active:translate-y-0.5 transition cursor-pointer"
+            >
+              Main
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* POP-UP MODAL: JEDA */}
+      {showPauseModal && (
+        <div className="fixed inset-0 z-50 bg-[#031426]/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#0b253c] border-2 border-[#38bdf8] rounded-[30px] p-6 sm:p-8 text-center shadow-2xl">
+            <h2 className="font-edu-display font-bold text-2xl sm:text-3xl text-white mb-2">
+              Game Dijeda
+            </h2>
+            <p className="text-sm sm:text-base text-slate-200 mb-6">
+              Pemain aktif: <span className="text-[#facc15] font-bold">{currentStudent.name}</span>
+            </p>
+            <div className="flex flex-col gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  playBubblePop(540);
+                  setShowPauseModal(false);
+                }}
+                className="bg-[#22d3ee] text-[#06243b] font-edu-display font-bold text-lg py-3 rounded-full cursor-pointer"
+              >
+                Lanjut Bermain
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playBubblePop(480);
+                  startLevel(currentLevel, gameType);
+                }}
+                className="bg-[#15344f] border border-white/20 text-white font-edu-display font-bold text-lg py-3 rounded-full cursor-pointer"
+              >
+                Ulangi Level
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playBubblePop(460);
+                  stopSpeech();
+                  setShowPauseModal(false);
+                  setScreen('students');
+                }}
+                className="bg-[#facc15] text-[#06243b] font-edu-display font-bold text-lg py-3 rounded-full cursor-pointer"
+              >
+                Ganti Murid
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* POP-UP MODAL: HEBAT SEKALI */}
+      {completeStars !== null && (
+        <div className="fixed inset-0 z-50 bg-[#031426]/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#0b253c] border-[3px] border-[#facc15] rounded-[30px] p-6 sm:p-8 text-center shadow-[0_0_40px_rgba(250,204,21,0.3)]">
+            <div className="w-24 h-24 mx-auto mb-2">
+              <TurtleMascotSVG celebrating />
+            </div>
+            <h2 className="font-edu-display font-bold text-2xl sm:text-3xl text-white">
+              Hebat Sekali, {currentStudent.name}!
             </h2>
 
             <div className="flex items-center justify-center gap-3 my-3">
@@ -1723,30 +2382,46 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
               ))}
             </div>
 
-            <p className="text-slate-200 font-semibold text-sm sm:text-base mb-6">
-              {playMode === 'multiplayer'
-                ? `Pemain ${activePlayer} berhasil menyelesaikan level ini! Giliran Pemain ${activePlayer === 1 ? 2 : 1} berikutnya!`
-                : 'Kamu berhasil menyelesaikan level ini!'}
+            <p className="text-sm sm:text-base text-slate-200 mb-5">
+              Kamu berhasil menyelesaikan <span className="text-[#facc15] font-bold">{activeLevelCfg.label}</span>!
             </p>
 
             <button
               type="button"
               onClick={() => {
                 playBubblePop(580);
+                setCompleteStars(null);
+
+                const nextRandomStudent = pickRandomNextStudent(playedStudentIds);
+
                 if (playMode === 'multiplayer') {
-                  setActivePlayer((prev) => (prev === 1 ? 2 : 1));
-                }
-                const maxLevels = gameType === 'missing' ? MISSING_LEVELS.length : SORT_LEVELS.length;
-                if (currentLevel < maxLevels) {
-                  startLevel(currentLevel + 1, gameType);
+                  if (activePlayerTurn === 1) {
+                    setActivePlayerIds((prev) => [prev[0], nextRandomStudent.id]);
+                    setNextStudentAnnouncement({ student: nextRandomStudent, turnNumber: 2 });
+                    speakText(
+                      `Giliran pemain kedua, ${nextRandomStudent.name}! Klik tombol main untuk mulai!`,
+                      false
+                    );
+                  } else {
+                    setActivePlayerIds((prev) => [nextRandomStudent.id, prev[1]]);
+                    setNextStudentAnnouncement({ student: nextRandomStudent, turnNumber: 1 });
+                    speakText(
+                      `Giliran berikutnya adalah ${nextRandomStudent.name}! Klik tombol main untuk mulai!`,
+                      false
+                    );
+                  }
                 } else {
-                  setCompleteStars(null);
-                  setScreen('levels');
+                  setActivePlayerIds((prev) => [nextRandomStudent.id, prev[1]]);
+                  setNextStudentAnnouncement({ student: nextRandomStudent, turnNumber: 1 });
+                  speakText(
+                    `Giliran berikutnya adalah ${nextRandomStudent.name}! Klik tombol main untuk mulai!`,
+                    false
+                  );
                 }
               }}
-              className="no-font-display w-full bg-gradient-to-b from-[#a855f7] via-[#7e22ce] to-[#581c87] border-2 border-[#e9d5ff] shadow-[0_5px_0_#3b0764] text-white font-bold text-xl sm:text-2xl py-3 rounded-2xl cursor-pointer active:translate-y-1 transition"
+              className="w-full bg-gradient-to-r from-[#22d3ee] to-[#38bdf8] text-[#06243b] font-edu-display font-bold text-xl sm:text-2xl py-3.5 rounded-full shadow-[0_5px_0_#0284c7] active:translate-y-0.5 transition cursor-pointer"
             >
-              Lanjut
+              Lanjut Giliran Berikutnya
             </button>
           </div>
         </div>
