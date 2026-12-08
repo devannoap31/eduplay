@@ -1,0 +1,327 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { BubbleButton } from '../components/BubbleButton'
+import { GameMascot } from '../components/GameMascot'
+import { ObjectIllustration } from '../components/ObjectIllustration'
+import { COLOR_LEARNING_CHALLENGES, shuffleArray } from '../data/gameLevels'
+import { gameAudio } from '../services/audio'
+import type { LearningChoiceItem } from '../types'
+
+interface LearningScreenProps {
+  onStartGame: () => void
+  onPromptChange: (voiceText: string) => void
+}
+
+export const LearningScreen: React.FC<LearningScreenProps> = ({
+  onStartGame,
+  onPromptChange,
+}) => {
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [solvedColors, setSolvedColors] = useState<Set<number>>(() => new Set())
+  const [isAnsweredCorrect, setIsAnsweredCorrect] = useState(false)
+  const [feedbackText, setFeedbackText] = useState(COLOR_LEARNING_CHALLENGES[0].promptText)
+  const [feedbackType, setFeedbackType] = useState<'prompt' | 'correct' | 'retry'>('prompt')
+  const [shuffledChoices, setShuffledChoices] = useState<LearningChoiceItem[]>(() =>
+    shuffleArray(COLOR_LEARNING_CHALLENGES[0].choices)
+  )
+
+  const choiceRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
+  const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const challengeRunIdRef = useRef(0)
+  const onPromptChangeRef = useRef(onPromptChange)
+  const onStartGameRef = useRef(onStartGame)
+
+  useEffect(() => {
+    onPromptChangeRef.current = onPromptChange
+    onStartGameRef.current = onStartGame
+  }, [onPromptChange, onStartGame])
+
+  const currentChallenge = COLOR_LEARNING_CHALLENGES[activeIndex]
+  const isLastChallenge = activeIndex === COLOR_LEARNING_CHALLENGES.length - 1
+
+  const clearAdvanceTimer = useCallback(() => {
+    if (advanceTimerRef.current) {
+      clearTimeout(advanceTimerRef.current)
+      advanceTimerRef.current = null
+    }
+  }, [])
+
+  const setupChallenge = useCallback(
+    (idx: number) => {
+      challengeRunIdRef.current += 1
+      clearAdvanceTimer()
+      const challenge = COLOR_LEARNING_CHALLENGES[idx]
+      setActiveIndex(idx)
+      setIsAnsweredCorrect(false)
+      setFeedbackType('prompt')
+      setShuffledChoices(shuffleArray(challenge.choices))
+      setFeedbackText(challenge.promptText)
+      onPromptChangeRef.current(challenge.promptText)
+      gameAudio.speak(challenge.promptText)
+    },
+    [clearAdvanceTimer]
+  )
+
+  useEffect(() => {
+    const initialPrompt = COLOR_LEARNING_CHALLENGES[0].promptText
+    onPromptChangeRef.current(initialPrompt)
+    gameAudio.speak(initialPrompt)
+    return () => {
+      challengeRunIdRef.current += 1
+      clearAdvanceTimer()
+    }
+  }, [clearAdvanceTimer])
+
+  const goNextChallenge = useCallback(() => {
+    challengeRunIdRef.current += 1
+    clearAdvanceTimer()
+    if (isLastChallenge) {
+      onStartGameRef.current()
+      return
+    }
+    gameAudio.playPop()
+    setupChallenge(activeIndex + 1)
+  }, [activeIndex, isLastChallenge, clearAdvanceTimer, setupChallenge])
+
+  const handleChoiceTap = useCallback(
+    (choice: LearningChoiceItem): void => {
+      gameAudio.unlock()
+      if (isAnsweredCorrect) return
+
+      const el = choiceRefs.current.get(choice.id)
+      const challenge = currentChallenge
+
+      if (choice.color === challenge.targetColor) {
+        const runId = ++challengeRunIdRef.current
+        const startedAt = Date.now()
+        setIsAnsweredCorrect(true)
+        setFeedbackType('correct')
+        setSolvedColors((prev) => {
+          const next = new Set(prev)
+          next.add(activeIndex)
+          return next
+        })
+
+        const msg = `Yeay, pintar! ${choice.name} ini warnanya ${choice.colorLabel}!`
+        setFeedbackText(msg)
+        onPromptChangeRef.current(msg)
+
+        gameAudio.playCorrect(activeIndex + 1)
+        gameAudio.speak(msg)
+
+        if (el && typeof el.animate === 'function') {
+          el.animate(
+            [
+              { transform: 'scale(0.92)' },
+              { transform: 'scale(1.18)', offset: 0.55 },
+              { transform: 'scale(1.1)', offset: 1 },
+            ],
+            { duration: 360, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'forwards' }
+          )
+        }
+
+        void gameAudio.whenSpeechDone().then(() => {
+          if (runId !== challengeRunIdRef.current) return
+          const elapsed = Date.now() - startedAt
+          const minDisplayRemaining = Math.max(0, 1100 - elapsed)
+          advanceTimerRef.current = setTimeout(() => {
+            if (runId === challengeRunIdRef.current) {
+              goNextChallenge()
+            }
+          }, minDisplayRemaining + 220)
+        })
+      } else {
+        setFeedbackType('retry')
+        const msg = `Ups, itu ${choice.name} warna ${choice.colorLabel}! Yuk cari yang warna ${challenge.targetLabel}!`
+        setFeedbackText(msg)
+        onPromptChangeRef.current(msg)
+
+        gameAudio.playRetry()
+        gameAudio.speak(msg)
+
+        if (el && typeof el.animate === 'function') {
+          el.animate(
+            [
+              { transform: 'translateX(0px)' },
+              { transform: 'translateX(-10px)', offset: 0.28 },
+              { transform: 'translateX(10px)', offset: 0.62 },
+              { transform: 'translateX(0px)', offset: 1 },
+            ],
+            { duration: 290, easing: 'ease-out' }
+          )
+        }
+      }
+    },
+    [activeIndex, currentChallenge, goNextChallenge, isAnsweredCorrect]
+  )
+
+  const repeatPrompt = (): void => {
+    gameAudio.unlock()
+    gameAudio.speak(feedbackText)
+  }
+
+  const registerChoiceRef = (id: string) => (el: HTMLButtonElement | null): void => {
+    if (el) {
+      choiceRefs.current.set(id, el)
+    } else {
+      choiceRefs.current.delete(id)
+    }
+  }
+
+  return (
+    <section className="animate-screen-enter relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col justify-between px-4 pt-1 pb-5 sm:px-8">
+      <div className="flex flex-col items-center gap-3">
+        <div
+          className="ocean-card flex items-center gap-3 rounded-full px-5 py-2"
+          aria-label="Urutan pengenalan 4 warna"
+        >
+          {COLOR_LEARNING_CHALLENGES.map((item, idx) => (
+            <React.Fragment key={item.targetColor}>
+              <button
+                type="button"
+                className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-3 text-sm font-black text-white shadow-sm transition active:scale-90 ${
+                  idx === activeIndex
+                    ? 'scale-120 ring-4 ring-white shadow-md'
+                    : solvedColors.has(idx)
+                      ? 'opacity-95'
+                      : 'opacity-50 hover:opacity-85'
+                }`}
+                style={{
+                  backgroundColor: item.accentHex,
+                  borderColor: '#FFFFFF',
+                }}
+                title={`Cari Warna ${item.targetLabel}`}
+                onClick={() => setupChallenge(idx)}
+              >
+                {solvedColors.has(idx) ? (
+                  <svg viewBox="0 0 24 24" className="h-5 w-5 fill-white" aria-hidden="true">
+                    <path d="M9.5 16.6 4.8 11.9l1.7-1.7 3 3 7.9-7.9 1.7 1.7z" />
+                  </svg>
+                ) : (
+                  <span>{idx + 1}</span>
+                )}
+              </button>
+              {idx < COLOR_LEARNING_CHALLENGES.length - 1 && (
+                <span className="h-1 w-5 rounded-full bg-white/75" aria-hidden="true" />
+              )}
+            </React.Fragment>
+          ))}
+        </div>
+
+        <GameMascot
+          mood={
+            feedbackType === 'correct'
+              ? 'happy'
+              : feedbackType === 'retry'
+                ? 'encourage'
+                : 'point'
+          }
+          size="sm"
+          message={feedbackText}
+          onSpeak={repeatPrompt}
+        />
+      </div>
+
+      <div className="my-auto flex flex-col items-center">
+        {isAnsweredCorrect ? (
+          <div
+            className="animate-speech-pop bubble-btn bubble-btn--mint mb-4 px-7 py-3 text-center text-xl font-black sm:text-2xl"
+            style={{ pointerEvents: 'none' }}
+          >
+            {feedbackText}
+          </div>
+        ) : (
+          <div className="ocean-card mb-5 flex items-center gap-4 rounded-full px-6 py-2.5">
+            <span
+              className="inline-block h-11 w-11 rounded-full border-3 border-white shadow-md sm:h-12 sm:w-12"
+              style={{ backgroundColor: currentChallenge.accentHex }}
+            />
+            <h2
+              className="text-2xl font-black tracking-wide uppercase drop-shadow-[0_2px_0_rgba(255,255,255,0.9)] sm:text-4xl"
+              style={{ color: currentChallenge.accentHex }}
+            >
+              CARI WARNA {currentChallenge.targetLabel}!
+            </h2>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-5 sm:grid-cols-4 sm:gap-8">
+          {shuffledChoices.map((choice, idx) => {
+            const isTarget = choice.color === currentChallenge.targetColor
+            return (
+              <button
+                key={choice.id}
+                ref={registerChoiceRef(choice.id)}
+                type="button"
+                className={`group relative flex cursor-pointer flex-col items-center focus:outline-none ${
+                  isAnsweredCorrect && !isTarget ? 'opacity-40' : ''
+                }`}
+                aria-label={`${choice.name} warna ${choice.colorLabel}`}
+                onClick={() => handleChoiceTap(choice)}
+              >
+                {isAnsweredCorrect && isTarget && (
+                  <div
+                    className="pointer-events-none absolute -top-8 left-1/2 flex -translate-x-1/2 gap-2"
+                    aria-hidden="true"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="animate-star-burst h-8 w-8 fill-amber-300 drop-shadow-md"
+                    >
+                      <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
+                    </svg>
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="animate-star-burst h-9 w-9 fill-amber-400 drop-shadow-md"
+                      style={{ animationDelay: '0.08s' }}
+                    >
+                      <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
+                    </svg>
+                  </div>
+                )}
+
+                <div
+                  className={`animate-object-float object-bubble flex h-34 w-34 items-center justify-center rounded-full p-3 transition-all sm:h-42 sm:w-42 sm:p-4 ${
+                    isAnsweredCorrect && isTarget
+                      ? 'ring-8 ring-emerald-300 shadow-2xl'
+                      : 'hover:scale-105 active:scale-95'
+                  }`}
+                  style={{ animationDelay: `${idx * 0.35}s` }}
+                >
+                  <div className="h-24 w-24 sm:h-30 sm:w-30">
+                    <ObjectIllustration variant={choice.variant} color={choice.color} />
+                  </div>
+                </div>
+
+                <span className="mt-2.5 rounded-full border-2 border-white bg-white/95 px-4 py-1 text-lg font-black text-sky-950 shadow-sm sm:text-xl">
+                  {choice.name}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="relative flex items-center justify-center gap-4 pt-3">
+        <BubbleButton
+          variant="mint"
+          size="lg"
+          pill
+          icon={isLastChallenge ? 'play' : 'next'}
+          label={isLastChallenge ? 'Mulai Sort It!' : 'Lanjut'}
+          onClick={goNextChallenge}
+        />
+
+        {!isLastChallenge && (
+          <BubbleButton
+            variant="aqua"
+            size="sm"
+            pill
+            icon="next"
+            label="Lewati"
+            onClick={onStartGame}
+          />
+        )}
+      </div>
+    </section>
+  )
+}

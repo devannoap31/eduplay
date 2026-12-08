@@ -1,119 +1,215 @@
-import React, { useState } from 'react';
-import { Instructions } from '../../shared/Instructions';
-import { GameFeedback } from '../../shared/GameFeedback';
-import { ProgressIndicator } from '../../shared/ProgressIndicator';
-import { TurnCallBanner } from '../../session-manager/TurnCallBanner';
-import { SortableObject, SortCategory } from './types';
+import React, { useCallback, useEffect, useState } from 'react'
+import { useInRouterContext, useNavigate } from 'react-router-dom'
+import { GameFeedback } from './components/GameFeedback'
+import { GameHeader } from './components/GameHeader'
+import { WorldBackground } from './components/WorldBackground'
+import { useSortGame } from './hooks/useSortGame'
+import { useTvNavigation } from './hooks/useTvNavigation'
+import { ColorSortScreen } from './screens/ColorSortScreen'
+import { LearningScreen } from './screens/LearningScreen'
+import { ResultScreen } from './screens/ResultScreen'
+import { TutorialScreen } from './screens/TutorialScreen'
+import { WelcomeScreen } from './screens/WelcomeScreen'
+import { gameAudio } from './services/audio'
+import './sort-it.css'
 
-export const SortItGame: React.FC = () => {
-  const categories: SortCategory[] = [
-    { id: 'fruit', name: 'Buah', colorClass: 'border-emerald-400 bg-emerald-50 text-emerald-950' },
-    { id: 'animal', name: 'Hewan', colorClass: 'border-amber-400 bg-amber-50 text-amber-950' },
-  ];
+export interface SortItGameProps {
+  onExit?: () => void
+}
 
-  const initialItems: SortableObject[] = [
-    { id: '1', name: 'Apel', category: 'fruit', icon: '🍎' },
-    { id: '2', name: 'Kucing', category: 'animal', icon: '🐱' },
-    { id: '3', name: 'Pisang', category: 'fruit', icon: '🍌' },
-  ];
+const RouterExitHelper: React.FC<{ onBindNavigate: (fn: () => void) => void }> = ({
+  onBindNavigate,
+}) => {
+  const navigate = useNavigate()
+  useEffect(() => {
+    onBindNavigate(() => navigate('/game-center'))
+  }, [navigate, onBindNavigate])
+  return null
+}
 
-  const [unassignedItems, setUnassignedItems] = useState<SortableObject[]>(initialItems);
-  const [basketFruit, setBasketFruit] = useState<SortableObject[]>([]);
-  const [basketAnimal, setBasketAnimal] = useState<SortableObject[]>([]);
-  const [selectedItem, setSelectedItem] = useState<SortableObject | null>(null);
-  const [feedback, setFeedback] = useState<'success' | 'retry' | null>(null);
+export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
+  const inRouter = useInRouterContext()
+  const [routerFallbackExit, setRouterFallbackExit] = useState<(() => void) | null>(null)
 
-  const handleSelectItem = (item: SortableObject) => {
-    setSelectedItem(item);
-  };
+  const bindRouterExit = useCallback((fn: () => void) => {
+    setRouterFallbackExit(() => fn)
+  }, [])
 
-  const handleAssignToCategory = (catId: string) => {
-    if (!selectedItem) return;
-
-    if (selectedItem.category === catId) {
-      if (catId === 'fruit') setBasketFruit((prev) => [...prev, selectedItem]);
-      if (catId === 'animal') setBasketAnimal((prev) => [...prev, selectedItem]);
-
-      const remaining = unassignedItems.filter((i) => i.id !== selectedItem.id);
-      setUnassignedItems(remaining);
-      setSelectedItem(null);
-
-      if (remaining.length === 0) {
-        setFeedback('success');
-      }
-    } else {
-      setFeedback('retry');
+  const handleExitGame = useCallback(() => {
+    gameAudio.stopSpeech()
+    if (onExit) {
+      onExit()
+    } else if (routerFallbackExit) {
+      routerFallbackExit()
     }
-  };
+  }, [onExit, routerFallbackExit])
 
-  const handleReset = () => {
-    setUnassignedItems(initialItems);
-    setBasketFruit([]);
-    setBasketAnimal([]);
-    setSelectedItem(null);
-    setFeedback(null);
-  };
+  const hasExitHandler = Boolean(onExit || routerFallbackExit)
+
+  const {
+    gameState,
+    currentLevel,
+    hasNextLevel,
+    nextLevel,
+    remainingObjects,
+    selectedObjectId,
+    isPaused,
+    isLocked,
+    correctCount,
+    currentStreak,
+    hintBasketKey,
+    lastPraiseText,
+    correctBannerText,
+    objects,
+    sortedByBasket,
+    sessionSummary,
+    mascotMessage,
+    mascotMood,
+    lastCorrectBasket,
+    lastRetryObjectId,
+    lastRetryBasket,
+    selectLevel,
+    startFromWelcome,
+    goToLearning,
+    startGame,
+    goToNextLevel,
+    selectObject,
+    submitSort,
+    completeSortAnimation,
+    togglePause,
+    repeatInstruction,
+    resetGame,
+    backToWelcome,
+    setMascotPrompt,
+  } = useSortGame()
+
+  const handleTutorialNext = useCallback(() => {
+    if (currentLevel.mode === 'color') {
+      goToLearning()
+    } else {
+      startGame()
+    }
+  }, [currentLevel.mode, goToLearning, startGame])
+
+  const handleTvBack = useCallback(() => {
+    if (
+      gameState === 'playing' ||
+      gameState === 'checking' ||
+      gameState === 'correct' ||
+      gameState === 'retry'
+    ) {
+      togglePause()
+    } else if (gameState !== 'welcome') {
+      backToWelcome()
+    } else if (hasExitHandler) {
+      handleExitGame()
+    }
+  }, [gameState, togglePause, backToWelcome, hasExitHandler, handleExitGame])
+
+  useTvNavigation(handleTvBack)
+
+  const isGameplay =
+    gameState === 'playing' ||
+    gameState === 'checking' ||
+    gameState === 'correct' ||
+    gameState === 'retry'
 
   return (
-    <div className="w-full flex flex-col items-center">
-      <TurnCallBanner />
+    <main
+      className="sort-it-root fixed inset-0 z-40 flex h-dvh w-screen flex-col overflow-hidden bg-[#1ca8e8]"
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {inRouter && !onExit && <RouterExitHelper onBindNavigate={bindRouterExit} />}
 
-      <div className="w-full flex justify-between items-center mb-4 max-w-3xl">
-        <Instructions
-          title="Kelompokkan Benda"
-          instructionText="Pilih benda, lalu sentuh kotak kelompok yang sesuai!"
-        />
-      </div>
+      <WorldBackground />
 
-      <div className="mb-6">
-        <ProgressIndicator currentLevel={1} totalLevels={3} starsEarned={1} />
-      </div>
+      <GameHeader
+        gameState={gameState}
+        isPaused={isPaused}
+        correctCount={correctCount}
+        totalObjects={objects.length}
+        levelTitle={currentLevel.title}
+        onTogglePause={togglePause}
+        onRepeatInstruction={repeatInstruction}
+        onResetGame={resetGame}
+        onBackHome={backToWelcome}
+        onExitGame={hasExitHandler ? handleExitGame : undefined}
+      />
 
-      {/* Available Items */}
-      <div className="flex gap-4 mb-8 min-h-[90px]">
-        {unassignedItems.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => handleSelectItem(item)}
-            className={`w-20 h-20 md:w-24 md:h-24 rounded-3xl border-4 text-4xl flex items-center justify-center kid-shadow active:scale-95 transition-all touch-target-large ${
-              selectedItem?.id === item.id
-                ? 'bg-amber-300 border-amber-600 scale-105 ring-4 ring-amber-300'
-                : 'bg-white border-indigo-200'
-            }`}
-          >
-            {item.icon}
-          </button>
-        ))}
-      </div>
+      <div className="relative flex-1 overflow-y-auto" data-tv-stage="true">
+        {gameState === 'welcome' && (
+          <WelcomeScreen
+            currentLevelId={currentLevel.id}
+            mascotMessage={mascotMessage}
+            onStart={startFromWelcome}
+            onSkipToGame={() => startGame()}
+            onSelectLevel={selectLevel}
+            onSpeak={repeatInstruction}
+          />
+        )}
 
-      {/* Destination Baskets / Categories */}
-      <div className="grid grid-cols-2 gap-6 w-full max-w-2xl">
-        {categories.map((cat) => (
-          <div
-            key={cat.id}
-            onClick={() => handleAssignToCategory(cat.id)}
-            className={`border-4 rounded-3xl p-6 min-h-[180px] flex flex-col items-center justify-between cursor-pointer transition-all active:scale-95 ${cat.colorClass} ${
-              selectedItem ? 'ring-2 ring-indigo-400 animate-pulse' : ''
-            }`}
-          >
-            <h4 className="text-xl md:text-2xl font-black">{cat.name}</h4>
-            <div className="flex gap-2 flex-wrap justify-center text-3xl">
-              {(cat.id === 'fruit' ? basketFruit : basketAnimal).map((item) => (
-                <span key={item.id}>{item.icon}</span>
-              ))}
-            </div>
-            <span className="text-xs font-bold text-slate-500">
-              Sentuh di sini untuk memasukkan
-            </span>
-          </div>
-        ))}
+        {gameState === 'tutorial' && (
+          <TutorialScreen
+            mascotMessage={mascotMessage}
+            mode={currentLevel.mode}
+            onNext={handleTutorialNext}
+            onSkip={() => startGame()}
+            onSpeak={repeatInstruction}
+          />
+        )}
+
+        {gameState === 'learning' && (
+          <LearningScreen
+            onPromptChange={(voiceText) => setMascotPrompt('happy', voiceText, false)}
+            onStartGame={() => startGame()}
+          />
+        )}
+
+        {isGameplay && (
+          <ColorSortScreen
+            gameState={gameState}
+            baskets={currentLevel.baskets}
+            remainingObjects={remainingObjects}
+            selectedObjectId={selectedObjectId}
+            isLocked={isLocked}
+            sortedByBasket={sortedByBasket}
+            mascotMood={mascotMood}
+            mascotMessage={mascotMessage}
+            lastCorrectBasket={lastCorrectBasket}
+            lastRetryObjectId={lastRetryObjectId}
+            lastRetryBasket={lastRetryBasket}
+            hintBasketKey={hintBasketKey}
+            lastPraiseText={lastPraiseText}
+            correctBannerText={correctBannerText}
+            currentStreak={currentStreak}
+            onSelectObject={selectObject}
+            onSubmitSort={submitSort}
+            onAnimationComplete={completeSortAnimation}
+            onSpeak={repeatInstruction}
+          />
+        )}
+
+        {gameState === 'completed' && (
+          <ResultScreen
+            summary={sessionSummary}
+            mascotMessage={mascotMessage}
+            hasNextLevel={hasNextLevel}
+            nextLevel={nextLevel}
+            onNextLevel={goToNextLevel}
+            onPlayAgain={resetGame}
+            onBackHome={backToWelcome}
+            onSpeak={repeatInstruction}
+          />
+        )}
       </div>
 
       <GameFeedback
-        type={feedback}
-        onNext={() => alert('Level berikutnya!')}
-        onRetry={handleReset}
+        gameState={gameState}
+        isPaused={isPaused}
+        onResume={togglePause}
+        onReset={resetGame}
+        onHome={backToWelcome}
       />
-    </div>
-  );
-};
+    </main>
+  )
+}
