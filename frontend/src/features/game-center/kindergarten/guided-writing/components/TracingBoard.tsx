@@ -1,38 +1,37 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { NUMBER_ASSETS, preloadImage } from '../assets';
-import { NUMBER_LAYOUT, TRACING_CONFIG } from '../constants';
-import { TracingMetrics } from '../types';
+import { getTracingAssetEntry, preloadImage } from '../assets';
+import { audioManager } from '../audio/AudioManager';
+import { HIJAIYAH_LAYOUT, HIJAIYAH_TRACING_CONFIG, NUMBER_LAYOUT, TRACING_CONFIG } from '../constants';
+import { GuidedWritingMode, TracingMetrics } from '../types';
+import { getGuidedPathSpec } from '../utils/guidedPaths';
+import {
+  CompiledGuidedPath,
+  CompiledGuidedStep,
+  CompiledMarker,
+  advanceStrokeFrontier,
+  compileGuidedPath,
+  getUpcomingGuidePoints,
+  isDotTapHit,
+  isWithinStrokeStartOrResumeWindow,
+  stampSmoothJellyBrush,
+} from '../utils/guidedTracingEngine';
 
 interface TracingBoardProps {
+  mode?: GuidedWritingMode;
   number: number;
   disabled?: boolean;
+  compact?: boolean;
   onComplete: (metrics: TracingMetrics) => void;
+  onRevealComplete?: () => void;
   onValidStrokeStart?: () => void;
-}
-
-interface SamplePoint {
-  x: number;
-  y: number;
-  compId: number;
-}
-
-interface TapDotInfo {
-  cx: number;
-  cy: number;
-  fillRadius: number;
-  sampleIndices: number[];
 }
 
 interface CachedNumberMask {
   size: number;
   jadiImg: HTMLImageElement;
-  allowedMask: Uint8Array;
-  samplePoints: SamplePoint[];
-  tapDots: Map<number, TapDotInfo>;
-  /** Spatial bucket grid for O(1) neighborhood sample lookup. */
-  buckets: Map<number, number[]>;
-  bucketCols: number;
-  cellSize: number;
+  jadiRgba: Uint8ClampedArray;
+  guided: CompiledGuidedPath;
+  totalPixels: number;
 }
 
 interface SparkleItem {
@@ -41,164 +40,33 @@ interface SparkleItem {
   y: number;
 }
 
-const maskCache = new Map<number, Promise<CachedNumberMask | null>>();
+const DEFAULT_LAYOUT = { x: 0, y: 0, w: 1 } as const;
 
-function buildDilatedAllowedMask(alphaMask: Uint8Array, size: number, radius: number): Uint8Array {
-  const total = size * size;
-  const dist = new Float32Array(total);
-  const INF = 1e6;
+const maskCache = new Map<string, Promise<CachedNumberMask | null>>();
 
-  for (let i = 0; i < total; i += 1) {
-    dist[i] = alphaMask[i] === 1 ? 0 : INF;
-  }
-
-  const DIAG = 1.41421356;
-
-  for (let y = 0; y < size; y += 1) {
-    const row = y * size;
-    const prevRow = (y - 1) * size;
-    for (let x = 0; x < size; x += 1) {
-      const idx = row + x;
-      let d = dist[idx];
-      if (d === 0) continue;
-      if (x > 0) d = Math.min(d, dist[idx - 1] + 1);
-      if (y > 0) {
-        d = Math.min(d, dist[prevRow + x] + 1);
-        if (x > 0) d = Math.min(d, dist[prevRow + x - 1] + DIAG);
-        if (x < size - 1) d = Math.min(d, dist[prevRow + x + 1] + DIAG);
-      }
-      dist[idx] = d;
-    }
-  }
-
-  for (let y = size - 1; y >= 0; y -= 1) {
-    const row = y * size;
-    const nextRow = (y + 1) * size;
-    for (let x = size - 1; x >= 0; x -= 1) {
-      const idx = row + x;
-      let d = dist[idx];
-      if (d === 0) continue;
-      if (x < size - 1) d = Math.min(d, dist[idx + 1] + 1);
-      if (y < size - 1) {
-        d = Math.min(d, dist[nextRow + x] + 1);
-        if (x > 0) d = Math.min(d, dist[nextRow + x - 1] + DIAG);
-        if (x < size - 1) d = Math.min(d, dist[nextRow + x + 1] + DIAG);
-      }
-      dist[idx] = d;
-    }
-  }
-
-  const allowed = new Uint8Array(total);
-  for (let i = 0; i < total; i += 1) {
-    allowed[i] = dist[i] <= radius ? 1 : 0;
-  }
-  return allowed;
-}
-
-interface ComponentStats {
-  id: number;
-  count: number;
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
-  sumX: number;
-  sumY: number;
-}
-
-function labelConnectedComponents(
-  alphaMask: Uint8Array,
-  size: number,
-): { compGrid: Int32Array; tapDots: Map<number, TapDotInfo> } {
-  const total = size * size;
-  const compGrid = new Int32Array(total);
-  const queue = new Int32Array(total);
-  const statsList: ComponentStats[] = [];
-  let nextId = 1;
-
-  for (let start = 0; start < total; start += 1) {
-    if (alphaMask[start] !== 1 || compGrid[start] !== 0) continue;
-
-    const id = nextId++;
-    let head = 0;
-    let tail = 0;
-    queue[tail++] = start;
-    compGrid[start] = id;
-
-    let count = 0;
-    let minX = size;
-    let minY = size;
-    let maxX = 0;
-    let maxY = 0;
-    let sumX = 0;
-    let sumY = 0;
-
-    while (head < tail) {
-      const idx = queue[head++];
-      const x = idx % size;
-      const y = (idx - x) / size;
-      count += 1;
-      if (x < minX) minX = x;
-      if (y < minY) minY = y;
-      if (x > maxX) maxX = x;
-      if (y > maxY) maxY = y;
-      sumX += x;
-      sumY += y;
-
-      for (let dy = -1; dy <= 1; dy += 1) {
-        const ny = y + dy;
-        if (ny < 0 || ny >= size) continue;
-        for (let dx = -1; dx <= 1; dx += 1) {
-          if (dx === 0 && dy === 0) continue;
-          const nx = x + dx;
-          if (nx < 0 || nx >= size) continue;
-          const nIdx = ny * size + nx;
-          if (alphaMask[nIdx] === 1 && compGrid[nIdx] === 0) {
-            compGrid[nIdx] = id;
-            queue[tail++] = nIdx;
-          }
-        }
-      }
-    }
-
-    if (count >= 40) {
-      statsList.push({ id, count, minX, minY, maxX, maxY, sumX, sumY });
-    }
-  }
-
-  const tapDots = new Map<number, TapDotInfo>();
-  if (statsList.length >= 2) {
-    const maxCount = Math.max(...statsList.map((s) => s.count));
-    for (const st of statsList) {
-      if (st.count < maxCount * 0.45) {
-        const cx = st.sumX / st.count;
-        const cy = st.sumY / st.count;
-        const halfDiag = Math.hypot((st.maxX - st.minX) / 2, (st.maxY - st.minY) / 2);
-        tapDots.set(st.id, {
-          cx,
-          cy,
-          fillRadius: halfDiag + 26,
-          sampleIndices: [],
-        });
-      }
-    }
-  }
-
-  return { compGrid, tapDots };
-}
-
-function getOrBuildNumberMask(num: number): Promise<CachedNumberMask | null> {
-  const cached = maskCache.get(num);
+function getOrBuildNumberMask(
+  mode: GuidedWritingMode,
+  num: number,
+): Promise<CachedNumberMask | null> {
+  const cacheKey = `${mode}:${num}`;
+  const cached = maskCache.get(cacheKey);
   if (cached) return cached;
 
+  const cfg = mode === 'hijaiyah' ? HIJAIYAH_TRACING_CONFIG : TRACING_CONFIG;
+
   const promise = (async (): Promise<CachedNumberMask | null> => {
-    const entry = NUMBER_ASSETS[num];
-    if (!entry) return null;
+    const entry = getTracingAssetEntry(mode, num);
+    const spec = getGuidedPathSpec(mode, num);
+    if (!entry || !spec) return null;
+
     const jadiImg = await preloadImage(entry.jadi);
     if (!jadiImg) return null;
 
-    const size = TRACING_CONFIG.BOARD_SIZE_PX;
-    const layout = NUMBER_LAYOUT[num] ?? { x: 0, y: 0, w: 1 };
+    const size = cfg.BOARD_SIZE_PX;
+    const layout =
+      mode === 'hijaiyah'
+        ? (HIJAIYAH_LAYOUT[num] ?? DEFAULT_LAYOUT)
+        : (NUMBER_LAYOUT[num] ?? DEFAULT_LAYOUT);
 
     const offscreen = document.createElement('canvas');
     offscreen.width = size;
@@ -210,49 +78,20 @@ function getOrBuildNumberMask(num: number): Promise<CachedNumberMask | null> {
     const drawSize = layout.w * size;
     ctx.drawImage(jadiImg, layout.x * size, layout.y * size, drawSize, drawSize);
 
-    const imageData = ctx.getImageData(0, 0, size, size).data;
+    const imageData = ctx.getImageData(0, 0, size, size);
+    const jadiRgba = new Uint8ClampedArray(imageData.data);
     const alphaMask = new Uint8Array(size * size);
 
     for (let i = 0; i < size * size; i += 1) {
-      alphaMask[i] = imageData[i * 4 + 3] >= TRACING_CONFIG.ALPHA_THRESHOLD ? 1 : 0;
+      alphaMask[i] = jadiRgba[i * 4 + 3] >= cfg.ALPHA_THRESHOLD ? 1 : 0;
     }
 
-    const allowedMask = buildDilatedAllowedMask(
-      alphaMask,
-      size,
-      TRACING_CONFIG.TOUCH_TOLERANCE_PX,
-    );
-    const { compGrid, tapDots } = labelConnectedComponents(alphaMask, size);
-
-    const samplePoints: SamplePoint[] = [];
-    const step = TRACING_CONFIG.SAMPLE_GRID_STEP_PX;
-    const cellSize = TRACING_CONFIG.BRUSH_RADIUS_PX;
-    const bucketCols = Math.ceil(size / cellSize);
-    const buckets = new Map<number, number[]>();
-
-    for (let y = Math.floor(step / 2); y < size; y += step) {
-      for (let x = Math.floor(step / 2); x < size; x += step) {
-        const pixelIdx = y * size + x;
-        if (alphaMask[pixelIdx] === 1) {
-          const compId = compGrid[pixelIdx];
-          const sampleIdx = samplePoints.length;
-          samplePoints.push({ x, y, compId });
-
-          const dot = tapDots.get(compId);
-          if (dot) {
-            dot.sampleIndices.push(sampleIdx);
-          }
-
-          const bx = Math.floor(x / cellSize);
-          const by = Math.floor(y / cellSize);
-          const bucketKey = by * bucketCols + bx;
-          const list = buckets.get(bucketKey);
-          if (list) {
-            list.push(sampleIdx);
-          } else {
-            buckets.set(bucketKey, [sampleIdx]);
-          }
-        }
+    const guided = compileGuidedPath(spec, alphaMask, size);
+    let totalPixels = 0;
+    for (let s = 0; s < guided.stepBuckets.length; s += 1) {
+      const buckets = guided.stepBuckets[s];
+      for (let b = 0; b < buckets.length; b += 1) {
+        totalPixels += buckets[b].length;
       }
     }
 
@@ -262,77 +101,77 @@ function getOrBuildNumberMask(num: number): Promise<CachedNumberMask | null> {
     return {
       size,
       jadiImg,
-      allowedMask,
-      samplePoints,
-      tapDots,
-      buckets,
-      bucketCols,
-      cellSize,
+      jadiRgba,
+      guided,
+      totalPixels: Math.max(1, totalPixels),
     };
   })();
 
-  maskCache.set(num, promise);
+  maskCache.set(cacheKey, promise);
   return promise;
 }
 
-function createBrushStamp(radius: number): HTMLCanvasElement {
-  const diameter = radius * 2;
-  const stamp = document.createElement('canvas');
-  stamp.width = diameter;
-  stamp.height = diameter;
-  const ctx = stamp.getContext('2d');
-  if (ctx) {
-    const grad = ctx.createRadialGradient(radius, radius, radius * 0.78, radius, radius, radius);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-    grad.addColorStop(0.92, 'rgba(255, 255, 255, 0.96)');
-    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(radius, radius, radius, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  return stamp;
-}
-
 export const TracingBoard: React.FC<TracingBoardProps> = ({
+  mode = 'angka',
   number,
   disabled = false,
+  compact = false,
   onComplete,
+  onRevealComplete,
   onValidStrokeStart,
 }) => {
   const boardRef = useRef<HTMLDivElement | null>(null);
   const displayCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const brushCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const brushStampRef = useRef<HTMLCanvasElement | null>(null);
+  const revealCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const revealImgDataRef = useRef<ImageData | null>(null);
+  const revealAlphaRef = useRef<Uint8Array | null>(null);
+  const unlockedBucketRef = useRef<number[]>([]);
+  const revealedPixelsRef = useRef(0);
 
   const maskRef = useRef<CachedNumberMask | null>(null);
-  const coveredRef = useRef<Uint8Array | null>(null);
-  const filledTapDotsRef = useRef<Set<number>>(new Set());
-  const coveredCountRef = useRef(0);
+  const activeStepRef = useRef(0);
+  const frontierIdxRef = useRef(0);
+  const prevPointerPtRef = useRef<{ x: number; y: number } | null>(null);
+  const downPointerPtRef = useRef<{ x: number; y: number } | null>(null);
+  const hasDraggedStrokeRef = useRef(false);
   const dirtyRef = useRef(false);
   const activePointerIdRef = useRef<number | null>(null);
-  const prevPointRef = useRef<{ x: number; y: number } | null>(null);
   const completedRef = useRef(false);
   const startTimeRef = useRef<number | null>(null);
   const strokeCountRef = useRef(0);
   const lastSparkleTimeRef = useRef(0);
+  const lastGlideSfxTimeRef = useRef(0);
+  const lastGlidePtRef = useRef<{ x: number; y: number } | null>(null);
+  const lastUiTRef = useRef(0);
+  const lastHintTimeRef = useRef(0);
   const sparkleIdRef = useRef(0);
   const timeoutsRef = useRef<number[]>([]);
 
   const [isMaskReady, setIsMaskReady] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
   const [isPopPhase, setIsPopPhase] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [sparkles, setSparkles] = useState<SparkleItem[]>([]);
   const [debugCoverage, setDebugCoverage] = useState(0);
+  const [markers, setMarkers] = useState<CompiledMarker[]>([]);
+  const [compiledSteps, setCompiledSteps] = useState<CompiledGuidedStep[]>([]);
+  const [activeStepIdx, setActiveStepIdx] = useState(0);
+  const [frontierIdxState, setFrontierIdxState] = useState(0);
+  const [frontierT, setFrontierT] = useState(0);
+  const [nudgeTick, setNudgeTick] = useState(0);
 
   const isDebug = useMemo(() => {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('debug') === '1';
   }, []);
 
-  const entry = NUMBER_ASSETS[number];
-  const layout = NUMBER_LAYOUT[number] ?? { x: 0, y: 0, w: 1 };
-  const boardSize = TRACING_CONFIG.BOARD_SIZE_PX;
+  const cfg = mode === 'hijaiyah' ? HIJAIYAH_TRACING_CONFIG : TRACING_CONFIG;
+  const entry = getTracingAssetEntry(mode, number);
+  const layout =
+    mode === 'hijaiyah'
+      ? (HIJAIYAH_LAYOUT[number] ?? DEFAULT_LAYOUT)
+      : (NUMBER_LAYOUT[number] ?? DEFAULT_LAYOUT);
+  const boardSize = cfg.BOARD_SIZE_PX;
 
   const scheduleTimeout = (fn: () => void, ms: number) => {
     const id = window.setTimeout(() => {
@@ -344,15 +183,19 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
 
   useEffect(() => {
     let active = true;
-    const dpr = Math.min(window.devicePixelRatio || 1, TRACING_CONFIG.MAX_CANVAS_DPR);
+    const dpr = Math.min(window.devicePixelRatio || 1, cfg.MAX_CANVAS_DPR);
 
     completedRef.current = false;
     activePointerIdRef.current = null;
-    prevPointRef.current = null;
+    prevPointerPtRef.current = null;
+    downPointerPtRef.current = null;
+    hasDraggedStrokeRef.current = false;
+    activeStepRef.current = 0;
+    frontierIdxRef.current = 0;
+    revealedPixelsRef.current = 0;
     startTimeRef.current = null;
     strokeCountRef.current = 0;
-    coveredCountRef.current = 0;
-    filledTapDotsRef.current = new Set();
+    lastUiTRef.current = 0;
     dirtyRef.current = false;
 
     const displayCanvas = displayCanvasRef.current;
@@ -364,22 +207,28 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
       dCtx?.clearRect(0, 0, boardSize, boardSize);
     }
 
-    const brushCanvas = document.createElement('canvas');
-    brushCanvas.width = boardSize * dpr;
-    brushCanvas.height = boardSize * dpr;
-    const bCtx = brushCanvas.getContext('2d');
-    bCtx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-    brushCanvasRef.current = brushCanvas;
-
-    if (!brushStampRef.current) {
-      brushStampRef.current = createBrushStamp(TRACING_CONFIG.BRUSH_RADIUS_PX);
+    const revealCanvas = document.createElement('canvas');
+    revealCanvas.width = boardSize;
+    revealCanvas.height = boardSize;
+    const rCtx = revealCanvas.getContext('2d');
+    if (rCtx) {
+      revealImgDataRef.current = rCtx.createImageData(boardSize, boardSize);
     }
+    revealAlphaRef.current = new Uint8Array(boardSize * boardSize);
+    lastGlidePtRef.current = null;
+    revealCanvasRef.current = revealCanvas;
 
-    void Promise.all([preloadImage(entry?.garis ?? ''), getOrBuildNumberMask(number)]).then(
+    void Promise.all([preloadImage(entry?.garis ?? ''), getOrBuildNumberMask(mode, number)]).then(
       ([, mask]) => {
         if (!active || !mask) return;
         maskRef.current = mask;
-        coveredRef.current = new Uint8Array(mask.samplePoints.length);
+        unlockedBucketRef.current = mask.guided.steps.map(() => -1);
+        setMarkers(mask.guided.markers);
+        setCompiledSteps(mask.guided.steps);
+        setActiveStepIdx(0);
+        setFrontierIdxState(0);
+        setFrontierT(0);
+        setIsDragging(false);
         setIsMaskReady(true);
       },
     );
@@ -390,25 +239,17 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
       if (dirtyRef.current) {
         dirtyRef.current = false;
         const dCanvas = displayCanvasRef.current;
-        const bCanvas = brushCanvasRef.current;
-        const mask = maskRef.current;
-        if (dCanvas && bCanvas && mask) {
+        const rCanvas = revealCanvasRef.current;
+        const rImgData = revealImgDataRef.current;
+        if (dCanvas && rCanvas && rImgData) {
+          const rCtxCurrent = rCanvas.getContext('2d');
           const dCtx = dCanvas.getContext('2d');
-          if (dCtx) {
+          if (rCtxCurrent && dCtx) {
+            rCtxCurrent.putImageData(rImgData, 0, 0);
             dCtx.save();
             dCtx.setTransform(1, 0, 0, 1, 0, 0);
             dCtx.clearRect(0, 0, dCanvas.width, dCanvas.height);
-            dCtx.drawImage(bCanvas, 0, 0);
-            dCtx.globalCompositeOperation = 'source-in';
-            dCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            const drawSize = layout.w * boardSize;
-            dCtx.drawImage(
-              mask.jadiImg,
-              layout.x * boardSize,
-              layout.y * boardSize,
-              drawSize,
-              drawSize,
-            );
+            dCtx.drawImage(rCanvas, 0, 0, dCanvas.width, dCanvas.height);
             dCtx.restore();
           }
         }
@@ -422,17 +263,19 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
       window.cancelAnimationFrame(rafId);
       timeoutsRef.current.forEach((t) => window.clearTimeout(t));
       timeoutsRef.current = [];
-      if (brushCanvasRef.current) {
-        brushCanvasRef.current.width = 0;
-        brushCanvasRef.current.height = 0;
-        brushCanvasRef.current = null;
+      if (revealCanvasRef.current) {
+        revealCanvasRef.current.width = 0;
+        revealCanvasRef.current.height = 0;
+        revealCanvasRef.current = null;
       }
+      revealImgDataRef.current = null;
+      revealAlphaRef.current = null;
       if (displayCanvas) {
         displayCanvas.width = 0;
         displayCanvas.height = 0;
       }
     };
-  }, [boardSize, entry?.garis, layout.w, layout.x, layout.y, number]);
+  }, [boardSize, cfg.MAX_CANVAS_DPR, entry?.garis, mode, number]);
 
   const toLocalPoint = (clientX: number, clientY: number): { x: number; y: number } | null => {
     const el = boardRef.current;
@@ -444,161 +287,192 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
     return { x, y };
   };
 
-  const isPointAllowed = (x: number, y: number): boolean => {
-    const mask = maskRef.current;
-    if (!mask) return false;
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    if (ix < 0 || iy < 0 || ix >= mask.size || iy >= mask.size) return false;
-    return mask.allowedMask[iy * mask.size + ix] === 1;
-  };
-
-  const stampBrushAt = (x: number, y: number, customRadius?: number) => {
-    const bCanvas = brushCanvasRef.current;
-    const stamp = brushStampRef.current;
-    if (!bCanvas || !stamp) return;
-    const bCtx = bCanvas.getContext('2d');
-    if (!bCtx) return;
-    const r = customRadius ?? TRACING_CONFIG.BRUSH_RADIUS_PX;
-    bCtx.drawImage(stamp, x - r, y - r, r * 2, r * 2);
-    dirtyRef.current = true;
-  };
-
-  const spawnSparkle = (x: number, y: number) => {
+  const spawnSparkle = (x: number, y: number, force = false) => {
     const now = performance.now();
-    if (now - lastSparkleTimeRef.current < 90) return;
+    if (!force && now - lastSparkleTimeRef.current < 90) return;
     lastSparkleTimeRef.current = now;
     const id = ++sparkleIdRef.current;
-    setSparkles((prev) => [...prev.slice(-(TRACING_CONFIG.MAX_ACTIVE_SPARKLES - 1)), { id, x, y }]);
+    setSparkles((prev) => [...prev.slice(-(cfg.MAX_ACTIVE_SPARKLES - 1)), { id, x, y }]);
     scheduleTimeout(() => {
       setSparkles((prev) => prev.filter((item) => item.id !== id));
     }, 480);
   };
 
-  const markCoverageNear = (x: number, y: number) => {
+  const triggerWrongTouchHint = () => {
+    const now = performance.now();
+    if (now - lastHintTimeRef.current < 420) return;
+    lastHintTimeRef.current = now;
+    audioManager.playSfx('traceWrong');
+    setNudgeTick((n) => n + 1);
+  };
+
+  const playTraceGlideSfx = (x: number, y: number, progressT: number) => {
+    const now = performance.now();
+    if (now - lastGlideSfxTimeRef.current < 85) return;
+    const prev = lastGlidePtRef.current;
+    if (prev && Math.hypot(x - prev.x, y - prev.y) < 14) return;
+    lastGlideSfxTimeRef.current = now;
+    lastGlidePtRef.current = { x, y };
+    audioManager.playTraceGlide(progressT);
+  };
+
+  const flushStepBucketsUpTo = (stepIdx: number, targetBucket: number) => {
     const mask = maskRef.current;
-    const covered = coveredRef.current;
-    if (!mask || !covered || mask.samplePoints.length === 0) return;
+    const rImgData = revealImgDataRef.current;
+    const revealAlpha = revealAlphaRef.current;
+    if (!mask || !rImgData) return;
 
-    const r = TRACING_CONFIG.BRUSH_RADIUS_PX;
-    const rSq = r * r;
-    const bx = Math.floor(x / mask.cellSize);
-    const by = Math.floor(y / mask.cellSize);
-    const touchedTapDotIds = new Set<number>();
+    const buckets = mask.guided.stepBuckets[stepIdx];
+    if (!buckets) return;
+    const maxIdx = Math.min(buckets.length - 1, targetBucket);
+    const prevIdx = unlockedBucketRef.current[stepIdx] ?? -1;
+    if (maxIdx <= prevIdx) return;
 
-    for (let ny = by - 1; ny <= by + 1; ny += 1) {
-      if (ny < 0 || ny >= mask.bucketCols) continue;
-      for (let nx = bx - 1; nx <= bx + 1; nx += 1) {
-        if (nx < 0 || nx >= mask.bucketCols) continue;
-        const indices = mask.buckets.get(ny * mask.bucketCols + nx);
-        if (!indices) continue;
-        for (let k = 0; k < indices.length; k += 1) {
-          const idx = indices[k];
-          const pt = mask.samplePoints[idx];
-          const dx = pt.x - x;
-          const dy = pt.y - y;
-          if (dx * dx + dy * dy <= rSq) {
-            if (mask.tapDots.has(pt.compId)) {
-              touchedTapDotIds.add(pt.compId);
-            }
-            if (covered[idx] === 0) {
-              covered[idx] = 1;
-              coveredCountRef.current += 1;
-            }
+    const dst = rImgData.data;
+    const src = mask.jadiRgba;
+
+    for (let b = prevIdx + 1; b <= maxIdx; b += 1) {
+      const pixels = buckets[b];
+      for (let k = 0; k < pixels.length; k += 1) {
+        const pxIdx = pixels[k];
+        const pIdx = pxIdx * 4;
+        if (revealAlpha) {
+          if (revealAlpha[pxIdx] === 0) {
+            revealedPixelsRef.current += 1;
           }
+          revealAlpha[pxIdx] = 255;
+        } else if (dst[pIdx + 3] === 0) {
+          revealedPixelsRef.current += 1;
         }
+        dst[pIdx] = src[pIdx];
+        dst[pIdx + 1] = src[pIdx + 1];
+        dst[pIdx + 2] = src[pIdx + 2];
+        dst[pIdx + 3] = src[pIdx + 3];
       }
     }
 
-    // 1 ketukan saja untuk titik kecil (seperti titik pada angka 10)
-    touchedTapDotIds.forEach((compId) => {
-      if (filledTapDotsRef.current.has(compId)) return;
-      const dot = mask.tapDots.get(compId);
-      if (!dot) return;
-      filledTapDotsRef.current.add(compId);
-      stampBrushAt(dot.cx, dot.cy, dot.fillRadius);
-      for (let i = 0; i < dot.sampleIndices.length; i += 1) {
-        const sIdx = dot.sampleIndices[i];
-        if (covered[sIdx] === 0) {
-          covered[sIdx] = 1;
-          coveredCountRef.current += 1;
-        }
-      }
-      spawnSparkle(dot.cx, dot.cy);
-    });
+    unlockedBucketRef.current[stepIdx] = maxIdx;
+    dirtyRef.current = true;
   };
 
-  const checkCompletion = () => {
+  const completeAllSteps = () => {
     if (completedRef.current) return;
     const mask = maskRef.current;
-    if (!mask || mask.samplePoints.length === 0) return;
+    if (!mask) return;
 
-    const coverage = coveredCountRef.current / mask.samplePoints.length;
-    if (isDebug) {
-      setDebugCoverage(coverage);
+    for (let s = 0; s < mask.guided.stepBuckets.length; s += 1) {
+      flushStepBucketsUpTo(s, mask.guided.stepBuckets[s].length - 1);
     }
 
-    if (coverage >= TRACING_CONFIG.COMPLETION_COVERAGE_THRESHOLD) {
-      completedRef.current = true;
-      activePointerIdRef.current = null;
-      prevPointRef.current = null;
+    completedRef.current = true;
+    activePointerIdRef.current = null;
+    prevPointerPtRef.current = null;
+    setIsDragging(false);
 
-      const durationMs = startTimeRef.current
-        ? Math.max(1, Math.round(performance.now() - startTimeRef.current))
-        : 1;
+    const durationMs = startTimeRef.current
+      ? Math.max(1, Math.round(performance.now() - startTimeRef.current))
+      : 1;
+    const finalCoverage = Math.min(1, revealedPixelsRef.current / mask.totalPixels);
+    if (isDebug) {
+      setDebugCoverage(1);
+    }
 
-      setIsCompleted(true);
-      scheduleTimeout(() => {
-        setIsPopPhase(true);
-      }, 220);
+    setIsCompleted(true);
+    onRevealComplete?.();
+    scheduleTimeout(() => {
+      setIsPopPhase(true);
+    }, 80);
 
-      scheduleTimeout(() => {
-        onComplete({
-          durationMs,
-          strokeCount: Math.max(1, strokeCountRef.current),
-          coverage: Number(coverage.toFixed(4)),
-        });
-      }, 220 + TRACING_CONFIG.FINAL_POP_DURATION_MS);
+    scheduleTimeout(() => {
+      onComplete({
+        durationMs,
+        strokeCount: Math.max(1, strokeCountRef.current),
+        coverage: Number(Math.max(0.95, finalCoverage).toFixed(4)),
+      });
+    }, 80 + cfg.FINAL_POP_DURATION_MS);
+  };
+
+  const advanceToNextStep = () => {
+    const mask = maskRef.current;
+    if (!mask) return;
+
+    const nextStep = activeStepRef.current + 1;
+    activeStepRef.current = nextStep;
+    frontierIdxRef.current = 0;
+    lastUiTRef.current = 0;
+    prevPointerPtRef.current = null;
+    setActiveStepIdx(nextStep);
+    setFrontierIdxState(0);
+    setFrontierT(0);
+
+    if (nextStep >= mask.guided.steps.length) {
+      completeAllSteps();
     }
   };
 
-  const processSegmentTo = (pt: { x: number; y: number }) => {
-    if (!isPointAllowed(pt.x, pt.y)) {
-      prevPointRef.current = null;
-      return;
+  const syncStrokeProgress = (prevIdx: number, nextIdx: number, finishedStroke: boolean) => {
+    const mask = maskRef.current;
+    const rImgData = revealImgDataRef.current;
+    const revealAlpha = revealAlphaRef.current;
+    if (!mask || !rImgData || !revealAlpha) return;
+    const stepIdx = activeStepRef.current;
+    const step = mask.guided.steps[stepIdx];
+    if (!step || step.kind !== 'stroke') return;
+
+    frontierIdxRef.current = nextIdx;
+    const sample = step.samples[nextIdx];
+    const t = finishedStroke ? 1 : (sample?.t ?? 0);
+
+    const painted = stampSmoothJellyBrush(
+      mask.guided,
+      revealAlpha,
+      mask.jadiRgba,
+      rImgData.data,
+      boardSize,
+      stepIdx,
+      prevIdx,
+      nextIdx,
+      cfg.BRUSH_RADIUS_PX,
+      2,
+    );
+    if (painted > 0 || nextIdx > prevIdx) {
+      revealedPixelsRef.current += painted;
+      dirtyRef.current = true;
     }
 
-    const prev = prevPointRef.current;
-    if (!prev) {
-      stampBrushAt(pt.x, pt.y);
-      markCoverageNear(pt.x, pt.y);
-      prevPointRef.current = pt;
-      spawnSparkle(pt.x, pt.y);
-      return;
+    if (!finishedStroke && t > 0.06) {
+      flushStepBucketsUpTo(stepIdx, Math.floor((t - 0.05) * 100));
     }
 
-    const dx = pt.x - prev.x;
-    const dy = pt.y - prev.y;
-    const dist = Math.hypot(dx, dy);
-    const step = TRACING_CONFIG.INTERPOLATION_STEP_PX;
-    const steps = Math.max(1, Math.ceil(dist / step));
+    if (isDebug) {
+      setDebugCoverage(revealedPixelsRef.current / mask.totalPixels);
+    }
 
-    for (let i = 1; i <= steps; i += 1) {
-      const t = i / steps;
-      const ix = prev.x + dx * t;
-      const iy = prev.y + dy * t;
-      if (isPointAllowed(ix, iy)) {
-        stampBrushAt(ix, iy);
-        markCoverageNear(ix, iy);
+    if (finishedStroke) {
+      flushStepBucketsUpTo(stepIdx, mask.guided.stepBuckets[stepIdx].length - 1);
+      audioManager.playSfx('traceStep');
+      if (sample) {
+        spawnSparkle(sample.x, sample.y, true);
       }
+      advanceToNextStep();
+      return;
     }
 
-    prevPointRef.current = pt;
-    spawnSparkle(pt.x, pt.y);
+    if (sample && nextIdx > prevIdx) {
+      playTraceGlideSfx(sample.x, sample.y, t);
+    }
+    if (sample && Math.abs(t - lastUiTRef.current) >= 0.025) {
+      lastUiTRef.current = t;
+      setFrontierIdxState(nextIdx);
+      setFrontierT(t);
+    }
+    if (sample) {
+      spawnSparkle(sample.x, sample.y);
+    }
   };
 
   const isPalmContact = (e: React.PointerEvent<HTMLDivElement>): boolean => {
-    const maxContact = TRACING_CONFIG.PALM_REJECTION_MAX_CONTACT_PX;
+    const maxContact = cfg.PALM_REJECTION_MAX_CONTACT_PX;
     return e.width > maxContact || e.height > maxContact;
   };
 
@@ -608,24 +482,80 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
     if (activePointerIdRef.current !== null) return;
     if (isPalmContact(e)) return;
 
+    const mask = maskRef.current;
+    if (!mask) return;
     const pt = toLocalPoint(e.clientX, e.clientY);
-    if (!pt || !isPointAllowed(pt.x, pt.y)) return;
+    if (!pt) return;
+
+    const stepIdx = activeStepRef.current;
+    const step = mask.guided.steps[stepIdx];
+    if (!step) return;
+
+    if (step.kind === 'dot') {
+      if (!isDotTapHit(mask.guided.steps, stepIdx, pt.x, pt.y)) {
+        triggerWrongTouchHint();
+        return;
+      }
+
+      if (startTimeRef.current === null) {
+        startTimeRef.current = performance.now();
+      }
+      strokeCountRef.current += 1;
+      onValidStrokeStart?.();
+      audioManager.playSfx('traceStep');
+      flushStepBucketsUpTo(stepIdx, 0);
+      spawnSparkle(step.cx, step.cy, true);
+      advanceToNextStep();
+      return;
+    }
+
+    // Izinkan sentuhan di area ujung awal/lanjutan garis secara nyaman (tidak perlu mengenai titik kecil)
+    if (
+      !isWithinStrokeStartOrResumeWindow(
+        step.samples,
+        frontierIdxRef.current,
+        pt.x,
+        pt.y,
+        cfg.START_SNAP_RADIUS_PX,
+      )
+    ) {
+      triggerWrongTouchHint();
+      return;
+    }
 
     activePointerIdRef.current = e.pointerId;
+    prevPointerPtRef.current = pt;
+    downPointerPtRef.current = pt;
+    hasDraggedStrokeRef.current = false;
+    setIsDragging(true);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
-      // Ignore if pointer capture is unavailable
+      // Abaikan jika pointer capture tidak tersedia
     }
 
-    if (startTimeRef.current === null) {
-      startTimeRef.current = performance.now();
+    // Pengecualian wajar: bila anak hanya kurang ujung akhir garis (<12% terakhir), 1 ketukan di ujung boleh menuntaskan
+    const prevIdx = frontierIdxRef.current;
+    const currentT = step.samples[prevIdx]?.t ?? 0;
+    if (currentT >= 0.88) {
+      const tipAdvance = advanceStrokeFrontier(
+        step.samples,
+        prevIdx,
+        pt.x,
+        pt.y,
+        cfg.LANE_WALL_RADIUS_PX,
+        85,
+      );
+      if (tipAdvance.accepted && tipAdvance.finishedStroke) {
+        hasDraggedStrokeRef.current = true;
+        if (startTimeRef.current === null) {
+          startTimeRef.current = performance.now();
+        }
+        strokeCountRef.current += 1;
+        onValidStrokeStart?.();
+        syncStrokeProgress(prevIdx, tipAdvance.nextIdx, true);
+      }
     }
-    strokeCountRef.current += 1;
-    onValidStrokeStart?.();
-    prevPointRef.current = null;
-    processSegmentTo(pt);
-    checkCompletion();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -633,50 +563,146 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
     if (activePointerIdRef.current !== e.pointerId) return;
     if (isPalmContact(e)) return;
 
+    const mask = maskRef.current;
+    if (!mask) return;
+    const step = mask.guided.steps[activeStepRef.current];
+    if (!step || step.kind !== 'stroke') return;
+
     const nativeEvt = e.nativeEvent;
     const coalesced =
       typeof nativeEvt.getCoalescedEvents === 'function' ? nativeEvt.getCoalescedEvents() : null;
     const events = coalesced && coalesced.length > 0 ? coalesced : [nativeEvt];
 
-    let touchedAllowed = false;
     for (let i = 0; i < events.length; i += 1) {
+      const currentStep = mask.guided.steps[activeStepRef.current];
+      if (!currentStep || currentStep.kind !== 'stroke' || completedRef.current) break;
+
       const pt = toLocalPoint(events[i].clientX, events[i].clientY);
       if (!pt) continue;
-      if (isPointAllowed(pt.x, pt.y)) {
-        if (startTimeRef.current === null) {
-          startTimeRef.current = performance.now();
-        }
-        touchedAllowed = true;
-      }
-      processSegmentTo(pt);
-    }
 
-    if (touchedAllowed) {
-      checkCompletion();
+      // Wajib menggeret (>= 10px dari titik tekan awal) — ketukan di tempat tidak memajukan garis
+      if (!hasDraggedStrokeRef.current) {
+        const downPt = downPointerPtRef.current ?? pt;
+        if (Math.hypot(pt.x - downPt.x, pt.y - downPt.y) < 10) {
+          continue;
+        }
+      }
+
+      const prevPt = prevPointerPtRef.current ?? pt;
+      const moveDist = Math.hypot(pt.x - prevPt.x, pt.y - prevPt.y);
+      const subSteps = Math.max(1, Math.ceil(moveDist / 10));
+
+      for (let sub = 1; sub <= subSteps; sub += 1) {
+        const activeNow = mask.guided.steps[activeStepRef.current];
+        if (!activeNow || activeNow.kind !== 'stroke' || completedRef.current) break;
+
+        const ratio = sub / subSteps;
+        const sx = prevPt.x + (pt.x - prevPt.x) * ratio;
+        const sy = prevPt.y + (pt.y - prevPt.y) * ratio;
+
+        const prevIdx = frontierIdxRef.current;
+        const advanceRes = advanceStrokeFrontier(
+          activeNow.samples,
+          prevIdx,
+          sx,
+          sy,
+          cfg.LANE_WALL_RADIUS_PX,
+        );
+
+        if (!advanceRes.accepted) {
+          if (sub === subSteps) {
+            triggerWrongTouchHint();
+          }
+          continue;
+        }
+
+        if (!hasDraggedStrokeRef.current) {
+          hasDraggedStrokeRef.current = true;
+          if (startTimeRef.current === null) {
+            startTimeRef.current = performance.now();
+          }
+          strokeCountRef.current += 1;
+          onValidStrokeStart?.();
+        }
+
+        if (advanceRes.nextIdx > prevIdx || advanceRes.finishedStroke) {
+          syncStrokeProgress(prevIdx, advanceRes.nextIdx, advanceRes.finishedStroke);
+        } else if (sub === subSteps) {
+          const curSample = activeNow.samples[prevIdx];
+          if (curSample) {
+            playTraceGlideSfx(curSample.x, curSample.y, curSample.t);
+          }
+        }
+      }
+
+      prevPointerPtRef.current = pt;
     }
   };
 
   const handlePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     if (activePointerIdRef.current !== e.pointerId) return;
+    const didDrag = hasDraggedStrokeRef.current;
     activePointerIdRef.current = null;
-    prevPointRef.current = null;
+    prevPointerPtRef.current = null;
+    downPointerPtRef.current = null;
+    hasDraggedStrokeRef.current = false;
+    setIsDragging(false);
+
+    if (!didDrag && !completedRef.current) {
+      triggerWrongTouchHint();
+    }
+
+    // Sinkronkan posisi petunjuk arah terbaru tepat saat jari diangkat agar anak tahu lanjut ke mana
+    const mask = maskRef.current;
+    const step = mask?.guided.steps[activeStepRef.current];
+    if (step && step.kind === 'stroke') {
+      const fIdx = frontierIdxRef.current;
+      setFrontierIdxState(fIdx);
+      setFrontierT(step.samples[fIdx]?.t ?? 0);
+    }
+
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
     } catch {
-      // Ignore if release fails
+      // Abaikan jika release gagal
     }
   };
 
   if (!entry) return null;
 
+  const currentStep = compiledSteps[activeStepIdx];
+
+  // Siapkan lintasan animasi panah penunjuk arah untuk langkah stroke yang sedang aktif
+  let aheadPathD = '';
+  if (!isCompleted && isMaskReady && currentStep?.kind === 'stroke') {
+    const pts = getUpcomingGuidePoints(currentStep.samples, frontierIdxState, boardSize, 135);
+    if (pts.length >= 2) {
+      aheadPathD = pts.map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`).join(' ');
+    }
+  }
+
+  // Tentukan checkpoint angka aktif berikutnya untuk efek sorot ringan
+  let highlightedMarkerId: string | null = null;
+  if (!isCompleted && markers.length > 0) {
+    const activeMarkers = markers.filter((m) => m.stepIdx === activeStepIdx);
+    if (activeMarkers.length > 0) {
+      const target =
+        frontierT < 0.04
+          ? activeMarkers[0]
+          : (activeMarkers.find((m) => m.isDot || m.t > frontierT + 0.04) ??
+            activeMarkers[activeMarkers.length - 1]);
+      highlightedMarkerId = target.id;
+    }
+  }
+
   return (
     <div className="relative flex flex-col items-center justify-center">
       {isDebug && (
         <div className="mb-2 rounded-full bg-slate-900/80 px-5 py-1.5 text-base font-bold text-emerald-300 shadow lg:text-lg">
-          DEBUG Angka {number} • Coverage: {Math.round(debugCoverage * 100)}% (Target{' '}
-          {Math.round(TRACING_CONFIG.COMPLETION_COVERAGE_THRESHOLD * 100)}%)
+          DEBUG {mode === 'hijaiyah' ? 'Huruf' : 'Angka'} {number} • Step {activeStepIdx} •{' '}
+          {Math.round(debugCoverage * 100)}%
         </div>
       )}
 
@@ -690,20 +716,18 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
         onContextMenu={(e) => e.preventDefault()}
         className="relative select-none"
         style={{
-          width: 'clamp(420px, 73vh, 740px)',
-          height: 'clamp(420px, 73vh, 740px)',
+          width: compact ? 'clamp(270px, min(42vw, 58vh), 545px)' : 'clamp(420px, 70vh, 700px)',
+          height: compact ? 'clamp(270px, min(42vw, 58vh), 545px)' : 'clamp(420px, 70vh, 700px)',
           touchAction: 'none',
           userSelect: 'none',
         }}
       >
-        {/* Layer 1: Kerang + Angka Berjejak */}
+        {/* Layer 1: Kerang + Jejak Menulis — kerang tetap tampil saat selesai! */}
         <img
           src={entry.garis}
-          alt={`Jejak angka ${number}`}
+          alt={mode === 'hijaiyah' ? `Jejak huruf ${entry.arabLatin}` : `Jejak angka ${number}`}
           draggable={false}
-          className={`pointer-events-none absolute inset-0 h-full w-full object-contain drop-shadow-2xl transition-opacity duration-300 select-none ${
-            isCompleted ? 'opacity-0' : 'opacity-100'
-          }`}
+          className="pointer-events-none absolute inset-0 h-full w-full object-contain drop-shadow-2xl select-none"
         />
 
         {/* Debug Mask Overlay (?debug=1) */}
@@ -723,34 +747,112 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
           />
         )}
 
-        {/* Layer 2: Kanvas pengungkapan angka berwarna (source-in) */}
+        {/* Layer 2: Kanvas pengungkapan piksel berurutan per langkah & bebas bocor */}
         <canvas
           ref={displayCanvasRef}
-          className={`pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-200 ${
-            isCompleted ? 'opacity-0' : 'opacity-100'
-          }`}
+          className={`pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-200 ${isCompleted ? 'opacity-0' : 'opacity-100'
+            }`}
         />
 
-        {/* Layer 3: Angka jadi penuh saat selesai + efek zoom & kedut smooth */}
+        {/* Layer 3: Animasi penunjuk arah menulis + nomor urutan di luar tepi garis */}
+        {!isCompleted && isMaskReady && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10 overflow-visible"
+          >
+            {/* Animasi panah penunjuk arah saja (tanpa garis putus-putus tambahan di atas gambar) */}
+            {aheadPathD && !isDragging && (
+              <svg
+                viewBox="0 0 100 100"
+                className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+              >
+                <g style={{ filter: 'drop-shadow(0 1.5px 3px rgba(15,23,42,0.45))' }}>
+                  <path
+                    d="M -2.5 -2.0 L 2.7 0 L -2.5 2.0 L -1.1 0 Z"
+                    fill="#ffffff"
+                    stroke="#0284c7"
+                    strokeWidth="0.65"
+                    strokeLinejoin="round"
+                  >
+                    <animateMotion
+                      dur="1.25s"
+                      repeatCount="indefinite"
+                      rotate="auto"
+                      path={aheadPathD}
+                    />
+                  </path>
+                </g>
+              </svg>
+            )}
+
+            {/* Cincin ketuk halus di titik target (dot) agar jelas diketuk satu per satu */}
+            {currentStep?.kind === 'dot' && (
+              <span
+                className="gw-tap-ripple absolute rounded-full border-3 border-white/95 ring-2 ring-sky-400/75"
+                style={{
+                  left: `${(currentStep.cx / boardSize) * 100}%`,
+                  top: `${(currentStep.cy / boardSize) * 100}%`,
+                  width: `${Math.max(11, (currentStep.r * 2.2 * 100) / boardSize)}%`,
+                  height: `${Math.max(11, (currentStep.r * 2.2 * 100) / boardSize)}%`,
+                }}
+              />
+            )}
+
+            {/* Nomor urutan ditempatkan di luar tepi garis agar area menulis tetap bersih */}
+            {markers.map((m) => {
+              const isPassed =
+                m.stepIdx < activeStepIdx ||
+                (m.stepIdx === activeStepIdx &&
+                  !m.isDot &&
+                  frontierT > 0.04 &&
+                  frontierT >= m.t - 0.04);
+              const isTarget = m.id === highlightedMarkerId;
+
+              return (
+                <span
+                  key={`${m.id}-${isTarget ? nudgeTick : 0}`}
+                  className={`gw-font-latin absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full font-bold transition-all duration-200 ${compact
+                    ? 'h-5 w-5 text-[10px] lg:h-6 lg:w-6 lg:text-xs'
+                    : 'h-6 w-6 text-xs lg:h-7 lg:w-7 lg:text-sm'
+                    } ${isPassed
+                      ? 'scale-75 border-2 border-white bg-emerald-500 text-white opacity-75 shadow-xs'
+                      : isTarget
+                        ? `${nudgeTick > 0 ? 'gw-checkpoint-nudge' : 'scale-105'
+                        } border-2 border-sky-600 bg-white text-sky-900 shadow-md ring-2 ring-white/85`
+                        : 'border-2 border-sky-300/90 bg-white/90 text-sky-800 shadow-xs'
+                    }`}
+                  style={{
+                    left: `${m.x * 100}%`,
+                    top: `${m.y * 100}%`,
+                  }}
+                >
+                  {m.label}
+                </span>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Layer 4: Gambar jadi penuh menimpa kerang saat selesai + sedikit zoom & kedut smooth ~2.5 detik */}
         {isCompleted && (
           <img
             src={entry.jadi}
-            alt={`Angka ${entry.arabLatin}`}
+            alt={mode === 'hijaiyah' ? `Huruf ${entry.arabLatin}` : `Angka ${entry.arabLatin}`}
             draggable={false}
-            className={`pointer-events-none absolute object-contain drop-shadow-2xl select-none ${
-              isPopPhase ? 'gw-final-pop' : 'opacity-100 transition-opacity duration-200'
-            }`}
+            className={`pointer-events-none absolute z-10 object-contain drop-shadow-[0_14px_28px_rgba(8,47,73,0.35)] select-none ${isPopPhase ? 'gw-final-pop' : 'opacity-100'
+              }`}
             style={{
               left: `${layout.x * 100}%`,
               top: `${layout.y * 100}%`,
               width: `${layout.w * 100}%`,
               height: `${layout.w * 100}%`,
+              transform: isPopPhase ? undefined : 'scale(1.05)',
             }}
           />
         )}
 
-        {/* Layer 4: Efek kilau sentuh & berkedip halus (transform & opacity saja) */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        {/* Layer 5: Efek kilau sentuh & berkedip halus (transform & opacity saja) */}
+        <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
           {sparkles.map((sp) => (
             <React.Fragment key={sp.id}>
               <div

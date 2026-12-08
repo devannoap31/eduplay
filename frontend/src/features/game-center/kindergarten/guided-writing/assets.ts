@@ -4,22 +4,88 @@ import {
   getGameAssetUrl,
   getImageAssetUrl,
 } from '@/utils/asset.util';
-import { NumberAssetEntry, Student } from './types';
+import { GuidedWritingMode, NumberAssetEntry, Student } from './types';
 
 export const ARABIC_NUMBERS_META: Record<
   number,
-  { fileName: string; arabName: string; arabLatin: string }
+  {
+    garisFileName: string;
+    fileName: string;
+    arabName: string;
+    arabLatin: string;
+    speechText: string;
+  }
 > = {
-  1: { fileName: '1-waahidun.webp', arabName: 'واحد', arabLatin: 'wahid' },
-  2: { fileName: '2-itsnaani.webp', arabName: 'اثنان', arabLatin: 'itsnan' },
-  3: { fileName: '3-tsalaatsatun.webp', arabName: 'ثلاثة', arabLatin: 'tsalatsah' },
-  4: { fileName: "4-arba'atun.webp", arabName: 'أربعة', arabLatin: "arba'ah" },
-  5: { fileName: '5-khamsatun.webp', arabName: 'خمسة', arabLatin: 'khamsah' },
-  6: { fileName: '6-sittatun.webp', arabName: 'ستة', arabLatin: 'sittah' },
-  7: { fileName: "7-sab'atun.webp", arabName: 'سبعة', arabLatin: "sab'ah" },
-  8: { fileName: '8-tsamaaniyatun.webp', arabName: 'ثمانية', arabLatin: 'tsamaniyah' },
-  9: { fileName: "9-tis'atun.webp", arabName: 'تسعة', arabLatin: "tis'ah" },
-  10: { fileName: "10-'asyratun.webp", arabName: 'عشرة', arabLatin: "'asyrah" },
+  1: {
+    garisFileName: '12.webp',
+    fileName: '1-waahidun.webp',
+    arabName: 'واحد',
+    arabLatin: 'Wahidun',
+    speechText: 'Wahidun',
+  },
+  2: {
+    garisFileName: '13.webp',
+    fileName: '2-itsnaani.webp',
+    arabName: 'اثنان',
+    arabLatin: 'Itsnaani',
+    speechText: 'Itsnani',
+  },
+  3: {
+    garisFileName: '14.webp',
+    fileName: '3-tsalaatsatun.webp',
+    arabName: 'ثلاثة',
+    arabLatin: 'Tsalaatsatun',
+    speechText: 'Tsalatsatun',
+  },
+  4: {
+    garisFileName: '15.webp',
+    fileName: "4-arba'atun.webp",
+    arabName: 'أربعة',
+    arabLatin: "Arba'atun",
+    speechText: 'Arbaatun',
+  },
+  5: {
+    garisFileName: '16.webp',
+    fileName: '5-khamsatun.webp',
+    arabName: 'خمسة',
+    arabLatin: 'Khamsatun',
+    speechText: 'Khamsatun',
+  },
+  6: {
+    garisFileName: '17.webp',
+    fileName: '6-sittatun.webp',
+    arabName: 'ستة',
+    arabLatin: 'Sittatun',
+    speechText: 'Sittatun',
+  },
+  7: {
+    garisFileName: '18.webp',
+    fileName: "7-sab'atun.webp",
+    arabName: 'سبعة',
+    arabLatin: "Sab'atun",
+    speechText: 'Sabatun',
+  },
+  8: {
+    garisFileName: '19.webp',
+    fileName: '8-tsamaaniyatun.webp',
+    arabName: 'ثمانية',
+    arabLatin: 'Tsamaaniyatun',
+    speechText: 'Tsamaniyatun',
+  },
+  9: {
+    garisFileName: '20.webp',
+    fileName: "9-tis'atun.webp",
+    arabName: 'تسعة',
+    arabLatin: "Tis'atun",
+    speechText: 'Tisatun',
+  },
+  10: {
+    garisFileName: '21.webp',
+    fileName: "10-'asyratun.webp",
+    arabName: 'عشرة',
+    arabLatin: "'Asyaratun",
+    speechText: 'Asyaratun',
+  },
 };
 
 export const NUMBER_ASSETS: Record<number, NumberAssetEntry> = Object.entries(
@@ -28,10 +94,62 @@ export const NUMBER_ASSETS: Record<number, NumberAssetEntry> = Object.entries(
   const num = Number(key);
   acc[num] = {
     number: num,
-    garis: getGameAssetUrl('kindergarten', 'guided-writing', `numbers/${num}-garis.webp`),
+    garis: getGameAssetUrl('kindergarten', 'guided-writing', `numbers/${meta.garisFileName}`),
     jadi: getGameAssetUrl('kindergarten', 'guided-writing', `numbers/${meta.fileName}`),
     arabName: meta.arabName,
     arabLatin: meta.arabLatin,
+    speechText: meta.speechText,
+  };
+  return acc;
+}, {});
+
+export const HIJAIYAH_LETTERS_META: Record<
+  number,
+  { arabChar: string; latinName: string; speechText: string }
+> = {
+  1: { arabChar: 'ا', latinName: 'Alif', speechText: 'Alif' },
+  2: { arabChar: 'ب', latinName: 'Ba', speechText: 'Baa' },
+  3: { arabChar: 'ت', latinName: 'Ta', speechText: 'Taa' },
+  4: { arabChar: 'ث', latinName: 'Tsa', speechText: 'Tsaa' },
+  5: { arabChar: 'ج', latinName: 'Jim', speechText: 'Jim' },
+  6: { arabChar: 'ح', latinName: 'Ha', speechText: 'Haa' },
+  7: { arabChar: 'خ', latinName: 'Kha', speechText: 'Kho' },
+  8: { arabChar: 'د', latinName: 'Dal', speechText: 'Dal' },
+  9: { arabChar: 'ذ', latinName: 'Dzal', speechText: 'Dzal' },
+  10: { arabChar: 'ر', latinName: 'Ra', speechText: 'Ro' },
+  11: { arabChar: 'ز', latinName: "Za'", speechText: 'Zai' },
+  12: { arabChar: 'س', latinName: 'Sin', speechText: 'Sin' },
+  13: { arabChar: 'ش', latinName: 'Syin', speechText: 'Syin' },
+  14: { arabChar: 'ص', latinName: 'Shad', speechText: 'Shod' },
+  15: { arabChar: 'ض', latinName: 'Dhad', speechText: 'Dhod' },
+  16: { arabChar: 'ط', latinName: "Tha'", speechText: 'Tho' },
+  17: { arabChar: 'ظ', latinName: "Dza'", speechText: 'Dzho' },
+  18: { arabChar: 'ع', latinName: "'Ain", speechText: 'Ain' },
+  19: { arabChar: 'غ', latinName: 'Ghain', speechText: 'Ghain' },
+  20: { arabChar: 'ف', latinName: "Fa'", speechText: 'Fa' },
+  21: { arabChar: 'ق', latinName: 'Qaf', speechText: 'Qof' },
+  22: { arabChar: 'ك', latinName: 'Kaf', speechText: 'Kaf' },
+  23: { arabChar: 'ل', latinName: 'Lam', speechText: 'Lam' },
+  24: { arabChar: 'م', latinName: 'Mim', speechText: 'Mim' },
+  25: { arabChar: 'ن', latinName: 'Nun', speechText: 'Nun' },
+  26: { arabChar: 'و', latinName: 'Wau', speechText: 'Wau' },
+  27: { arabChar: 'ه', latinName: "Ha'", speechText: 'Ha' },
+  28: { arabChar: 'ء', latinName: 'Hamzah', speechText: 'Hamzah' },
+  29: { arabChar: 'ي', latinName: "Ya'", speechText: 'Ya' },
+  30: { arabChar: 'لا', latinName: 'Lam Alif', speechText: 'Lam Alif' },
+};
+
+export const HIJAIYAH_ASSETS: Record<number, NumberAssetEntry> = Object.entries(
+  HIJAIYAH_LETTERS_META,
+).reduce<Record<number, NumberAssetEntry>>((acc, [key, meta]) => {
+  const idx = Number(key);
+  acc[idx] = {
+    number: idx,
+    garis: getGameAssetUrl('kindergarten', 'guided-writing', `arabic-letters/kerang/${idx}.webp`),
+    jadi: getGameAssetUrl('kindergarten', 'guided-writing', `arabic-letters/letters/${idx}.webp`),
+    arabName: meta.arabChar,
+    arabLatin: meta.latinName,
+    speechText: meta.speechText,
   };
   return acc;
 }, {});
@@ -65,6 +183,8 @@ export const GUIDED_WRITING_ASSETS = {
     play: getAssetUrl('icons/play.svg'),
     frameNext: getAssetUrl('icons/frame-next.svg'),
     star: getAssetUrl('icons/simbol-star.svg'),
+    textboxBlue: getAssetUrl('icons/textbox-blue.svg'),
+    textboxRed: getAssetUrl('icons/textbox-red.svg'),
   },
   avatars: {
     male: [getAssetUrl('characters/people/anak-rambut-pendek.svg')],
@@ -139,8 +259,21 @@ export function getAllInitialAssetUrls(): string[] {
   ];
 }
 
+export function getTracingAssetEntry(
+  mode: GuidedWritingMode,
+  itemId: number,
+): NumberAssetEntry | undefined {
+  return mode === 'hijaiyah' ? HIJAIYAH_ASSETS[itemId] : NUMBER_ASSETS[itemId];
+}
+
 export function getNumberAssetUrls(num: number): string[] {
   const entry = NUMBER_ASSETS[num];
+  if (!entry) return [];
+  return [entry.garis, entry.jadi];
+}
+
+export function getTracingAssetUrls(mode: GuidedWritingMode, itemId: number): string[] {
+  const entry = getTracingAssetEntry(mode, itemId);
   if (!entry) return [];
   return [entry.garis, entry.jadi];
 }

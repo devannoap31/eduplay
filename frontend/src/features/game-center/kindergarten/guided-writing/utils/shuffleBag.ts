@@ -23,15 +23,17 @@ export function createNumberBag(min = 1, max = 10): number[] {
 }
 
 /**
- * Mengambil angka berikutnya dari shuffle bag 1..10.
- * Memastikan angka yang sama tidak muncul dua kali berturut-turut,
+ * Mengambil item berikutnya dari shuffle bag (`min..max`, default `1..10`).
+ * Memastikan item yang sama tidak muncul dua kali berturut-turut,
  * termasuk saat bag habis dan dikocok ulang.
  */
 export function drawNextNumber(
   currentBag: number[],
   lastNumber: number | null,
+  min = 1,
+  max = 10,
 ): DrawnNumberResult {
-  let bag = currentBag.length > 0 ? [...currentBag] : createNumberBag(1, 10);
+  let bag = currentBag.length > 0 ? [...currentBag] : createNumberBag(min, max);
 
   if (lastNumber !== null && bag[0] === lastNumber) {
     if (bag.length > 1) {
@@ -39,7 +41,7 @@ export function drawNextNumber(
       [bag[0], bag[swapIdx]] = [bag[swapIdx], bag[0]];
     } else {
       // Should only happen if a 1-item bag happened to match lastNumber
-      bag = createNumberBag(1, 10);
+      bag = createNumberBag(min, max);
       if (bag[0] === lastNumber && bag.length > 1) {
         [bag[0], bag[1]] = [bag[1], bag[0]];
       }
@@ -65,6 +67,57 @@ export function pickRandomRemainingStudent(
   if (remaining.length === 0) return null;
   const idx = Math.floor(Math.random() * remaining.length);
   return remaining[idx];
+}
+
+/**
+ * Memilih maksimal `maxCount` murid berikutnya secara acak dari murid yang belum maju.
+ * Jika mode multiplayer dan tersisa 1 murid ganjil, mengembalikan [1 murid] saja.
+ */
+export function pickRandomRemainingStudents(
+  students: Student[],
+  completedIds: string[],
+  maxCount: number,
+): Student[] {
+  const completedSet = new Set(completedIds);
+  const remaining = students.filter((s) => !completedSet.has(s.id));
+  if (remaining.length === 0 || maxCount <= 0) return [];
+  const shuffled = shuffleArray(remaining);
+  return shuffled.slice(0, Math.min(maxCount, shuffled.length));
+}
+
+/**
+ * Mengambil `count` item unik sekaligus dari shuffle bag (`min..max`, default `1..10`).
+ */
+export function drawNumberSequence(
+  currentBag: number[],
+  lastNumber: number | null,
+  count: number,
+  min = 1,
+  max = 10,
+): { numbers: number[]; remainingBag: number[]; lastNumber: number | null } {
+  const totalUnique = Math.max(1, max - min + 1);
+  const numbers: number[] = [];
+  let bag = [...currentBag];
+  let prev = lastNumber;
+
+  for (let i = 0; i < count; i += 1) {
+    let drawn = drawNextNumber(bag, prev, min, max);
+    // Pastikan dalam satu rangkaian ronde tidak ada item kembar jika jumlah <= totalUnique
+    let guard = 0;
+    while (numbers.includes(drawn.nextNumber) && guard < totalUnique) {
+      drawn = drawNextNumber(drawn.remainingBag, drawn.nextNumber, min, max);
+      guard += 1;
+    }
+    numbers.push(drawn.nextNumber);
+    bag = drawn.remainingBag;
+    prev = drawn.nextNumber;
+  }
+
+  return {
+    numbers,
+    remainingBag: bag,
+    lastNumber: prev,
+  };
 }
 
 export function loadFromStorage<T>(key: string): T | null {

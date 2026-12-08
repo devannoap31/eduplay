@@ -7,6 +7,7 @@ interface SettingsModalProps {
   isOpen: boolean;
   settings: GuidedWritingSettings;
   onClose: () => void;
+  onGoToMenu: () => void;
   onUpdateSettings: (partial: Partial<GuidedWritingSettings>) => void;
 }
 
@@ -14,6 +15,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
   settings,
   onClose,
+  onGoToMenu,
   onUpdateSettings,
 }) => {
   if (!isOpen) return null;
@@ -22,7 +24,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return createPortal(
     <div
-      className="gw-font-latin fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-6 backdrop-blur-xs select-none"
+      className="gw-font-latin fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-6 backdrop-blur-xs select-none"
       role="dialog"
       aria-modal="true"
       aria-label="Pengaturan Game"
@@ -74,7 +76,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 const vol = Number(e.target.value) / 100;
                 onUpdateSettings({
                   volume: vol,
-                  musicEnabled: vol > 0 ? settings.musicEnabled : false,
+                  musicEnabled: vol > 0,
+                  sfxEnabled: vol > 0,
                 });
               }}
               aria-label="Atur besar volume"
@@ -83,16 +86,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         </div>
 
-        {/* Di bawah volume: tombol lanjut hanya memakai icon btn-play.svg */}
+        {/* Di bawah volume: tombol play menuju kembali ke halaman pilih menu GuidedWriting */}
         <button
           type="button"
-          onClick={onClose}
-          aria-label="Lanjut"
+          onClick={onGoToMenu}
+          aria-label="Kembali ke menu pilihan Guided Writing"
           className="mt-7 flex h-[92px] w-[92px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus:outline-none lg:h-[108px] lg:w-[108px]"
         >
           <img
             src={btnPlay}
-            alt="Lanjut"
+            alt="Ke Menu Pilihan"
             draggable={false}
             className="h-full w-full object-contain drop-shadow-xl"
           />
