@@ -1,17 +1,37 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import { BubbleButton } from '../components/BubbleButton'
 import { GameMascot } from '../components/GameMascot'
 import { ObjectIllustration } from '../components/ObjectIllustration'
 import { SortingBasket } from '../components/SortingBasket'
-import { BASIC_COLOR_BASKETS, CATEGORY_BASKETS, SHAPE_BASKETS } from '../data/gameLevels'
-import type { GameMode } from '../types'
+import {
+  BASIC_COLOR_BASKETS,
+  CATEGORY_BASKETS,
+  RAINBOW_COLOR_BASKETS,
+  SHAPE_BASKETS,
+} from '../data/gameLevels'
+import type { BasketConfig, GameMode, ObjectVariant, SortColor } from '../types'
 
 interface TutorialScreenProps {
   mascotMessage: string
   mode: GameMode
+  levelId: string
+  levelTitle: string
   onNext: () => void
   onSkip: () => void
   onSpeak: () => void
+}
+
+interface TutorialDemoConfig {
+  targetName: string
+  targetVariant: ObjectVariant
+  targetColor: SortColor
+  otherName: string
+  otherVariant: ObjectVariant
+  otherColor: SortColor
+  otherBasket: BasketConfig
+  targetBasket: BasketConfig
+  step1Label: string
+  step2Label: string
 }
 
 const NOOP = (): void => {}
@@ -19,63 +39,139 @@ const NOOP = (): void => {}
 export const TutorialScreen: React.FC<TutorialScreenProps> = ({
   mascotMessage,
   mode,
+  levelId,
+  levelTitle,
   onNext,
   onSkip,
   onSpeak,
 }) => {
-  const step1Variant = mode === 'shape' ? 'pizza' : mode === 'category' ? 'butterfly' : 'ball'
-  const step1Color = mode === 'shape' ? 'orange' : mode === 'category' ? 'purple' : 'red'
-  const step1Desc =
-    mode === 'shape'
-      ? 'Pilih benda dan lihat bentuknya!'
-      : mode === 'category'
-        ? 'Pilih benda dan tebak kelompoknya!'
-        : 'Pilih satu benda dan lihat warnanya!'
-
-  const sampleBasket =
-    mode === 'shape'
-      ? SHAPE_BASKETS[1] // Segitiga
-      : mode === 'category'
-        ? CATEGORY_BASKETS[1] // Hewan
-        : BASIC_COLOR_BASKETS[0] // Merah
+  const demo = useMemo<TutorialDemoConfig>(() => {
+    if (levelId === 'shape-sort' || mode === 'shape') {
+      return {
+        targetName: 'Pizza',
+        targetVariant: 'pizza',
+        targetColor: 'orange',
+        otherName: 'Donat',
+        otherVariant: 'donut',
+        otherColor: 'red',
+        otherBasket: SHAPE_BASKETS[0], // Lingkaran
+        targetBasket: SHAPE_BASKETS[1], // Segitiga
+        step1Label: '1. Sentuh bendanya',
+        step2Label: '2. Masuk ke bentuk sama',
+      }
+    }
+    if (levelId === 'category-sort' || mode === 'category') {
+      return {
+        targetName: 'Katak',
+        targetVariant: 'frog',
+        targetColor: 'green',
+        otherName: 'Apel',
+        otherVariant: 'apple',
+        otherColor: 'red',
+        otherBasket: CATEGORY_BASKETS[0], // Buah
+        targetBasket: CATEGORY_BASKETS[1], // Hewan
+        step1Label: '1. Sentuh bendanya',
+        step2Label: '2. Masuk ke gambar sama',
+      }
+    }
+    if (levelId === 'color-rainbow') {
+      return {
+        targetName: 'Anggur',
+        targetVariant: 'grape',
+        targetColor: 'purple',
+        otherName: 'Jeruk',
+        otherVariant: 'orange',
+        otherColor: 'orange',
+        otherBasket: RAINBOW_COLOR_BASKETS[4], // Oranye
+        targetBasket: RAINBOW_COLOR_BASKETS[5], // Ungu
+        step1Label: '1. Sentuh bendanya',
+        step2Label: '2. Masuk ke warna sama',
+      }
+    }
+    return {
+      targetName: 'Apel',
+      targetVariant: 'apple',
+      targetColor: 'red',
+      otherName: 'Pisang',
+      otherVariant: 'banana',
+      otherColor: 'yellow',
+      otherBasket: BASIC_COLOR_BASKETS[1], // Kuning
+      targetBasket: BASIC_COLOR_BASKETS[0], // Merah
+      step1Label: '1. Sentuh bendanya',
+      step2Label: '2. Masuk ke warna sama',
+    }
+  }, [levelId, mode])
 
   return (
-    <section className="animate-screen-enter relative z-10 mx-auto flex h-full w-full max-w-5xl flex-col items-center justify-center px-4 pb-6 sm:px-8">
-      <div className="mb-4 w-full max-w-3xl">
-        <GameMascot mood="point" size="md" message={mascotMessage} onSpeak={onSpeak} />
+    <section className="animate-screen-enter relative z-10 mx-auto flex h-full w-full max-w-5xl flex-col items-center justify-center px-4 pb-5 sm:px-8">
+      <div className="mb-3 w-full max-w-3xl">
+        <GameMascot mood="point" size="sm" message={mascotMessage} onSpeak={onSpeak} />
       </div>
 
-      <div className="ocean-panel w-full rounded-[36px] p-6 sm:p-8">
-        <h2 className="mb-5 text-center text-2xl font-black text-sky-950 sm:text-3xl">
-          Cara Bermain Sort It!
-        </h2>
+      <div className="ocean-panel w-full rounded-[36px] p-5 sm:p-7">
+        <div className="mb-3 flex flex-col items-center text-center">
+          <h2 className="text-2xl font-black text-sky-950 sm:text-3xl">
+            Cara Bermain {levelTitle}!
+          </h2>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+            <span className="rounded-full border-2 border-white bg-amber-400 px-3.5 py-0.5 text-xs font-black text-white shadow-xs sm:text-sm">
+              {demo.step1Label}
+            </span>
+            <span className="rounded-full border-2 border-white bg-emerald-500 px-3.5 py-0.5 text-xs font-black text-white shadow-xs sm:text-sm">
+              {demo.step2Label}
+            </span>
+          </div>
+        </div>
 
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          <div className="ocean-card flex items-center gap-4 rounded-3xl p-5">
-            <div className="object-bubble relative flex h-24 w-24 shrink-0 items-center justify-center rounded-full p-2">
-              <div className="animate-object-float h-18 w-18">
-                <ObjectIllustration variant={step1Variant} color={step1Color} />
-              </div>
-              <span className="bubble-btn bubble-btn--sun pointer-events-none absolute -right-1 -bottom-1 h-8 w-8 text-xs">
-                1
-              </span>
+        {/* Panggung Animasi Contoh Cara Main (Video Panduan Interaktif dengan Arahan Tangan) */}
+        <div
+          className="relative mx-auto h-[246px] w-[330px] overflow-hidden rounded-[28px] border-3 border-white/90 bg-gradient-to-b from-sky-200/80 via-cyan-100/70 to-amber-100/80 shadow-inner [--demo-dx:165px] [--demo-dy:124px] sm:h-[272px] sm:w-[440px] sm:[--demo-dx:220px] sm:[--demo-dy:136px]"
+          aria-hidden="true"
+        >
+          {/* Garis panah melengkung penuntun arah */}
+          <svg
+            viewBox="0 0 440 272"
+            className="pointer-events-none absolute inset-0 h-full w-full opacity-65"
+          >
+            <path
+              d="M 118 58 Q 245 70 322 154"
+              fill="none"
+              stroke="#0284C7"
+              strokeWidth="4.5"
+              strokeDasharray="9 8"
+              strokeLinecap="round"
+            />
+            <polygon points="325,162 312,152 327,146" fill="#0284C7" />
+          </svg>
+
+          {/* Benda lain (pengecoh visual) di kanan atas */}
+          <div className="pointer-events-none absolute top-2.5 left-[75%] flex -translate-x-1/2 flex-col items-center opacity-80">
+            <div className="object-bubble flex h-18 w-18 items-center justify-center rounded-full p-2 sm:h-21 sm:w-21">
+              <ObjectIllustration variant={demo.otherVariant} color={demo.otherColor} />
             </div>
-            <div>
-              <span className="inline-block rounded-full border-2 border-white bg-amber-400 px-3 py-0.5 text-xs font-black text-white shadow-xs">
-                Langkah 1
-              </span>
-              <h3 className="mt-1 text-xl font-black text-sky-950 sm:text-2xl">Sentuh Benda</h3>
-              <p className="mt-1 text-base font-bold text-sky-900/85">{step1Desc}</p>
-            </div>
+            <span className="-mt-2 rounded-full border-2 border-white bg-white/90 px-2.5 py-0.5 text-xs font-black text-sky-950">
+              {demo.otherName}
+            </span>
           </div>
 
-          <div className="ocean-card flex items-center gap-4 rounded-3xl p-5">
-            <div
-              className="pointer-events-none relative -my-3 w-32 shrink-0 origin-center scale-[0.82]"
-              aria-hidden="true"
-            >
+          {/* Keranjang lain di kiri bawah */}
+          <div className="pointer-events-none absolute bottom-0 left-[25%] w-[124px] -translate-x-1/2 origin-bottom scale-[0.68] opacity-85 sm:w-[146px] sm:scale-[0.72]">
+            <SortingBasket
+              basket={demo.otherBasket}
+              sortedItems={[]}
+              isHighlighted={false}
+              isCelebrating={false}
+              isGentleRetry={false}
+              isInviting={false}
+              onSelectBasket={NOOP}
+            />
+          </div>
+
+          {/* Keranjang tujuan di kanan bawah + animasi memantul & bintang saat benda masuk */}
+          <div className="pointer-events-none absolute bottom-0 left-[75%] w-[124px] -translate-x-1/2 origin-bottom scale-[0.68] sm:w-[146px] sm:scale-[0.72]">
+            <div className="animate-demo-basket">
               <SortingBasket
-                basket={sampleBasket}
+                basket={demo.targetBasket}
                 sortedItems={[]}
                 isHighlighted={false}
                 isCelebrating={false}
@@ -83,23 +179,52 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
                 isInviting={false}
                 onSelectBasket={NOOP}
               />
-              <span className="bubble-btn bubble-btn--aqua pointer-events-none absolute -right-1 -bottom-1 z-20 h-9 w-9 text-sm">
-                2
+            </div>
+
+            <div className="animate-demo-star absolute -top-9 left-1/2 z-30 flex items-center gap-1 rounded-full border-2 border-white bg-amber-400 px-3.5 py-1 text-base font-black whitespace-nowrap text-white shadow-lg">
+              <span>Yeay!</span>
+              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white">
+                <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
+              </svg>
+            </div>
+          </div>
+
+          {/* Efek lingkaran sentuhan saat tangan menyentuh benda */}
+          <div className="animate-demo-ripple pointer-events-none absolute top-2.5 left-[25%] h-18 w-18 -translate-x-1/2 rounded-full border-4 border-amber-400 bg-amber-300/25 sm:h-21 sm:w-21" />
+
+          {/* Benda target di kiri atas yang ikut bergerak ke keranjang kanan bawah */}
+          <div className="pointer-events-none absolute top-2.5 left-[25%] z-20 -translate-x-1/2">
+            <div className="animate-demo-object flex flex-col items-center">
+              <div className="object-bubble flex h-18 w-18 items-center justify-center rounded-full p-2 ring-4 ring-amber-300/90 sm:h-21 sm:w-21">
+                <ObjectIllustration variant={demo.targetVariant} color={demo.targetColor} />
+              </div>
+              <span className="-mt-2 rounded-full border-2 border-white bg-amber-400 px-2.5 py-0.5 text-xs font-black text-white shadow-xs">
+                {demo.targetName}
               </span>
             </div>
-            <div>
-              <span className="inline-block rounded-full border-2 border-white bg-rose-500 px-3 py-0.5 text-xs font-black text-white shadow-xs">
-                Langkah 2
-              </span>
-              <h3 className="mt-1 text-xl font-black text-sky-950 sm:text-2xl">Sentuh Keranjang</h3>
-              <p className="mt-1 text-base font-bold text-sky-900/85">
-                Masukkan ke keranjang yang gambarnya sama (sentuh atau geser!).
-              </p>
-            </div>
+          </div>
+
+          {/* Ikon Tangan Penuntun (menyentuh & menggeser ke keranjang) */}
+          <div className="pointer-events-none absolute top-[46px] left-[25%] z-30 -translate-x-2">
+            <svg
+              viewBox="0 0 64 64"
+              className="animate-demo-hand h-13 w-13 drop-shadow-[0_4px_6px_rgba(15,23,42,0.4)] sm:h-15 sm:w-15"
+            >
+              {/* Jari telunjuk & tangan kartun putih */}
+              <path
+                d="M25 8 C22 8 20 10.5 20 13.5 L20 31 L16.5 28.5 C14 26.8 10.8 27.6 9.5 30.2 C8.3 32.5 9.2 35.4 11.4 36.8 L22 45.5 C24.5 47.6 27.8 49 31.5 49 L39 49 C45 49 49 44.5 49 38.5 L49 27 C49 24.5 47 22.8 44.8 22.8 C43.5 22.8 42.4 23.4 41.6 24.3 C41.2 22.1 39.4 20.6 37.2 20.6 C35.8 20.6 34.6 21.3 33.8 22.3 C33.3 20.2 31.6 18.8 29.5 18.8 L29.5 13.5 C29.5 10.5 27.8 8 25 8 Z"
+                fill="#FFFFFF"
+                stroke="#1E293B"
+                strokeWidth="3.5"
+                strokeLinejoin="round"
+              />
+              <circle cx="25" cy="13" r="3" fill="#FDE047" opacity="0.85" />
+            </svg>
           </div>
         </div>
 
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-4">
+        {/* Tombol Mulai */}
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-4">
           <BubbleButton
             variant="mint"
             size="lg"

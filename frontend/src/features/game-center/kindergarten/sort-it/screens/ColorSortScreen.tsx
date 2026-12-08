@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CorrectCelebrationPopup } from '../components/CorrectCelebrationPopup'
 import { GameMascot } from '../components/GameMascot'
 import { GameObject } from '../components/GameObject'
 import { SortingBasket } from '../components/SortingBasket'
+import { gameAudio } from '../services/audio'
 import type { BasketConfig, GameObjectItem, GameState, MascotMood } from '../types'
 
 interface ColorSortScreenProps {
@@ -55,14 +57,26 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   const basketRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
   const [hoveredBasket, setHoveredBasket] = useState<string | null>(null)
   const [flyingObjectId, setFlyingObjectId] = useState<string | null>(null)
+  const [popupVisible, setPopupVisible] = useState(false)
+
+  const activeCorrectItem = useMemo(
+    () =>
+      gameState === 'correct' && selectedObjectId
+        ? remainingObjects.find((item) => item.id === selectedObjectId) ?? null
+        : null,
+    [gameState, remainingObjects, selectedObjectId]
+  )
 
   const prevSelectedIdRef = useRef<string | null>(null)
   const hasPlayedEntranceRef = useRef(false)
+  const dismissPopupRef = useRef<(() => void) | null>(null)
+  const isLastItemRef = useRef(false)
   const onAnimationCompleteRef = useRef(onAnimationComplete)
 
   useEffect(() => {
     onAnimationCompleteRef.current = onAnimationComplete
-  }, [onAnimationComplete])
+    isLastItemRef.current = remainingObjects.length <= 1
+  }, [onAnimationComplete, remainingObjects.length])
 
   const basketGridClass = useMemo(() => {
     const count = baskets.length
@@ -167,9 +181,45 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
       const objEl = objectRefs.current.get(selectedObjectId)
       const basketEl = basketRefs.current.get(lastCorrectBasket)
 
-      if (!objEl || !basketEl || prefersReducedMotion() || typeof objEl.animate !== 'function') {
+      let done = false
+      let anim: Animation | null = null
+
+      const finishAll = (wasManualDismiss = false): void => {
+        if (done) return
+        done = true
+        clearTimeout(popupShowTimer)
+        clearTimeout(celebrationDoneTimer)
+        dismissPopupRef.current = null
+        if (objEl) {
+          objEl.style.zIndex = ''
+        }
+        anim?.cancel()
+        setFlyingObjectId(null)
+        setPopupVisible(false)
+        if (wasManualDismiss) {
+          gameAudio.playPop()
+          if (isLastItemRef.current) {
+            gameAudio.stopSpeech()
+          }
+        }
         onAnimationCompleteRef.current()
-        return
+      }
+
+      dismissPopupRef.current = () => finishAll(true)
+
+      const popupShowTimer = setTimeout(() => {
+        if (!done) setPopupVisible(true)
+      }, 220)
+
+      const celebrationDoneTimer = setTimeout(() => finishAll(false), 1450)
+
+      if (!objEl || !basketEl || prefersReducedMotion() || typeof objEl.animate !== 'function') {
+        return () => {
+          done = true
+          dismissPopupRef.current = null
+          clearTimeout(popupShowTimer)
+          clearTimeout(celebrationDoneTimer)
+        }
       }
 
       setFlyingObjectId(selectedObjectId)
@@ -180,7 +230,7 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
       const targetY = basketRect.top + basketRect.height * 0.35 - (objRect.top + objRect.height / 2)
 
       objEl.style.zIndex = '50'
-      const anim = objEl.animate(
+      anim = objEl.animate(
         [
           { transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)', opacity: 1, offset: 0 },
           {
@@ -190,30 +240,20 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
           },
           {
             transform: `translate3d(${targetX}px, ${targetY}px, 0) scale(0.3) rotate(-8deg)`,
-            opacity: 0.1,
+            opacity: 0,
             offset: 1,
           },
         ],
-        { duration: 540, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+        { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
       )
 
-      let done = false
-      const finish = (): void => {
-        if (done) return
-        done = true
-        objEl.style.zIndex = ''
-        anim.cancel()
-        setFlyingObjectId(null)
-        onAnimationCompleteRef.current()
-      }
-
-      anim.onfinish = finish
-      const fallback = setTimeout(finish, 620)
       return () => {
         done = true
-        clearTimeout(fallback)
+        dismissPopupRef.current = null
+        clearTimeout(popupShowTimer)
+        clearTimeout(celebrationDoneTimer)
         objEl.style.zIndex = ''
-        anim.cancel()
+        anim?.cancel()
       }
     }
 
@@ -276,13 +316,16 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
         )}
       </div>
 
-      {/* Notif Ceria Saat Benar */}
-      {gameState === 'correct' && correctBannerText && (
-        <div className="pointer-events-none fixed top-24 left-1/2 z-40 flex w-[92%] max-w-xl -translate-x-1/2 justify-center">
-          <div className="animate-speech-pop bubble-btn bubble-btn--mint px-7 py-3 text-center text-xl font-black sm:text-2xl">
-            {correctBannerText}
-          </div>
-        </div>
+      {/* Popup Selebrasi Besar di Tengah Layar Saat Benar */}
+      {gameState === 'correct' && popupVisible && correctBannerText && (
+        <CorrectCelebrationPopup
+          praiseTitle={lastPraiseText.replace(/\s*\(\d+x!\)$/, '')}
+          sentence={correctBannerText}
+          itemVariant={activeCorrectItem?.variant}
+          itemColor={activeCorrectItem?.color}
+          streak={currentStreak}
+          onDismiss={() => dismissPopupRef.current?.()}
+        />
       )}
 
       {/* Panggung Terbuka Dunia Bermain */}

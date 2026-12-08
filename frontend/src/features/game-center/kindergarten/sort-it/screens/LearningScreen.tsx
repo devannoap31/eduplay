@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BubbleButton } from '../components/BubbleButton'
+import { CorrectCelebrationPopup } from '../components/CorrectCelebrationPopup'
 import { GameMascot } from '../components/GameMascot'
 import { ObjectIllustration } from '../components/ObjectIllustration'
 import { COLOR_LEARNING_CHALLENGES, shuffleArray } from '../data/gameLevels'
@@ -37,6 +38,10 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
 
   const currentChallenge = COLOR_LEARNING_CHALLENGES[activeIndex]
   const isLastChallenge = activeIndex === COLOR_LEARNING_CHALLENGES.length - 1
+  const correctChoice = useMemo(
+    () => shuffledChoices.find((c) => c.color === currentChallenge.targetColor) ?? null,
+    [shuffledChoices, currentChallenge.targetColor]
+  )
 
   const clearAdvanceTimer = useCallback(() => {
     if (advanceTimerRef.current) {
@@ -222,26 +227,28 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
       </div>
 
       <div className="my-auto flex flex-col items-center">
-        {isAnsweredCorrect ? (
-          <div
-            className="animate-speech-pop bubble-btn bubble-btn--mint mb-4 px-7 py-3 text-center text-xl font-black sm:text-2xl"
-            style={{ pointerEvents: 'none' }}
+        <div className="ocean-card mb-5 flex items-center gap-4 rounded-full px-6 py-2.5">
+          <span
+            className="inline-block h-11 w-11 rounded-full border-3 border-white shadow-md sm:h-12 sm:w-12"
+            style={{ backgroundColor: currentChallenge.accentHex }}
+          />
+          <h2
+            className="text-2xl font-black tracking-wide uppercase drop-shadow-[0_2px_0_rgba(255,255,255,0.9)] sm:text-4xl"
+            style={{ color: currentChallenge.accentHex }}
           >
-            {feedbackText}
-          </div>
-        ) : (
-          <div className="ocean-card mb-5 flex items-center gap-4 rounded-full px-6 py-2.5">
-            <span
-              className="inline-block h-11 w-11 rounded-full border-3 border-white shadow-md sm:h-12 sm:w-12"
-              style={{ backgroundColor: currentChallenge.accentHex }}
-            />
-            <h2
-              className="text-2xl font-black tracking-wide uppercase drop-shadow-[0_2px_0_rgba(255,255,255,0.9)] sm:text-4xl"
-              style={{ color: currentChallenge.accentHex }}
-            >
-              CARI WARNA {currentChallenge.targetLabel}!
-            </h2>
-          </div>
+            CARI WARNA {currentChallenge.targetLabel}!
+          </h2>
+        </div>
+
+        {isAnsweredCorrect && (
+          <CorrectCelebrationPopup
+            praiseTitle="Yeay, Pintar!"
+            sentence={feedbackText}
+            itemVariant={correctChoice?.variant}
+            itemColor={correctChoice?.color}
+            streak={activeIndex + 1}
+            onDismiss={goNextChallenge}
+          />
         )}
 
         <div className="grid grid-cols-2 gap-5 sm:grid-cols-4 sm:gap-8">

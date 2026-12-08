@@ -49,8 +49,6 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
   const {
     gameState,
     currentLevel,
-    hasNextLevel,
-    nextLevel,
     remainingObjects,
     selectedObjectId,
     isPaused,
@@ -72,7 +70,6 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     startFromWelcome,
     goToLearning,
     startGame,
-    goToNextLevel,
     selectObject,
     submitSort,
     completeSortAnimation,
@@ -152,6 +149,8 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
           <TutorialScreen
             mascotMessage={mascotMessage}
             mode={currentLevel.mode}
+            levelId={currentLevel.id}
+            levelTitle={currentLevel.title}
             onNext={handleTutorialNext}
             onSkip={() => startGame()}
             onSpeak={repeatInstruction}
@@ -193,9 +192,6 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
           <ResultScreen
             summary={sessionSummary}
             mascotMessage={mascotMessage}
-            hasNextLevel={hasNextLevel}
-            nextLevel={nextLevel}
-            onNextLevel={goToNextLevel}
             onPlayAgain={resetGame}
             onBackHome={backToWelcome}
             onSpeak={repeatInstruction}

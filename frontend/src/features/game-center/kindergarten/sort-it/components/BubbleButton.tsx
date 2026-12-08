@@ -89,7 +89,9 @@ export const BubbleButton: React.FC<BubbleButtonProps> = ({
   return (
     <button
       type="button"
-      className={`bubble-btn shrink-0 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/80 ${variantClass} ${sizeClass} ${className}`}
+      className={`bubble-btn shrink-0 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/80 ${
+        pill ? 'bubble-btn--pill' : ''
+      } ${variantClass} ${sizeClass} ${className}`}
       title={title ?? label}
       aria-label={ariaLabel ?? label ?? title}
       onClick={onClick}

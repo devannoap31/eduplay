@@ -14,6 +14,18 @@ interface SortingBasketProps {
   onSelectBasket: (targetKey: string) => void
 }
 
+const REWARD_BURSTS = [
+  { id: 1, rx: '-72px', ry: '-64px', delay: '0.16s', kind: 'star', color: '#FACC15', size: 'h-7 w-7' },
+  { id: 2, rx: '74px', ry: '-60px', delay: '0.18s', kind: 'star', color: '#FBBF24', size: 'h-7 w-7' },
+  { id: 3, rx: '-44px', ry: '-92px', delay: '0.2s', kind: 'bubble', color: '#38BDF8', size: 'h-5 w-5' },
+  { id: 4, rx: '46px', ry: '-90px', delay: '0.22s', kind: 'bubble', color: '#34D399', size: 'h-5 w-5' },
+  { id: 5, rx: '-88px', ry: '-16px', delay: '0.19s', kind: 'bubble', color: '#FB7185', size: 'h-4 w-4' },
+  { id: 6, rx: '88px', ry: '-18px', delay: '0.21s', kind: 'bubble', color: '#A855F7', size: 'h-4 w-4' },
+  { id: 7, rx: '0px', ry: '-104px', delay: '0.15s', kind: 'star', color: '#FDE047', size: 'h-8 w-8' },
+  { id: 8, rx: '-24px', ry: '-70px', delay: '0.24s', kind: 'star', color: '#FB923C', size: 'h-5 w-5' },
+  { id: 9, rx: '26px', ry: '-72px', delay: '0.25s', kind: 'star', color: '#4ADE80', size: 'h-5 w-5' },
+] as const
+
 export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
   (
     {
@@ -50,17 +62,57 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
         onClick={() => onSelectBasket(basket.targetKey)}
       >
         {isCelebrating && (
-          <div
-            className="pointer-events-none absolute -top-11 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center whitespace-nowrap"
-            aria-hidden="true"
-          >
-            <span className="animate-star-burst inline-flex items-center gap-1.5 rounded-full border-2 border-white bg-amber-400 px-4 py-1 text-base font-black text-white shadow-lg sm:text-lg">
-              <span>{praiseText}</span>
-              <svg viewBox="0 0 24 24" className="h-5 w-5 fill-white">
-                <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
-              </svg>
-            </span>
-          </div>
+          <>
+            {/* Gelombang cahaya membesar di sekitar keranjang */}
+            <span
+              className="animate-reward-ring pointer-events-none absolute -inset-2 rounded-[34px] border-4 border-amber-300 shadow-[0_0_24px_rgba(250,204,21,0.8)]"
+              aria-hidden="true"
+            />
+
+            {/* Letupan bintang & gelembung warna-warni */}
+            <div className="pointer-events-none absolute inset-0 z-30" aria-hidden="true">
+              {REWARD_BURSTS.map((p) => (
+                <div
+                  key={p.id}
+                  className="animate-reward-particle absolute top-1/2 left-1/2"
+                  style={
+                    {
+                      '--rx': p.rx,
+                      '--ry': p.ry,
+                      animationDelay: p.delay,
+                    } as React.CSSProperties
+                  }
+                >
+                  {p.kind === 'star' ? (
+                    <svg
+                      viewBox="0 0 24 24"
+                      className={`${p.size} drop-shadow-[0_2px_4px_rgba(15,23,42,0.35)]`}
+                      fill={p.color}
+                    >
+                      <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
+                    </svg>
+                  ) : (
+                    <span
+                      className={`block rounded-full border-2 border-white shadow-md ${p.size}`}
+                      style={{ backgroundColor: p.color }}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div
+              className="pointer-events-none absolute -top-12 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center whitespace-nowrap"
+              aria-hidden="true"
+            >
+              <span className="animate-star-burst inline-flex items-center gap-1.5 rounded-full border-2 border-white bg-amber-400 px-4 py-1 text-base font-black text-white shadow-lg sm:text-lg">
+                <span>{praiseText}</span>
+                <svg viewBox="0 0 24 24" className="h-5 w-5 fill-white">
+                  <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
+                </svg>
+              </span>
+            </div>
+          </>
         )}
 
         {isHinted && !isCelebrating && (
@@ -77,7 +129,7 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
             {sortedItems.map((item) => (
               <div
                 key={item.id}
-                className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-white/95 p-1 shadow-sm sm:h-11 sm:w-11"
+                className="animate-mini-pop flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-white/95 p-1 shadow-sm sm:h-11 sm:w-11"
               >
                 <ObjectIllustration variant={item.variant} color={item.color} />
               </div>

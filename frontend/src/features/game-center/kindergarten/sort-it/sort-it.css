@@ -1,6 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap');
+﻿@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap');
 
-/* Gaya khusus game Sort It! — terisolasi di bawah .sort-it-root */
+/* Gaya khusus game Sort It! â€” terisolasi di bawah .sort-it-root */
 .sort-it-root {
   font-family: 'Fredoka', 'Nunito', ui-rounded, 'Comic Sans MS', system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -60,6 +60,24 @@
   background: rgba(255, 255, 255, 0.45);
   transform: rotate(-22deg);
   pointer-events: none;
+}
+
+.bubble-btn--pill::before {
+  top: 7%;
+  left: 6%;
+  width: 88%;
+  height: 36%;
+  transform: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.04) 100%);
+}
+
+.bubble-btn--pill::after {
+  bottom: 8%;
+  right: 10%;
+  width: 45%;
+  height: 14%;
+  transform: none;
+  background: rgba(255, 255, 255, 0.25);
 }
 
 .bubble-btn:hover {
@@ -455,7 +473,178 @@
   animation: confettiFall linear infinite;
 }
 
+/* === Animasi Demo Tutorial (Video Panduan Tangan) === */
+@keyframes demoObjectMove {
+  0%,
+  18% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
+  }
+  23%,
+  29% {
+    transform: translate(0px, 0px) scale(1.14);
+    opacity: 1;
+  }
+  60% {
+    transform: translate(var(--demo-dx, 140px), var(--demo-dy, 108px)) scale(0.75);
+    opacity: 1;
+  }
+  67%,
+  90% {
+    transform: translate(var(--demo-dx, 140px), var(--demo-dy, 108px)) scale(0.35);
+    opacity: 0;
+  }
+  96%,
+  100% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes demoHandGuide {
+  0% {
+    transform: translate(-18px, 16px) scale(1);
+    opacity: 0;
+  }
+  10% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
+  }
+  18%,
+  26% {
+    transform: translate(0px, 0px) scale(0.86);
+    opacity: 1;
+  }
+  60% {
+    transform: translate(var(--demo-dx, 140px), var(--demo-dy, 108px)) scale(0.9);
+    opacity: 1;
+  }
+  68%,
+  92% {
+    transform: translate(var(--demo-dx, 140px), var(--demo-dy, 108px)) scale(1);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-18px, 16px) scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes demoTapRipple {
+  0%,
+  15% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  20% {
+    transform: scale(0.95);
+    opacity: 0.9;
+  }
+  34%,
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes demoBasketReact {
+  0%,
+  58% {
+    transform: scale(1, 1);
+  }
+  64% {
+    transform: scale(1.1, 0.9);
+  }
+  70% {
+    transform: scale(0.95, 1.07);
+  }
+  77%,
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes demoStarPop {
+  0%,
+  60% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.4);
+  }
+  68%,
+  82% {
+    opacity: 1;
+    transform: translate(-50%, -8px) scale(1.08);
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -18px) scale(0.9);
+  }
+}
+
+.animate-demo-object {
+  animation: demoObjectMove 4s cubic-bezier(0.37, 0, 0.25, 1) infinite;
+}
+
+.animate-demo-hand {
+  animation: demoHandGuide 4s cubic-bezier(0.37, 0, 0.25, 1) infinite;
+}
+
+.animate-demo-ripple {
+  animation: demoTapRipple 4s ease-out infinite;
+}
+
+.animate-demo-basket {
+  animation: demoBasketReact 4s ease-out infinite;
+}
+
+.animate-demo-star {
+  animation: demoStarPop 4s ease-out infinite;
+}
+
+@keyframes celebratePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.55) translateY(18px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.06) translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes starTwinkle {
+  0%,
+  100% {
+    transform: scale(0.85) rotate(-10deg);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.25) rotate(14deg);
+    opacity: 1;
+  }
+}
+
+.animate-celebrate-pop {
+  animation: celebratePop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.animate-star-twinkle {
+  animation: starTwinkle 0.9s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .animate-celebrate-pop,
+  .animate-star-twinkle,
+  .animate-demo-object,
+  .animate-demo-hand,
+  .animate-demo-ripple,
+  .animate-demo-basket,
+  .animate-demo-star,
   .animate-screen-enter,
   .animate-bubble-rise,
   .animate-sun-ray,
@@ -472,3 +661,4 @@
     animation: none !important;
   }
 }
+
