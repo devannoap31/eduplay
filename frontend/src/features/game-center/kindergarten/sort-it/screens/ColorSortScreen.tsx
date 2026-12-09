@@ -133,7 +133,7 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
         const el = basketRefs.current.get(basket.targetKey)
         if (!el) continue
         const rect = el.getBoundingClientRect()
-        const pad = 24
+        const pad = 28
         if (
           clientX >= rect.left - pad &&
           clientX <= rect.right + pad &&
@@ -327,7 +327,7 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   }, [gameState, lastCorrectBasket, selectedObjectId, lastRetryObjectId, baskets])
 
   return (
-    <section className="animate-screen-enter relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col justify-between gap-2 px-4 pt-5 pb-4 sm:px-8 sm:pt-7 sm:pb-6">
+    <section className="animate-screen-enter relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col justify-between gap-2 px-4 pt-3 pb-3 sm:px-8 sm:pt-5 sm:pb-5">
       {/* Baris Atas: Maskot Bimo + Pilihan 4/6 Warna (saat mode Tebak Warna) + Badge Beruntun */}
       <div className="relative flex flex-wrap items-center justify-center gap-3 pt-1">
         <GameMascot mood={mascotMood} size="sm" message={mascotMessage} onSpeak={onSpeak} />
@@ -413,14 +413,19 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
       )}
 
       {/* Panggung Terbuka Dunia Bermain */}
-      <div className="relative flex flex-1 items-center justify-center px-2 py-2">
-        <div className="flex max-w-5xl flex-wrap items-center justify-center gap-5 sm:gap-8">
+      <div className="relative flex flex-1 items-center justify-center px-2 py-1">
+        <div
+          className={`flex max-w-5xl flex-wrap items-center justify-center ${
+            baskets.length >= 8 || remainingObjects.length > 8 ? 'gap-3 sm:gap-5' : 'gap-4 sm:gap-7'
+          }`}
+        >
           {remainingObjects.map((item, idx) => (
             <GameObject
               key={item.id}
               ref={registerObjectRef(item.id)}
               item={item}
               floatIndex={idx}
+              dense={baskets.length >= 8 || remainingObjects.length > 8}
               isSelected={selectedObjectId === item.id}
               isLocked={isLocked}
               isRetrying={gameState === 'retry' && lastRetryObjectId === item.id}
@@ -449,6 +454,7 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
               isHinted={hintBasketKey === basket.targetKey}
               praiseText={lastPraiseText}
               hideLabel={mode === 'shadow'}
+              compact={baskets.length >= 8}
               onSelectBasket={handleBasketSelect}
             />
           ) : (

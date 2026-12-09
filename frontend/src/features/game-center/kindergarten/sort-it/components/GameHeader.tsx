@@ -5,12 +5,9 @@ import { BubbleButton } from './BubbleButton'
 
 interface GameHeaderProps {
   gameState: GameState
-  isPaused: boolean
   correctCount: number
   totalObjects: number
   levelTitle: string
-  onTogglePause: () => void
-  onRepeatInstruction: () => void
   onResetGame: () => void
   onBackHome: () => void
   onExitGame?: () => void
@@ -18,12 +15,9 @@ interface GameHeaderProps {
 
 export const GameHeader: React.FC<GameHeaderProps> = ({
   gameState,
-  isPaused,
   correctCount,
   totalObjects,
   levelTitle,
-  onTogglePause,
-  onRepeatInstruction,
   onResetGame,
   onBackHome,
   onExitGame,
@@ -109,30 +103,12 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
       {/* Kanan: Tombol Gelembung Air */}
       <div className="flex flex-wrap items-center gap-2.5">
         <BubbleButton
-          variant="aqua"
-          size="md"
-          icon="replay"
-          title="Ulangi Suara"
-          onClick={onRepeatInstruction}
-        />
-
-        <BubbleButton
           variant={isMuted ? 'coral' : 'aqua'}
           size="md"
           icon={isMuted ? 'sound-off' : 'sound-on'}
           title={isMuted ? 'Nyalakan Suara' : 'Matikan Suara'}
           onClick={() => gameAudio.toggleMute()}
         />
-
-        {isInGameplay && (
-          <BubbleButton
-            variant={isPaused ? 'sun' : 'aqua'}
-            size="md"
-            icon={isPaused ? 'play' : 'pause'}
-            title={isPaused ? 'Lanjut' : 'Jeda Permainan'}
-            onClick={onTogglePause}
-          />
-        )}
 
         {(gameState === 'playing' || gameState === 'completed') && (
           <BubbleButton

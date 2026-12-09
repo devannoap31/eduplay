@@ -136,7 +136,7 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
 
         {/* Panggung Animasi Contoh Cara Main (Video Panduan Interaktif dengan Arahan Tangan) */}
         <div
-          className="relative mx-auto h-[246px] w-[330px] overflow-hidden rounded-[28px] border-3 border-white/90 bg-gradient-to-b from-sky-200/80 via-cyan-100/70 to-amber-100/80 shadow-inner [--demo-dx:165px] [--demo-dy:124px] sm:h-[272px] sm:w-[440px] sm:[--demo-dx:220px] sm:[--demo-dy:136px]"
+          className="ifp-tutorial-stage relative mx-auto h-[246px] w-[330px] overflow-hidden rounded-[28px] border-3 border-white/90 bg-gradient-to-b from-sky-200/80 via-cyan-100/70 to-amber-100/80 shadow-inner [--demo-dx:165px] [--demo-dy:124px] sm:h-[272px] sm:w-[440px] sm:[--demo-dx:220px] sm:[--demo-dy:136px]"
           aria-hidden="true"
         >
           {/* Garis panah melengkung penuntun arah */}

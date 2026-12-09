@@ -9,6 +9,7 @@ interface GameObjectProps {
   isRetrying: boolean
   isFlying: boolean
   floatIndex: number
+  dense?: boolean
   onSelect: (id: string) => void
   onDragMove: (payload: { id: string; clientX: number; clientY: number }) => void
   onDragEnd: (payload: { id: string; clientX: number; clientY: number }) => void
@@ -25,6 +26,7 @@ export const GameObject = forwardRef<HTMLDivElement, GameObjectProps>(
       isRetrying,
       isFlying,
       floatIndex,
+      dense = false,
       onSelect,
       onDragMove,
       onDragEnd,
@@ -180,7 +182,9 @@ export const GameObject = forwardRef<HTMLDivElement, GameObjectProps>(
         )}
 
         <div
-          className={`object-bubble relative flex h-28 w-28 items-center justify-center rounded-full p-3 transition-all sm:h-34 sm:w-34 sm:p-4 ${
+          className={`object-bubble relative flex items-center justify-center rounded-full p-2.5 transition-all sm:p-3.5 ${
+            dense ? 'ifp-object-bubble--dense' : 'ifp-object-bubble'
+          } ${
             isSelected
               ? 'ring-6 ring-amber-300 shadow-[0_0_24px_rgba(253,224,71,0.75)]'
               : isDragging
@@ -197,7 +201,7 @@ export const GameObject = forwardRef<HTMLDivElement, GameObjectProps>(
             className="pointer-events-none absolute top-2.5 left-5 z-10 h-4 w-9 -rotate-22 rounded-full bg-white/80"
             aria-hidden="true"
           />
-          <div className="pointer-events-none relative z-10 h-20 w-20 sm:h-25 sm:w-25">
+          <div className={`pointer-events-none relative z-10 ${dense ? 'ifp-object-inner--dense' : 'ifp-object-inner'}`}>
             {item.imageSrc ? (
               <img
                 src={item.imageSrc}
