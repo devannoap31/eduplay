@@ -22,7 +22,7 @@ export interface SortAnimationContext {
   isCorrect: boolean
 }
 
-const PRAISE_SHORT = ['Yeay!', 'Hebat!', 'Pintar!', 'Keren!']
+const PRAISE_SHORT = ['Yey!', 'Hebat!', 'Pintar!', 'Keren!']
 const WELCOME_MASCOT_MESSAGE = 'Hai teman-teman! Yuk main dan rapikan benda bareng Bimo!'
 
 function resolveLevelIndex(levelRef: number | string): number {
@@ -72,7 +72,7 @@ export function useSortGame() {
   const [bestStreak, setBestStreak] = useState(0)
   const [hintBasketKey, setHintBasketKey] = useState<string | null>(null)
   const [keywordHint, setKeywordHint] = useState<string | null>(null)
-  const [lastPraiseText, setLastPraiseText] = useState('Yeay!')
+  const [lastPraiseText, setLastPraiseText] = useState('Yey!')
   const [correctBannerText, setCorrectBannerText] = useState('')
   const [mascotMessage, setMascotMessage] = useState(WELCOME_MASCOT_MESSAGE)
   const [mascotMood, setMascotMood] = useState<MascotMood>('wave')
@@ -173,8 +173,14 @@ export function useSortGame() {
           gameState === 'retry')
       ) {
         const nextColorLevel = getColorLevelByCount(count)
+        const nextItems = generateBalancedRandomizedItems(nextColorLevel)
         sessionTokenRef.current += 1
-        setObjects(generateBalancedRandomizedItems(nextColorLevel))
+        setObjects(nextItems)
+        gameAudio.preloadVoiceTexts([
+          `Asyik! Sekarang main ${count} warna ya!`,
+          `Hore, hebat! Kamu berhasil menyelesaikan ${nextColorLevel.title}!`,
+          ...nextItems.flatMap((item) => [item.name, item.correctSentence]),
+        ])
         setSelectedObjectId(null)
         activeAnimationRef.current = null
         setLastCorrectBasket(null)
@@ -241,13 +247,21 @@ export function useSortGame() {
         }
       }
 
+      let roundItems: GameObjectItem[]
       if (targetLevel.mode === 'shadow') {
         const round = createShadowRound()
         setShadowBaskets(round.baskets)
-        setObjects(round.items)
+        roundItems = round.items
       } else {
-        setObjects(generateBalancedRandomizedItems(targetLevel))
+        roundItems = generateBalancedRandomizedItems(targetLevel)
       }
+      setObjects(roundItems)
+      const intro = getIntroSpeechForMode(targetLevel.mode)
+      gameAudio.preloadVoiceTexts([
+        intro,
+        `Hore, hebat! Kamu berhasil menyelesaikan ${targetLevel.title}!`,
+        ...roundItems.flatMap((item) => [item.name, item.correctSentence]),
+      ])
       setSelectedObjectId(null)
       activeAnimationRef.current = null
       setLastCorrectBasket(null)
@@ -264,7 +278,6 @@ export function useSortGame() {
       setIsPaused(false)
       setMascotMood('point')
 
-      const intro = getIntroSpeechForMode(targetLevel.mode)
       setMascotMessage(intro)
       setGameState('playing')
       gameAudio.speak(intro)
@@ -305,7 +318,8 @@ export function useSortGame() {
       const msg = `Ini ${target.name}! ${target.name} ${getQuestionSuffixForMode(currentLevel.mode)}`
       setMascotMessage(msg)
       gameAudio.playSelect()
-      gameAudio.speak(msg)
+      // Ucapkan nama benda secara singkat agar respons suara instan & tidak menumpuk saat anak menggeser cepat
+      gameAudio.speak(target.name)
     },
     [gameState, isLocked, objects, selectedObjectId, currentLevel.mode]
   )
@@ -379,15 +393,20 @@ export function useSortGame() {
           setKeywordHint(targetObject.hint)
           setHintBasketKey(targetObject.targetKey)
           msg = `Kata kunci: ${targetObject.hint}`
-        } else if (currentLevel.mode === 'shadow') {
-          msg = `Ups, bayangannya belum cocok! Coba lihat ${targetObject.name} lagi ya.`
+          setMascotMessage(msg)
+          setMascotMood('encourage')
+          gameAudio.playHint()
+          gameAudio.speak(msg)
         } else {
-          msg = `Ups, bukan di ${basket?.label ?? ''}! Coba lihat ${targetObject.name} lagi ya.`
+          msg =
+            currentLevel.mode === 'shadow'
+              ? `Ups, bayangannya belum cocok! Coba lihat ${targetObject.name} lagi ya.`
+              : `Ups, bukan di ${basket?.label ?? ''}! Coba lihat ${targetObject.name} lagi ya.`
+          setMascotMessage(msg)
+          setMascotMood('encourage')
+          gameAudio.playRetry()
+          gameAudio.speak('Ups, coba lagi ya!')
         }
-        setMascotMessage(msg)
-        setMascotMood('encourage')
-        gameAudio.playRetry()
-        gameAudio.speak(msg)
       }
 
       return context
@@ -429,17 +448,13 @@ export function useSortGame() {
 
       const hasRemaining = updatedObjects.some((obj) => !obj.sorted)
       if (!hasRemaining) {
-        const token = sessionTokenRef.current
         const lvlTitle = currentLevel.title
-        void gameAudio.whenSpeechDone().then(() => {
-          if (sessionTokenRef.current !== token) return
-          setGameState((prev) => (prev === 'welcome' ? prev : 'completed'))
-          setMascotMood('dance')
-          const doneMsg = `Hore, hebat! Kamu berhasil menyelesaikan ${lvlTitle}!`
-          setMascotMessage(doneMsg)
-          gameAudio.playCelebrate()
-          gameAudio.speak(doneMsg)
-        })
+        setGameState((prev) => (prev === 'welcome' ? prev : 'completed'))
+        setMascotMood('dance')
+        const doneMsg = `Hore, hebat! Kamu berhasil menyelesaikan ${lvlTitle}!`
+        setMascotMessage(doneMsg)
+        gameAudio.playCelebrate()
+        gameAudio.speak(doneMsg)
       } else {
         setGameState('playing')
         setMascotMood('point')
@@ -507,7 +522,7 @@ export function useSortGame() {
     if (!target) return
 
     gameAudio.unlock()
-    gameAudio.playSelect()
+    gameAudio.playHint()
     setSelectedObjectId(target.id)
     setHintBasketKey(target.targetKey)
     setKeywordHint(target.hint)

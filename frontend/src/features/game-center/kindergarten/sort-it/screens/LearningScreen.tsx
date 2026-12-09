@@ -69,6 +69,14 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
   useEffect(() => {
     const initialPrompt = COLOR_LEARNING_CHALLENGES[0].promptText
     onPromptChangeRef.current(initialPrompt)
+    gameAudio.preloadVoiceTexts([
+      ...COLOR_LEARNING_CHALLENGES.map((c) => c.promptText),
+      ...COLOR_LEARNING_CHALLENGES.flatMap((c) =>
+        c.choices
+          .filter((ch) => ch.color === c.targetColor)
+          .map((ch) => `Yey, pintar! ${ch.name} ini warnanya ${ch.colorLabel}!`)
+      ),
+    ])
     gameAudio.speak(initialPrompt)
     return () => {
       challengeRunIdRef.current += 1
@@ -97,7 +105,6 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
 
       if (choice.color === challenge.targetColor) {
         const runId = ++challengeRunIdRef.current
-        const startedAt = Date.now()
         setIsAnsweredCorrect(true)
         setFeedbackType('correct')
         setSolvedColors((prev) => {
@@ -106,7 +113,7 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
           return next
         })
 
-        const msg = `Yeay, pintar! ${choice.name} ini warnanya ${choice.colorLabel}!`
+        const msg = `Yey, pintar! ${choice.name} ini warnanya ${choice.colorLabel}!`
         setFeedbackText(msg)
         onPromptChangeRef.current(msg)
 
@@ -120,20 +127,15 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
               { transform: 'scale(1.18)', offset: 0.55 },
               { transform: 'scale(1.1)', offset: 1 },
             ],
-            { duration: 360, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'forwards' }
+            { duration: 300, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'forwards' }
           )
         }
 
-        void gameAudio.whenSpeechDone().then(() => {
-          if (runId !== challengeRunIdRef.current) return
-          const elapsed = Date.now() - startedAt
-          const minDisplayRemaining = Math.max(0, 3000 - elapsed)
-          advanceTimerRef.current = setTimeout(() => {
-            if (runId === challengeRunIdRef.current) {
-              goNextChallenge()
-            }
-          }, minDisplayRemaining)
-        })
+        advanceTimerRef.current = setTimeout(() => {
+          if (runId === challengeRunIdRef.current) {
+            goNextChallenge()
+          }
+        }, 10000)
       } else {
         setFeedbackType('retry')
         const msg = `Ups, itu ${choice.name} warna ${choice.colorLabel}! Yuk cari yang warna ${challenge.targetLabel}!`
@@ -242,7 +244,7 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
 
         {isAnsweredCorrect && (
           <CorrectCelebrationPopup
-            praiseTitle="Yeay, Pintar!"
+            praiseTitle="Yey, Pintar!"
             sentence={feedbackText}
             itemVariant={correctChoice?.variant}
             itemColor={correctChoice?.color}

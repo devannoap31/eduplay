@@ -971,8 +971,23 @@
   }
 }
 
+@keyframes celebrateItemBob {
+  0%,
+  100% {
+    transform: translateY(4px) rotate(-3deg) scale(1);
+  }
+
+  50% {
+    transform: translateY(-10px) rotate(3deg) scale(1.05);
+  }
+}
+
 .animate-celebrate-pop {
-  animation: celebratePop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  animation: celebratePop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.animate-celebrate-item-bob {
+  animation: celebrateItemBob 1.15s ease-in-out infinite;
 }
 
 .animate-star-twinkle {
@@ -982,6 +997,7 @@
 @media (prefers-reduced-motion: reduce) {
 
   .animate-celebrate-pop,
+  .animate-celebrate-item-bob,
   .animate-star-twinkle,
   .animate-bimo-jump,
   .animate-bimo-spin-3d,

@@ -20,22 +20,36 @@ import cloudImg from '../assets/shadows/cloud.webp'
 import cloudShadowImg from '../assets/shadows/cloud-shadow.webp'
 import cowImg from '../assets/shadows/cow.webp'
 import cowShadowImg from '../assets/shadows/cow-shadow.webp'
+import crownImg from '../assets/shadows/crown.webp'
+import crownShadowImg from '../assets/shadows/crown-shadow.webp'
 import dogImg from '../assets/shadows/dog.webp'
 import dogShadowImg from '../assets/shadows/dog-shadow.webp'
 import frogImg from '../assets/shadows/frog.webp'
 import frogShadowImg from '../assets/shadows/frog-shadow.webp'
+import giftImg from '../assets/shadows/gift.webp'
+import giftShadowImg from '../assets/shadows/gift-shadow.webp'
 import glassesImg from '../assets/shadows/glasses.webp'
 import glassesShadowImg from '../assets/shadows/glasses-shadow.webp'
 import grapeImg from '../assets/shadows/grape.webp'
 import grapeShadowImg from '../assets/shadows/grape-shadow.webp'
 import icecreamImg from '../assets/shadows/icecream.webp'
 import icecreamShadowImg from '../assets/shadows/icecream-shadow.webp'
+import kiteImg from '../assets/shadows/kite.webp'
+import kiteShadowImg from '../assets/shadows/kite-shadow.webp'
+import mirrorImg from '../assets/shadows/mirror.webp'
+import mirrorShadowImg from '../assets/shadows/mirror-shadow.webp'
 import moonImg from '../assets/shadows/moon.webp'
 import moonShadowImg from '../assets/shadows/moon-shadow.webp'
 import motorcycleImg from '../assets/shadows/motorcycle.webp'
 import motorcycleShadowImg from '../assets/shadows/motorcycle-shadow.webp'
+import partyhatImg from '../assets/shadows/partyhat.webp'
+import partyhatShadowImg from '../assets/shadows/partyhat-shadow.webp'
+import pianoImg from '../assets/shadows/piano.webp'
+import pianoShadowImg from '../assets/shadows/piano-shadow.webp'
 import planeImg from '../assets/shadows/plane.webp'
 import planeShadowImg from '../assets/shadows/plane-shadow.webp'
+import rainbowImg from '../assets/shadows/rainbow.webp'
+import rainbowShadowImg from '../assets/shadows/rainbow-shadow.webp'
 import rocketImg from '../assets/shadows/rocket.webp'
 import rocketShadowImg from '../assets/shadows/rocket-shadow.webp'
 import shirtImg from '../assets/shadows/shirt.webp'
@@ -44,10 +58,16 @@ import sockImg from '../assets/shadows/sock.webp'
 import sockShadowImg from '../assets/shadows/sock-shadow.webp'
 import sunImg from '../assets/shadows/sun.webp'
 import sunShadowImg from '../assets/shadows/sun-shadow.webp'
+import tentImg from '../assets/shadows/tent.webp'
+import tentShadowImg from '../assets/shadows/tent-shadow.webp'
 import treeImg from '../assets/shadows/tree.webp'
 import treeShadowImg from '../assets/shadows/tree-shadow.webp'
+import trophyImg from '../assets/shadows/trophy.webp'
+import trophyShadowImg from '../assets/shadows/trophy-shadow.webp'
 import umbrellaImg from '../assets/shadows/umbrella.webp'
 import umbrellaShadowImg from '../assets/shadows/umbrella-shadow.webp'
+import wandImg from '../assets/shadows/wand.webp'
+import wandShadowImg from '../assets/shadows/wand-shadow.webp'
 import watermelonImg from '../assets/shadows/watermelon.webp'
 import watermelonShadowImg from '../assets/shadows/watermelon-shadow.webp'
 import type { SortColor } from '../types'
@@ -88,6 +108,16 @@ export const SHADOW_PAIRS: ShadowPairItem[] = [
   { key: 'moon', name: 'Bulan Sabit', color: 'yellow', colorSrc: moonImg, shadowSrc: moonShadowImg, hint: 'Cari bayangan melengkung sabit seperti bulan!' },
   { key: 'icecream', name: 'Es Krim', color: 'pink', colorSrc: icecreamImg, shadowSrc: icecreamShadowImg, hint: 'Cari bayangan kerucut lancip di bawah seperti es krim!' },
   { key: 'burger', name: 'Burger', color: 'orange', colorSrc: burgerImg, shadowSrc: burgerShadowImg, hint: 'Cari bayangan roti berlapis bulat seperti burger!' },
+  { key: 'trophy', name: 'Piala', color: 'yellow', colorSrc: trophyImg, shadowSrc: trophyShadowImg, hint: 'Cari bayangan piala juara dengan dua pegangan di samping!' },
+  { key: 'crown', name: 'Mahkota', color: 'yellow', colorSrc: crownImg, shadowSrc: crownShadowImg, hint: 'Cari bayangan mahkota tiga puncak seperti di kepala raja!' },
+  { key: 'rainbow', name: 'Pelangi', color: 'pink', colorSrc: rainbowImg, shadowSrc: rainbowShadowImg, hint: 'Cari bayangan melengkung dengan dua awan di ujungnya!' },
+  { key: 'kite', name: 'Layangan', color: 'red', colorSrc: kiteImg, shadowSrc: kiteShadowImg, hint: 'Cari bayangan belah ketupat dengan tali ekor melambai!' },
+  { key: 'tent', name: 'Tenda', color: 'orange', colorSrc: tentImg, shadowSrc: tentShadowImg, hint: 'Cari bayangan tenda kemah berbentuk segitiga!' },
+  { key: 'gift', name: 'Kado', color: 'blue', colorSrc: giftImg, shadowSrc: giftShadowImg, hint: 'Cari bayangan kotak hadiah dengan pita di atasnya!' },
+  { key: 'partyhat', name: 'Topi Pesta', color: 'blue', colorSrc: partyhatImg, shadowSrc: partyhatShadowImg, hint: 'Cari bayangan topi kerucut ulang tahun berbulu di atasnya!' },
+  { key: 'wand', name: 'Tongkat Bintang', color: 'yellow', colorSrc: wandImg, shadowSrc: wandShadowImg, hint: 'Cari bayangan tongkat panjang dengan bintang di ujungnya!' },
+  { key: 'mirror', name: 'Cermin', color: 'brown', colorSrc: mirrorImg, shadowSrc: mirrorShadowImg, hint: 'Cari bayangan cermin lonjong berdiri di atas meja!' },
+  { key: 'piano', name: 'Piano', color: 'purple', colorSrc: pianoImg, shadowSrc: pianoShadowImg, hint: 'Cari bayangan papan tuts musik berbentuk persegi panjang!' },
 ]
 
 export const SHADOW_PAIR_MAP: Record<string, ShadowPairItem> = Object.fromEntries(

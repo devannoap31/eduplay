@@ -111,7 +111,7 @@ export const CorrectCelebrationPopup: React.FC<CorrectCelebrationPopupProps> = (
             </div>
 
             {(itemImageSrc || (itemVariant && itemColor)) && (
-              <div className="object-bubble flex h-30 w-30 shrink-0 items-center justify-center rounded-full p-3 ring-6 ring-emerald-300 shadow-2xl sm:h-36 sm:w-36 sm:p-4">
+              <div className="animate-celebrate-item-bob object-bubble flex h-30 w-30 shrink-0 items-center justify-center rounded-full p-3 ring-6 ring-emerald-300 shadow-2xl sm:h-36 sm:w-36 sm:p-4">
                 <div className="h-22 w-22 sm:h-28 sm:w-28">
                   {itemImageSrc ? (
                     <img

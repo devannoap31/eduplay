@@ -235,9 +235,9 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
 
       const popupShowTimer = setTimeout(() => {
         if (!done) setPopupVisible(true)
-      }, 220)
+      }, 50)
 
-      const celebrationDoneTimer = setTimeout(() => finishAll(false), 3220)
+      const celebrationDoneTimer = setTimeout(() => finishAll(false), 10050)
 
       if (!objEl || !basketEl || prefersReducedMotion() || typeof objEl.animate !== 'function') {
         return () => {

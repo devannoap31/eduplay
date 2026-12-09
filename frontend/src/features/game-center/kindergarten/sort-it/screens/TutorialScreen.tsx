@@ -11,6 +11,7 @@ import {
   SHAPE_BASKETS,
 } from '../data/gameLevels'
 import { SHADOW_PAIR_MAP } from '../data/shadowAssets'
+import { SHAPE_ASSET_MAP } from '../data/shapeAssets'
 import type { BasketConfig, GameMode, ObjectVariant, SortColor } from '../types'
 
 interface TutorialScreenProps {
@@ -55,9 +56,11 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
         targetName: 'Pizza',
         targetVariant: 'pizza',
         targetColor: 'orange',
+        targetImageSrc: SHAPE_ASSET_MAP.pizza,
         otherName: 'Donat',
         otherVariant: 'donut',
-        otherColor: 'red',
+        otherColor: 'pink',
+        otherImageSrc: SHAPE_ASSET_MAP.donut,
         otherBasket: SHAPE_BASKETS[0], // Lingkaran
         targetBasket: SHAPE_BASKETS[1], // Segitiga
         step1Label: '1. Sentuh gambarnya',
@@ -226,7 +229,7 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
             </div>
 
             <div className="animate-demo-star absolute -top-9 left-1/2 z-30 flex items-center gap-1 rounded-full border-2 border-white bg-amber-400 px-3.5 py-1 text-base font-black whitespace-nowrap text-white shadow-lg">
-              <span>Yeay!</span>
+              <span>Yey!</span>
               <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white">
                 <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
               </svg>
