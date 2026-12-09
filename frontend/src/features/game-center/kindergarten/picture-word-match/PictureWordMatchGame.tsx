@@ -975,7 +975,7 @@ export const PictureWordMatchGame: React.FC = () => {
                 <span>Benar: {correctCount}</span>
               </>
             ) : (
-              <span>EduPlay TK &bull; Picture Word Match</span>
+              <span>TIRTANUSA TK &bull; Picture Word Match</span>
             )}
           </div>
 

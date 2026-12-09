@@ -1275,7 +1275,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         <div className="flex flex-col items-center gap-1.5">
           <div className="bg-[#08263e]/90 border-2 border-[#38bdf8]/45 rounded-2xl px-5 sm:px-9 py-1.5 sm:py-2 text-center shadow-[0_8px_20px_rgba(4,22,38,0.45)]">
             <p className="font-edu-display font-bold text-[10px] sm:text-xs tracking-[0.18em] text-[#7dd3fc] uppercase">
-              EDUPLAY TK • BAWAH LAUT
+              TIRTANUSA TK • BAWAH LAUT
             </p>
             <h1 className="font-edu-display font-bold text-xl sm:text-3xl tracking-wide text-white leading-tight">
               NUMBER ORDERING

@@ -20,7 +20,7 @@ export const LoginPage: React.FC = () => {
           <div className="inline-flex items-center justify-center w-14 h-14 bg-indigo-600 text-white rounded-2xl mb-3">
             <GraduationCap className="w-8 h-8" />
           </div>
-          <h2 className="text-2xl font-black text-slate-900">Masuk ke EduPlay</h2>
+          <h2 className="text-2xl font-black text-slate-900">Masuk ke TIRTANUSA</h2>
           <p className="text-sm text-slate-500 mt-1">
             Portal Guru, Wali Murid, dan Administrator Sekolah
           </p>

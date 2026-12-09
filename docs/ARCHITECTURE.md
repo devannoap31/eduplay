@@ -1,8 +1,8 @@
-# EDUPLAY &mdash; SYSTEM ARCHITECTURE
+# TIRTANUSA &mdash; SYSTEM ARCHITECTURE
 
 ## 1. High-Level Architecture Overview
 
-EduPlay (Interactive Learning Platform) dirancang dengan arsitektur **Decoupled Client-Server**:
+TIRTANUSA (Interactive Learning Platform) dirancang dengan arsitektur **Decoupled Client-Server**:
 - **Frontend**: Single Page Application (SPA) berbasis **React 19, TypeScript, Vite, Tailwind CSS v4, React Router 7, dan Zustand**.
 - **Backend**: **Modular Monolith** berbasis **NestJS, TypeScript, dan Prisma ORM**.
 - **Database**: **MySQL** relational database dengan isolasi data multi-sekolah (`school_id`).
@@ -36,7 +36,7 @@ Sistem mendukung implementasi awal di **TK Al Kautsar**, namun skema database da
 
 ## 3. Role-Based Access Control (RBAC)
 
-EduPlay mendukung 5 hierarki role:
+TIRTANUSA mendukung 5 hierarki role:
 
 | Role | Tanggung Jawab & Hak Akses |
 | :--- | :--- |

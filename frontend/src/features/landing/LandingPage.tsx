@@ -158,7 +158,7 @@ export const LandingPage: React.FC = () => {
           {/* Left Welcome Signboard */}
           <div className="lg:col-span-7 bg-[#FFF8E7] rounded-[2.2rem] p-6 sm:p-8 lg:p-10 2xl:p-14 border-4 border-[#F59E0B] shadow-[0_12px_0_#D97706,0_20px_36px_rgba(7,46,79,0.35)] text-center lg:text-left">
             <h1 className="font-kid-display text-4xl sm:text-5xl lg:text-6xl 2xl:text-8xl font-bold text-[#0C4A6E] leading-[1.08]">
-              Selamat Datang di EduPlay!
+              Selamat Datang di TIRTANUSA!
             </h1>
 
             <p className="mt-4 text-base sm:text-lg lg:text-xl 2xl:text-3xl font-bold text-[#155E75] leading-relaxed max-w-2xl mx-auto lg:mx-0">
@@ -221,7 +221,7 @@ export const LandingPage: React.FC = () => {
 
                 <img
                   src={LANDING_OCEAN_ASSETS.ship}
-                  alt="Kapal Petualang EduPlay"
+                  alt="Kapal Petualang TIRTANUSA"
                   draggable={false}
                   className="relative z-10 w-36 h-36 sm:w-44 sm:h-44 2xl:w-68 2xl:h-68 -translate-x-4 -translate-y-4 object-contain drop-shadow-xl"
                 />

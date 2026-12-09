@@ -33,7 +33,7 @@ export const DashboardLayout: React.FC = () => {
               <GraduationCap className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-bold text-base">EduPlay Portal</h2>
+              <h2 className="font-bold text-base">TIRTANUSA Portal</h2>
               <p className="text-xs text-slate-400">Guru &amp; Administrator</p>
             </div>
           </div>

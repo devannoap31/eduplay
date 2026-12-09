@@ -1,9 +1,9 @@
-# EDUPLAY &mdash; FOLDER STRUCTURE GUIDE
+# TIRTANUSA &mdash; FOLDER STRUCTURE GUIDE
 
-Panduan struktur direktori EduPlay untuk kolaborasi 7 orang anggota tim pengembang.
+Panduan struktur direktori TIRTANUSA untuk kolaborasi 7 orang anggota tim pengembang.
 
 ```
-EduPlay/
+TIRTANUSA/
 │
 ├── frontend/                     # Frontend Application (React + Vite + TS)
 │   ├── public/                   # Static assets publik
@@ -19,7 +19,7 @@ EduPlay/
 │   │   │   └── feedback/         # Loading, ErrorBoundary, AlertBanner
 │   │   │
 │   │   ├── features/             # Feature-based modular modules
-│   │   │   ├── landing/          # Beranda EduPlay
+│   │   │   ├── landing/          # Beranda TIRTANUSA
 │   │   │   ├── authentication/   # Form login & registrasi
 │   │   │   ├── dashboard/        # Dashboard ringkasan guru & admin
 │   │   │   ├── schools/          # Manajemen multi-sekolah

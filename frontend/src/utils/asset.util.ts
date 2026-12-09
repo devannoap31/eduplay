@@ -98,7 +98,7 @@ export function getAssetUrl(assetPath: string, options?: GetAssetOptions): strin
 
   if (!resolved) {
     if (ENV.IS_DEV) {
-      console.warn(`[EduPlay Asset] Asset tidak ditemukan di src/assets/: "${normalizedKey}"`);
+      console.warn(`[TIRTANUSA Asset] Asset tidak ditemukan di src/assets/: "${normalizedKey}"`);
     }
     return options?.fallback ?? '';
   }

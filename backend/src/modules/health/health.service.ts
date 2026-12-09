@@ -16,7 +16,7 @@ export class HealthService {
 
     return {
       status: 'ok',
-      service: 'EduPlay API Backend',
+      service: 'TIRTANUSA API Backend',
       version: '1.0.0',
       uptime: process.uptime(),
       timestamp: new Date().toISOString(),

@@ -14,7 +14,7 @@ export const Navbar: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2">
           {logoUrl ? (
-            <img src={logoUrl} alt="EduPlay Logo" className="w-10 h-10 rounded-xl object-contain" />
+            <img src={logoUrl} alt="TIRTANUSA Logo" className="w-10 h-10 rounded-xl object-contain" />
           ) : (
             <div className="bg-indigo-600 text-white p-2 rounded-xl">
               <GraduationCap className="w-6 h-6" />
@@ -22,7 +22,7 @@ export const Navbar: React.FC = () => {
           )}
           <div>
             <span className="text-xl font-black bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">
-              EduPlay
+              TIRTANUSA
             </span>
             <span className="hidden sm:inline-block ml-2 text-xs font-semibold px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-full">
               Platform

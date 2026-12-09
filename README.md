@@ -1,6 +1,6 @@
-# EduPlay &mdash; Interactive Learning Platform
+# TIRTANUSA &mdash; Interactive Learning Platform
 
-EduPlay adalah platform pembelajaran interaktif berbasis multimedia dan game-based learning untuk jenjang **TK, SD, dan SMP**. Proyek ini dikembangkan secara modular untuk mendukung kolaborasi tim mahasiswa beranggotakan 7 orang dengan arsitektur modern, bersih, dan scalable.
+TIRTANUSA adalah platform pembelajaran interaktif berbasis multimedia dan game-based learning untuk jenjang **TK, SD, dan SMP**. Proyek ini dikembangkan secara modular untuk mendukung kolaborasi tim mahasiswa beranggotakan 7 orang dengan arsitektur modern, bersih, dan scalable.
 
 Target penerapan awal adalah **TK Al Kautsar**, dengan fondasi database dan backend yang mendukung multi-sekolah (**multi-school multi-tenant**).
 
@@ -30,7 +30,7 @@ Target penerapan awal adalah **TK Al Kautsar**, dengan fondasi database dan back
 ## 📁 Struktur Root Project
 
 ```
-EduPlay/
+TIRTANUSA/
 │
 ├── frontend/             # Single Page Application (React + Vite + Tailwind)
 ├── backend/              # Modular Monolith REST API (NestJS + Prisma + MySQL)

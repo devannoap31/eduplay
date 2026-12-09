@@ -182,7 +182,7 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
 
         <div className="justify-self-center text-center px-4 py-1.5 md:px-6 md:py-2 2xl:px-10 2xl:py-3 rounded-2xl bg-sky-950/70 backdrop-blur-md border border-cyan-300/40 shadow-lg">
           <p className="text-[10px] md:text-xs 2xl:text-lg font-extrabold uppercase tracking-[0.2em] text-cyan-200">
-            EduPlay TK • Bawah Laut
+            TIRTANUSA TK • Bawah Laut
           </p>
           <h1 className="font-kid-display text-xl md:text-3xl 2xl:text-5xl font-bold tracking-tight text-white drop-shadow">
             NUMBER RUSH

@@ -1,4 +1,4 @@
-# EDUPLAY &mdash; REST API FOUNDATION
+# TIRTANUSA &mdash; REST API FOUNDATION
 
 ## 1. Konvensi Endpoint
 

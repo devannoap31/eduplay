@@ -1,8 +1,8 @@
-# EduPlay Local Asset Library (`frontend/src/assets`)
+# TIRTANUSA Local Asset Library (`frontend/src/assets`)
 
 ## 1. Tujuan Asset Library
 
-Asset Library ini adalah pusat penyimpanan seluruh media lokal (**gambar, ilustrasi, background, ikon, audio, video, dan aset game**) untuk EduPlay selama tahap pengembangan dan prototyping.
+Asset Library ini adalah pusat penyimpanan seluruh media lokal (**gambar, ilustrasi, background, ikon, audio, video, dan aset game**) untuk TIRTANUSA selama tahap pengembangan dan prototyping.
 
 Seluruh aset dikelola melalui satu abstraksi terpusat di [asset.util.ts](../utils/asset.util.ts) menggunakan mekanisme bundling Vite (`import.meta.glob`), sehingga:
 - Semua anggota tim (7 orang) dapat mengakses dan berbagi aset secara konsisten.
@@ -16,8 +16,8 @@ Seluruh aset dikelola melalui satu abstraksi terpusat di [asset.util.ts](../util
 ```text
 src/assets/
 ├── branding/
-│   ├── logo/                 # Logo utama EduPlay, sekolah, atau partner
-│   └── mascot/               # Maskot karakter utama EduPlay
+│   ├── logo/                 # Logo utama TIRTANUSA, sekolah, atau partner
+│   └── mascot/               # Maskot karakter utama TIRTANUSA
 ├── images/
 │   ├── illustrations/        # Ilustrasi umum (landing, empty state, onboarding)
 │   └── decorations/          # Ornamen/elemen dekoratif UI

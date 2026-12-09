@@ -1,4 +1,4 @@
-# EDUPLAY &mdash; GAME CENTER ARCHITECTURE
+# TIRTANUSA &mdash; GAME CENTER ARCHITECTURE
 
 ## 1. Konsep Desain Arsitektur Game
 

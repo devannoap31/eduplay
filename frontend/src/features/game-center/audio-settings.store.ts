@@ -45,7 +45,7 @@ export const useGameAudioSettings = create<GameAudioSettingsState>()(
         set({ muted: true });
       },
     }),
-    { name: 'eduplay-game-audio-settings' },
+    { name: 'tirtanusa-game-audio-settings' },
   ),
 );
 

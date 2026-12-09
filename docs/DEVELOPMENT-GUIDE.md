@@ -1,4 +1,4 @@
-# EDUPLAY &mdash; TEAM DEVELOPMENT GUIDE
+# TIRTANUSA &mdash; TEAM DEVELOPMENT GUIDE
 
 Panduan kolaborasi teknis untuk 7 anggota tim pengembang mahasiswa PBL.
 

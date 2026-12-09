@@ -12,7 +12,7 @@ describe('HealthService', () => {
     const result = await service.check();
 
     expect(result.status).toBe('ok');
-    expect(result.service).toBe('EduPlay API Backend');
+    expect(result.service).toBe('TIRTANUSA API Backend');
     expect(result.database.status).toContain('disconnected');
   });
 });

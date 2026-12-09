@@ -1,8 +1,8 @@
-# EDUPLAY &mdash; DATABASE OVERVIEW &amp; ERD
+# TIRTANUSA &mdash; DATABASE OVERVIEW &amp; ERD
 
 ## 1. Konsep Desain Database
 
-Database EduPlay menggunakan **MySQL** dengan **Prisma ORM** yang dioptimalkan untuk skalabilitas, integritas data referensial, dan kemudahan kolaborasi tim.
+Database TIRTANUSA menggunakan **MySQL** dengan **Prisma ORM** yang dioptimalkan untuk skalabilitas, integritas data referensial, dan kemudahan kolaborasi tim.
 
 ### Alasan Keputusan Desain:
 1. **Multi-Tenancy (`school_id`)**: Seluruh entitas akademik (Kelas, Siswa, Guru, Sesi Game) memuat `school_id` berindeks untuk menjamin isolasi data antar sekolah.

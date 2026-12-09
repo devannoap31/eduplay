@@ -36,7 +36,7 @@ async function bootstrap() {
   app.useGlobalFilters(new AllExceptionsFilter());
 
   await app.listen(port);
-  logger.log(`🚀 EduPlay Backend is running on: http://localhost:${port}/api/v1`);
+  logger.log(`🚀 TIRTANUSA Backend is running on: http://localhost:${port}/api/v1`);
   logger.log(`🩺 Health check available at: http://localhost:${port}/api/v1/health`);
 }
 
