@@ -1,0 +1,182 @@
+import { forwardRef } from 'react'
+import type { BasketConfig, GameObjectItem, ShapeKind } from '../types'
+import { ObjectIllustration } from './ObjectIllustration'
+
+interface ShapeShadowSlotProps {
+  basket: BasketConfig
+  sortedItems: GameObjectItem[]
+  isHighlighted: boolean
+  isCelebrating: boolean
+  isGentleRetry: boolean
+  isInviting: boolean
+  isHinted?: boolean
+  praiseText?: string
+  hideLabel?: boolean
+  onSelectBasket: (targetKey: string) => void
+}
+
+function renderShapeSilhouette(shapeKind: ShapeKind | undefined) {
+  switch (shapeKind) {
+    case 'circle':
+      return (
+        <circle
+          cx="60"
+          cy="60"
+          r="42"
+          fill="rgba(15, 23, 42, 0.22)"
+          stroke="rgba(15, 23, 42, 0.5)"
+          strokeWidth="4.5"
+          strokeDasharray="8 6"
+        />
+      )
+    case 'triangle':
+      return (
+        <polygon
+          points="60,14 106,98 14,98"
+          fill="rgba(15, 23, 42, 0.22)"
+          stroke="rgba(15, 23, 42, 0.5)"
+          strokeWidth="4.5"
+          strokeLinejoin="round"
+          strokeDasharray="8 6"
+        />
+      )
+    case 'square':
+      return (
+        <rect
+          x="18"
+          y="18"
+          width="84"
+          height="84"
+          rx="14"
+          fill="rgba(15, 23, 42, 0.22)"
+          stroke="rgba(15, 23, 42, 0.5)"
+          strokeWidth="4.5"
+          strokeDasharray="8 6"
+        />
+      )
+    case 'star':
+    default:
+      return (
+        <polygon
+          points="60,12 73,41 105,45 81,67 87,99 60,84 33,99 39,67 15,45 47,41"
+          fill="rgba(15, 23, 42, 0.22)"
+          stroke="rgba(15, 23, 42, 0.5)"
+          strokeWidth="4.2"
+          strokeLinejoin="round"
+          strokeDasharray="8 6"
+        />
+      )
+  }
+}
+
+export const ShapeShadowSlot = forwardRef<HTMLButtonElement, ShapeShadowSlotProps>(
+  (
+    {
+      basket,
+      sortedItems,
+      isHighlighted,
+      isCelebrating,
+      isGentleRetry,
+      isInviting,
+      isHinted = false,
+      praiseText = 'Hebat!',
+      hideLabel = false,
+      onSelectBasket,
+    },
+    ref
+  ) => {
+    const latestItem = sortedItems.length > 0 ? sortedItems[sortedItems.length - 1] : null
+    const labelText = hideLabel ? (latestItem ? latestItem.name : '?') : basket.label
+
+    return (
+      <button
+        ref={ref}
+        type="button"
+        aria-label={`Bayangan ${basket.label}`}
+        className={`relative flex min-h-[162px] w-full cursor-pointer touch-manipulation flex-col items-center justify-between rounded-[30px] border-4 px-2.5 pt-3 pb-3 transition-all duration-200 focus:outline-none active:scale-95 sm:min-h-[192px] sm:px-3 ${
+          isHighlighted
+            ? `scale-108 ring-8 ${basket.ringClass} shadow-2xl`
+            : isHinted
+              ? 'animate-pulse ring-8 ring-amber-300 shadow-2xl'
+              : 'shadow-[0_9px_0_rgba(15,23,42,0.14)]'
+        } ${isCelebrating ? 'animate-basket-jelly' : ''} ${
+          isGentleRetry ? 'animate-gentle-wiggle' : ''
+        } ${isInviting && !isHighlighted && !isHinted ? 'scale-[1.03]' : ''}`}
+        style={{
+          backgroundColor: basket.lightHex,
+          borderColor: basket.accentHex,
+        }}
+        onClick={() => onSelectBasket(basket.targetKey)}
+      >
+        {/* Ledakan Bintang Pujian Saat Berhasil Menempel */}
+        {isCelebrating && (
+          <div className="animate-star-burst pointer-events-none absolute -top-9 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border-2 border-white bg-amber-400 px-3 py-1 text-sm font-black whitespace-nowrap text-white shadow-lg">
+            <span>{praiseText}</span>
+            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white" aria-hidden="true">
+              <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
+            </svg>
+          </div>
+        )}
+
+        {/* Area Bayangan Bentuk/Gambar + Gambar Stiker yang Sudah Ditempel */}
+        <div className="pointer-events-none relative flex flex-1 w-full items-center justify-center">
+          {basket.shadowImageSrc ? (
+            <img
+              src={basket.shadowImageSrc}
+              alt=""
+              draggable={false}
+              aria-hidden="true"
+              className={`pointer-events-none h-24 w-24 select-none object-contain transition-all duration-200 sm:h-28 sm:w-28 ${
+                isInviting ? 'scale-105' : ''
+              } ${latestItem ? 'opacity-20' : 'opacity-90 drop-shadow-xs'}`}
+            />
+          ) : (
+            <svg
+              viewBox="0 0 120 120"
+              className={`h-24 w-24 transition-transform duration-200 sm:h-28 sm:w-28 ${
+                isInviting ? 'scale-105' : ''
+              } ${latestItem ? 'opacity-45' : 'opacity-100'}`}
+              aria-hidden="true"
+            >
+              {renderShapeSilhouette(basket.shapeKind)}
+            </svg>
+          )}
+
+          {/* Gambar benda yang berhasil ditempel pas di tengah bayangan */}
+          {latestItem && (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="animate-speech-pop flex h-22 w-22 items-center justify-center rounded-full border-3 border-white bg-white/95 p-2 shadow-md sm:h-26 sm:w-26">
+                {latestItem.imageSrc ? (
+                  <img
+                    src={latestItem.imageSrc}
+                    alt=""
+                    draggable={false}
+                    aria-hidden="true"
+                    className="pointer-events-none h-full w-full select-none object-contain"
+                  />
+                ) : (
+                  <ObjectIllustration variant={latestItem.variant} color={latestItem.color} />
+                )}
+              </div>
+              {sortedItems.length > 1 && (
+                <span className="absolute top-0 right-1 rounded-full border-2 border-white bg-amber-400 px-2 py-0.5 text-xs font-black text-white shadow-sm">
+                  {sortedItems.length}x
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <span
+          className={`mt-1 rounded-full px-4 py-1 text-base font-black tracking-wide text-white shadow-sm sm:px-5 sm:text-lg ${
+            hideLabel && !latestItem ? 'bg-slate-400' : basket.badgeBgClass
+          }`}
+        >
+          {labelText}
+        </span>
+      </button>
+    )
+  }
+)
+
+ShapeShadowSlot.displayName = 'ShapeShadowSlot'

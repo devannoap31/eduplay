@@ -1,9 +1,11 @@
 import type {
   BasketConfig,
+  ColorCountOption,
   ColorLearningChallenge,
   GameLevel,
   GameObjectItem,
 } from '../types'
+import { SHADOW_PAIRS, SHADOW_PAIR_MAP } from './shadowAssets'
 
 export const BASIC_COLOR_BASKETS: BasketConfig[] = [
   {
@@ -78,6 +80,32 @@ export const RAINBOW_COLOR_BASKETS: BasketConfig[] = [
   },
 ]
 
+export const ALL_COLOR_BASKETS: BasketConfig[] = [
+  ...RAINBOW_COLOR_BASKETS,
+  {
+    id: 'pink',
+    targetKey: 'pink',
+    label: 'Pink',
+    accentHex: '#EC4899',
+    lightHex: '#FCE7F3',
+    rimHex: '#DB2777',
+    shadowHex: '#9D174D',
+    badgeBgClass: 'bg-pink-500',
+    ringClass: 'ring-pink-400',
+  },
+  {
+    id: 'brown',
+    targetKey: 'brown',
+    label: 'Cokelat',
+    accentHex: '#92400E',
+    lightHex: '#FEF3C7',
+    rimHex: '#78350F',
+    shadowHex: '#451A03',
+    badgeBgClass: 'bg-amber-800',
+    ringClass: 'ring-amber-700',
+  },
+]
+
 export const SHAPE_BASKETS: BasketConfig[] = [
   {
     id: 'circle',
@@ -129,48 +157,71 @@ export const SHAPE_BASKETS: BasketConfig[] = [
   },
 ]
 
-export const CATEGORY_BASKETS: BasketConfig[] = [
+export const SHADOW_DEFAULT_BASKETS: BasketConfig[] = SHADOW_PAIRS.slice(0, 4).map((pair) => ({
+  id: `shadow-slot-${pair.key}`,
+  targetKey: pair.key,
+  label: pair.name,
+  accentHex: '#38BDF8',
+  lightHex: '#F0F9FF',
+  rimHex: '#0EA5E9',
+  shadowHex: '#0284C7',
+  badgeBgClass: 'bg-sky-500',
+  ringClass: 'ring-amber-300',
+  shadowImageSrc: pair.shadowSrc,
+}))
+
+export const HABITAT_BASKETS: BasketConfig[] = [
   {
-    id: 'fruit',
-    targetKey: 'fruit',
-    label: 'Buah',
-    accentHex: '#EF4444',
-    lightHex: '#FEE2E2',
-    rimHex: '#DC2626',
-    shadowHex: '#B91C1C',
-    badgeBgClass: 'bg-rose-500',
-    ringClass: 'ring-rose-400',
-    categoryKind: 'fruit',
+    id: 'sea',
+    targetKey: 'sea',
+    label: 'Laut',
+    accentHex: '#0284C7',
+    lightHex: '#E0F2FE',
+    rimHex: '#0369A1',
+    shadowHex: '#075985',
+    badgeBgClass: 'bg-sky-600',
+    ringClass: 'ring-sky-400',
+    habitatKind: 'sea',
   },
   {
-    id: 'animal',
-    targetKey: 'animal',
-    label: 'Hewan',
-    accentHex: '#22C55E',
+    id: 'land',
+    targetKey: 'land',
+    label: 'Darat',
+    accentHex: '#16A34A',
     lightHex: '#DCFCE7',
-    rimHex: '#16A34A',
-    shadowHex: '#15803D',
-    badgeBgClass: 'bg-emerald-500',
+    rimHex: '#15803D',
+    shadowHex: '#166534',
+    badgeBgClass: 'bg-emerald-600',
     ringClass: 'ring-emerald-400',
-    categoryKind: 'animal',
+    habitatKind: 'land',
   },
   {
-    id: 'school',
-    targetKey: 'school',
-    label: 'Sekolah',
-    accentHex: '#3B82F6',
-    lightHex: '#DBEAFE',
-    rimHex: '#2563EB',
-    shadowHex: '#1D4ED8',
-    badgeBgClass: 'bg-blue-500',
-    ringClass: 'ring-blue-400',
-    categoryKind: 'school',
+    id: 'sky',
+    targetKey: 'sky',
+    label: 'Udara',
+    accentHex: '#8B5CF6',
+    lightHex: '#EDE9FE',
+    rimHex: '#7C3AED',
+    shadowHex: '#5B21B6',
+    badgeBgClass: 'bg-violet-500',
+    ringClass: 'ring-violet-400',
+    habitatKind: 'sky',
   },
 ]
 
-/**
- * Tantangan pengenalan warna campuran (setiap babak menampilkan 4 warna berbeda agar kontras dan mudah dijawab anak TK).
- */
+export const COLOR_COUNT_OPTIONS: { count: ColorCountOption; label: string; swatches: string[] }[] = [
+  {
+    count: 4,
+    label: '4 Warna',
+    swatches: ['#EF4444', '#FACC15', '#3B82F6', '#22C55E'],
+  },
+  {
+    count: 6,
+    label: '6 Warna',
+    swatches: ['#EF4444', '#FACC15', '#3B82F6', '#22C55E', '#F97316', '#A855F7'],
+  },
+]
+
 export const COLOR_LEARNING_CHALLENGES: ColorLearningChallenge[] = [
   {
     targetColor: 'red',
@@ -230,22 +281,28 @@ const COLOR_BASIC_POOL: Omit<GameObjectItem, 'sorted'>[] = [
   { id: 'c-ball-red', name: 'Bola', spokenName: 'Bola Merah', correctSentence: 'Yeay, betul! Bolanya warna merah!', targetKey: 'red', color: 'red', variant: 'ball', hint: 'Bola ini warnanya merah ya!' },
   { id: 'c-apple-red', name: 'Apel', spokenName: 'Apel Merah', correctSentence: 'Pintar! Apelnya warna merah!', targetKey: 'red', color: 'red', variant: 'apple', hint: 'Apel manis ini warnanya merah!' },
   { id: 'c-strawberry-red', name: 'Stroberi', spokenName: 'Stroberi Merah', correctSentence: 'Asyik! Stroberinya warna merah!', targetKey: 'red', color: 'red', variant: 'strawberry', hint: 'Stroberi segar ini warnanya merah!' },
+  { id: 'c-cherry-red', name: 'Ceri', spokenName: 'Ceri Merah', correctSentence: 'Hebat! Cerinya warna merah!', targetKey: 'red', color: 'red', variant: 'cherry', hint: 'Buah ceri ini warnanya merah!' },
   { id: 'c-cup-yellow', name: 'Gelas', spokenName: 'Gelas Kuning', correctSentence: 'Hebat! Gelasnya warna kuning!', targetKey: 'yellow', color: 'yellow', variant: 'cup', hint: 'Gelas lucu ini warnanya kuning!' },
   { id: 'c-banana-yellow', name: 'Pisang', spokenName: 'Pisang Kuning', correctSentence: 'Yeay! Pisangnya warna kuning!', targetKey: 'yellow', color: 'yellow', variant: 'banana', hint: 'Pisang manis ini warnanya kuning!' },
+  { id: 'c-pineapple-yellow', name: 'Nanas', spokenName: 'Nanas Kuning', correctSentence: 'Pintar! Nanasnya warna kuning!', targetKey: 'yellow', color: 'yellow', variant: 'pineapple', hint: 'Nanas segar ini warnanya kuning!' },
   { id: 'c-star-yellow', name: 'Bintang', spokenName: 'Bintang Kuning', correctSentence: 'Keren! Bintangnya warna kuning!', targetKey: 'yellow', color: 'yellow', variant: 'star', hint: 'Bintang berkilau ini warnanya kuning!' },
   { id: 'c-bag-blue', name: 'Tas', spokenName: 'Tas Biru', correctSentence: 'Betul! Tasnya warna biru!', targetKey: 'blue', color: 'blue', variant: 'bag', hint: 'Tas sekolah ini warnanya biru!' },
   { id: 'c-whale-blue', name: 'Paus', spokenName: 'Paus Biru', correctSentence: 'Pintar! Pausnya warna biru!', targetKey: 'blue', color: 'blue', variant: 'whale', hint: 'Ikan paus lucu ini warnanya biru!' },
+  { id: 'c-blueberry-blue', name: 'Blueberry', spokenName: 'Blueberry Biru', correctSentence: 'Yeay! Blueberry ini warna biru!', targetKey: 'blue', color: 'blue', variant: 'blueberry', hint: 'Buah blueberry ini warnanya biru!' },
   { id: 'c-umbrella-blue', name: 'Payung', spokenName: 'Payung Biru', correctSentence: 'Asyik! Payungnya warna biru!', targetKey: 'blue', color: 'blue', variant: 'umbrella', hint: 'Payung ini warnanya biru!' },
   { id: 'c-shoes-green', name: 'Sepatu', spokenName: 'Sepatu Hijau', correctSentence: 'Hebat! Sepatunya warna hijau!', targetKey: 'green', color: 'green', variant: 'shoes', hint: 'Sepatu keren ini warnanya hijau!' },
   { id: 'c-frog-green', name: 'Katak', spokenName: 'Katak Hijau', correctSentence: 'Yeay! Kataknya warna hijau!', targetKey: 'green', color: 'green', variant: 'frog', hint: 'Katak lucu ini warnanya hijau!' },
-  { id: 'c-leaf-green', name: 'Daun', spokenName: 'Daun Hijau', correctSentence: 'Bagus! Daunnya warna hijau!', targetKey: 'green', color: 'green', variant: 'leaf', hint: 'Daun segar ini warnanya hijau!' },
+  { id: 'c-avocado-green', name: 'Alpukat', spokenName: 'Alpukat Hijau', correctSentence: 'Pintar! Alpukatnya warna hijau!', targetKey: 'green', color: 'green', variant: 'avocado', hint: 'Buah alpukat ini warnanya hijau!' },
+  { id: 'c-apple-green', name: 'Apel Hijau', spokenName: 'Apel Hijau', correctSentence: 'Bagus! Apelnya warna hijau!', targetKey: 'green', color: 'green', variant: 'apple', hint: 'Apel segar ini warnanya hijau!' },
 ]
 
 const COLOR_RAINBOW_POOL: Omit<GameObjectItem, 'sorted'>[] = [
   ...COLOR_BASIC_POOL,
   { id: 'c-orange-orange', name: 'Jeruk', spokenName: 'Jeruk Oranye', correctSentence: 'Pintar! Jeruknya warna oranye!', targetKey: 'orange', color: 'orange', variant: 'orange', hint: 'Jeruk segar ini warnanya oranye!' },
+  { id: 'c-mango-orange', name: 'Mangga', spokenName: 'Mangga Oranye', correctSentence: 'Asyik! Mangganya warna oranye!', targetKey: 'orange', color: 'orange', variant: 'mango', hint: 'Mangga manis ini warnanya oranye!' },
   { id: 'c-carrot-orange', name: 'Wortel', spokenName: 'Wortel Oranye', correctSentence: 'Hebat! Wortelnya warna oranye!', targetKey: 'orange', color: 'orange', variant: 'carrot', hint: 'Wortel sehat ini warnanya oranye!' },
   { id: 'c-grape-purple', name: 'Anggur', spokenName: 'Anggur Ungu', correctSentence: 'Asyik! Anggurnya warna ungu!', targetKey: 'purple', color: 'purple', variant: 'grape', hint: 'Anggur manis ini warnanya ungu!' },
+  { id: 'c-mangosteen-purple', name: 'Manggis', spokenName: 'Manggis Ungu', correctSentence: 'Pintar! Manggisnya warna ungu!', targetKey: 'purple', color: 'purple', variant: 'mangosteen', hint: 'Buah manggis ini kulitnya ungu!' },
   { id: 'c-eggplant-purple', name: 'Terong', spokenName: 'Terong Ungu', correctSentence: 'Betul! Terongnya warna ungu!', targetKey: 'purple', color: 'purple', variant: 'eggplant', hint: 'Terong ini warnanya ungu!' },
 ]
 
@@ -258,75 +315,128 @@ const SHAPE_POOL: Omit<GameObjectItem, 'sorted'>[] = [
   { id: 's-gift', name: 'Kado', spokenName: 'Kado Persegi', correctSentence: 'Keren! Kadonya berbentuk persegi!', targetKey: 'square', color: 'purple', shape: 'square', variant: 'gift', hint: 'Kotak kado punya empat sisi sama, bentuknya persegi!' },
   { id: 's-window', name: 'Jendela', spokenName: 'Jendela Persegi', correctSentence: 'Pintar! Jendelanya berbentuk persegi!', targetKey: 'square', color: 'blue', shape: 'square', variant: 'window', hint: 'Jendela ini bentuknya persegi!' },
   { id: 's-star', name: 'Bintang', spokenName: 'Bintang', correctSentence: 'Yeay! Ini bentuknya bintang!', targetKey: 'star', color: 'yellow', shape: 'star', variant: 'star', hint: 'Ini bentuknya bintang berkilau!' },
+  { id: 's-starfish', name: 'Bintang Laut', spokenName: 'Bintang Laut', correctSentence: 'Keren! Bintang laut bentuknya bintang!', targetKey: 'star', color: 'orange', shape: 'star', variant: 'starfish', hint: 'Bintang laut punya lima sudut seperti bintang!' },
 ]
 
-const CATEGORY_POOL: Omit<GameObjectItem, 'sorted'>[] = [
-  { id: 'k-apple', name: 'Apel', spokenName: 'Apel adalah Buah', correctSentence: 'Yeay, betul! Apel itu buah!', targetKey: 'fruit', color: 'red', category: 'fruit', variant: 'apple', hint: 'Apel bisa dimakan, masuk kelompok buah ya!' },
-  { id: 'k-banana', name: 'Pisang', spokenName: 'Pisang adalah Buah', correctSentence: 'Pintar! Pisang itu buah-buahan!', targetKey: 'fruit', color: 'yellow', category: 'fruit', variant: 'banana', hint: 'Pisang manis masuk kelompok buah!' },
-  { id: 'k-orange', name: 'Jeruk', spokenName: 'Jeruk adalah Buah', correctSentence: 'Asyik! Jeruk itu buah segar!', targetKey: 'fruit', color: 'orange', category: 'fruit', variant: 'orange', hint: 'Jeruk masuk kelompok buah!' },
-  { id: 'k-grape', name: 'Anggur', spokenName: 'Anggur adalah Buah', correctSentence: 'Hebat! Anggur itu buah manis!', targetKey: 'fruit', color: 'purple', category: 'fruit', variant: 'grape', hint: 'Anggur masuk kelompok buah!' },
-  { id: 'k-frog', name: 'Katak', spokenName: 'Katak adalah Hewan', correctSentence: 'Betul! Katak itu hewan!', targetKey: 'animal', color: 'green', category: 'animal', variant: 'frog', hint: 'Katak bisa melompat, masuk kelompok hewan!' },
-  { id: 'k-whale', name: 'Paus', spokenName: 'Paus adalah Hewan', correctSentence: 'Pintar! Paus itu hewan laut!', targetKey: 'animal', color: 'blue', category: 'animal', variant: 'whale', hint: 'Paus berenang di laut, masuk kelompok hewan!' },
-  { id: 'k-fish', name: 'Ikan', spokenName: 'Ikan adalah Hewan', correctSentence: 'Asyik! Ikan itu hewan!', targetKey: 'animal', color: 'orange', category: 'animal', variant: 'fish', hint: 'Ikan berenang di air, masuk kelompok hewan!' },
-  { id: 'k-butterfly', name: 'Kupu-kupu', spokenName: 'Kupu-kupu adalah Hewan', correctSentence: 'Hebat! Kupu-kupu itu hewan!', targetKey: 'animal', color: 'purple', category: 'animal', variant: 'butterfly', hint: 'Kupu-kupu terbang cantik, masuk kelompok hewan!' },
-  { id: 'k-bag', name: 'Tas', spokenName: 'Tas untuk Sekolah', correctSentence: 'Yeay! Tas dipakai ke sekolah!', targetKey: 'school', color: 'blue', category: 'school', variant: 'bag', hint: 'Tas dibawa saat berangkat ke sekolah!' },
-  { id: 'k-book', name: 'Buku', spokenName: 'Buku untuk Sekolah', correctSentence: 'Pintar! Buku untuk belajar di sekolah!', targetKey: 'school', color: 'green', category: 'school', variant: 'book', hint: 'Buku dipakai belajar di sekolah!' },
-  { id: 'k-pencil', name: 'Pensil', spokenName: 'Pensil untuk Sekolah', correctSentence: 'Betul! Pensil untuk menulis di sekolah!', targetKey: 'school', color: 'yellow', category: 'school', variant: 'pencil', hint: 'Pensil dipakai menulis di sekolah!' },
-  { id: 'k-shoes', name: 'Sepatu', spokenName: 'Sepatu untuk Sekolah', correctSentence: 'Asyik! Sepatu dipakai ke sekolah!', targetKey: 'school', color: 'red', category: 'school', variant: 'shoes', hint: 'Sepatu dipakai saat ke sekolah!' },
+export function createShadowRound(): { items: GameObjectItem[]; baskets: BasketConfig[] } {
+  const count = 4 + Math.floor(Math.random() * 3) // 4 sampai 6 pasangan bayangan per ronde
+  const chosenPairs = shuffleArray(SHADOW_PAIRS).slice(0, count)
+
+  const items: GameObjectItem[] = shuffleArray(chosenPairs).map((pair) => ({
+    id: `sh-${pair.key}`,
+    name: pair.name,
+    spokenName: pair.name,
+    correctSentence: `Yeay! Ini bayangan ${pair.name}!`,
+    targetKey: pair.key,
+    color: pair.color,
+    variant: 'star',
+    imageSrc: pair.colorSrc,
+    hint: pair.hint,
+    sorted: false,
+  }))
+
+  const baskets: BasketConfig[] = shuffleArray(chosenPairs).map((pair) => ({
+    id: `shadow-slot-${pair.key}`,
+    targetKey: pair.key,
+    label: pair.name,
+    accentHex: '#38BDF8',
+    lightHex: '#F0F9FF',
+    rimHex: '#0EA5E9',
+    shadowHex: '#0284C7',
+    badgeBgClass: 'bg-sky-500',
+    ringClass: 'ring-amber-300',
+    shadowImageSrc: pair.shadowSrc,
+  }))
+
+  return { items, baskets }
+}
+
+const HABITAT_POOL: Omit<GameObjectItem, 'sorted'>[] = [
+  { id: 'h-whale', name: 'Paus', spokenName: 'Paus di Laut', correctSentence: 'Yeay! Paus berenang di laut!', targetKey: 'sea', color: 'blue', habitat: 'sea', variant: 'whale', hint: 'Ikan paus hidup dan berenang di laut!' },
+  { id: 'h-fish', name: 'Ikan', spokenName: 'Ikan di Laut', correctSentence: 'Pintar! Ikan berenang di laut!', targetKey: 'sea', color: 'orange', habitat: 'sea', variant: 'fish', hint: 'Ikan berenang di air laut!' },
+  { id: 'h-octopus', name: 'Gurita', spokenName: 'Gurita di Laut', correctSentence: 'Asyik! Gurita hidup di laut!', targetKey: 'sea', color: 'purple', habitat: 'sea', variant: 'octopus', hint: 'Gurita bertentakel hidup di dalam laut!' },
+  { id: 'h-ship', name: 'Kapal', spokenName: 'Kapal di Laut', correctSentence: 'Hebat! Kapal berlayar di laut!', targetKey: 'sea', color: 'red', habitat: 'sea', variant: 'ship', hint: 'Kapal berlayar di atas air laut!' },
+  { id: 'h-car', name: 'Mobil', spokenName: 'Mobil di Darat', correctSentence: 'Betul! Mobil berjalan di darat!', targetKey: 'land', color: 'red', habitat: 'land', variant: 'car', hint: 'Mobil punya roda untuk berjalan di jalan darat!' },
+  { id: 'h-cat', name: 'Kucing', spokenName: 'Kucing di Darat', correctSentence: 'Pintar! Kucing bermain di darat!', targetKey: 'land', color: 'orange', habitat: 'land', variant: 'cat', hint: 'Kucing berjalan di darat ya!' },
+  { id: 'h-frog', name: 'Katak', spokenName: 'Katak di Darat', correctSentence: 'Asyik! Katak melompat di darat!', targetKey: 'land', color: 'green', habitat: 'land', variant: 'frog', hint: 'Katak melompat di darat!' },
+  { id: 'h-bear', name: 'Beruang', spokenName: 'Beruang di Darat', correctSentence: 'Hebat! Beruang hidup di darat!', targetKey: 'land', color: 'brown', habitat: 'land', variant: 'bear', hint: 'Beruang berjalan di hutan darat!' },
+  { id: 'h-plane', name: 'Pesawat', spokenName: 'Pesawat di Udara', correctSentence: 'Yeay! Pesawat terbang di udara!', targetKey: 'sky', color: 'blue', habitat: 'sky', variant: 'plane', hint: 'Pesawat terbang tinggi di langit udara!' },
+  { id: 'h-bird', name: 'Burung', spokenName: 'Burung di Udara', correctSentence: 'Pintar! Burung terbang di udara!', targetKey: 'sky', color: 'yellow', habitat: 'sky', variant: 'bird', hint: 'Burung mengepakkan sayap di udara!' },
+  { id: 'h-butterfly', name: 'Kupu-kupu', spokenName: 'Kupu-kupu di Udara', correctSentence: 'Asyik! Kupu-kupu terbang di udara!', targetKey: 'sky', color: 'pink', habitat: 'sky', variant: 'butterfly', hint: 'Kupu-kupu terbang tinggi di udara!' },
+  { id: 'h-balloon', name: 'Balon Udara', spokenName: 'Balon Udara di Langit', correctSentence: 'Keren! Balon udara melayang di udara!', targetKey: 'sky', color: 'purple', habitat: 'sky', variant: 'balloon', hint: 'Balon udara terbang melayang di langit!' },
 ]
 
-/**
- * Urutan petualangan bertahap:
- * 1. Tebak Warna Dasar -> 2. Tebak Bentuk -> 3. Tebak Kategori -> 4. Warna Pelangi
- */
-export const GAME_LEVELS: GameLevel[] = [
-  {
+export function getColorLevelByCount(colorCount: ColorCountOption): GameLevel {
+  if (colorCount === 6) {
+    return {
+      id: 'color-basic',
+      mode: 'color',
+      title: 'Tebak Warna',
+      subtitle: '6 Warna Pelangi!',
+      badge: 'Babak 1',
+      iconVariant: 'apple',
+      iconColor: 'red',
+      minDrawCount: 6,
+      drawCount: 10,
+      baskets: RAINBOW_COLOR_BASKETS,
+      itemPool: COLOR_RAINBOW_POOL,
+    }
+  }
+  return {
     id: 'color-basic',
     mode: 'color',
     title: 'Tebak Warna',
-    subtitle: 'Merah, Kuning, Biru, Hijau',
+    subtitle: '4 & 6 Warna Seru!',
     badge: 'Babak 1',
     iconVariant: 'apple',
     iconColor: 'red',
+    minDrawCount: 5,
     drawCount: 8,
     baskets: BASIC_COLOR_BASKETS,
     itemPool: COLOR_BASIC_POOL,
-  },
+  }
+}
+
+export const GAME_LEVELS: GameLevel[] = [
+  getColorLevelByCount(4),
   {
     id: 'shape-sort',
     mode: 'shape',
     title: 'Tebak Bentuk',
-    subtitle: 'Lingkaran, Segitiga, Persegi, Bintang',
+    subtitle: 'Tempel ke Bayangan Bentuk!',
     badge: 'Babak 2',
     iconVariant: 'pizza',
     iconColor: 'orange',
-    drawCount: 8,
+    drawCount: 4,
     baskets: SHAPE_BASKETS,
     itemPool: SHAPE_POOL,
   },
   {
-    id: 'category-sort',
-    mode: 'category',
-    title: 'Tebak Kategori',
-    subtitle: 'Buah, Hewan, & Sekolah',
+    id: 'shadow-sort',
+    mode: 'shadow',
+    title: 'Tebak Bayangan',
+    subtitle: 'Cocokkan Gambar & Bayangannya!',
     badge: 'Babak 3',
-    iconVariant: 'butterfly',
-    iconColor: 'purple',
-    drawCount: 9,
-    baskets: CATEGORY_BASKETS,
-    itemPool: CATEGORY_POOL,
+    iconVariant: 'star',
+    iconColor: 'orange',
+    iconImageSrc: SHADOW_PAIR_MAP.cat.colorSrc,
+    minDrawCount: 4,
+    drawCount: 6,
+    baskets: SHADOW_DEFAULT_BASKETS,
+    itemPool: [],
   },
   {
-    id: 'color-rainbow',
-    mode: 'color',
-    title: 'Warna Pelangi',
-    subtitle: '6 Warna Seru!',
+    id: 'habitat-sort',
+    mode: 'habitat',
+    title: 'Tebak Tempat',
+    subtitle: 'Laut, Darat, & Udara',
     badge: 'Babak 4',
-    iconVariant: 'grape',
-    iconColor: 'purple',
+    iconVariant: 'plane',
+    iconColor: 'blue',
+    minDrawCount: 6,
     drawCount: 9,
-    baskets: RAINBOW_COLOR_BASKETS,
-    itemPool: COLOR_RAINBOW_POOL,
+    baskets: HABITAT_BASKETS,
+    itemPool: HABITAT_POOL,
   },
 ]
 
@@ -349,19 +459,30 @@ export function generateBalancedRandomizedItems(level: GameLevel): GameObjectIte
     if (group) group.push(item)
   }
 
-  const chosen: Omit<GameObjectItem, 'sorted'>[] = []
-  for (const basket of shuffleArray(level.baskets)) {
-    const group = shuffleArray(byTarget.get(basket.targetKey) ?? [])
-    if (group.length > 0 && chosen.length < level.drawCount) {
-      chosen.push(group[0])
-    }
+  for (const [key, group] of byTarget.entries()) {
+    byTarget.set(key, shuffleArray(group))
   }
 
-  const chosenIds = new Set(chosen.map((i) => i.id))
-  const remainingPool = shuffleArray(level.itemPool.filter((i) => !chosenIds.has(i.id)))
-  for (const item of remainingPool) {
-    if (chosen.length >= level.drawCount) break
-    chosen.push(item)
+  const minCount = level.minDrawCount ?? level.drawCount
+  const targetCount =
+    minCount < level.drawCount
+      ? minCount + Math.floor(Math.random() * (level.drawCount - minCount + 1))
+      : level.drawCount
+
+  const chosen: Omit<GameObjectItem, 'sorted'>[] = []
+  let roundIdx = 0
+  while (chosen.length < targetCount) {
+    let addedInRound = false
+    for (const basket of shuffleArray(level.baskets)) {
+      if (chosen.length >= targetCount) break
+      const group = byTarget.get(basket.targetKey) ?? []
+      if (roundIdx < group.length) {
+        chosen.push(group[roundIdx])
+        addedInRound = true
+      }
+    }
+    if (!addedInRound) break
+    roundIdx += 1
   }
 
   return shuffleArray(chosen).map((item) => ({

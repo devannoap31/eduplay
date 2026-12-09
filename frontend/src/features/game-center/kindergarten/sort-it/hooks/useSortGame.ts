@@ -1,7 +1,14 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { GAME_LEVELS, generateBalancedRandomizedItems } from '../data/gameLevels'
+import {
+  GAME_LEVELS,
+  createShadowRound,
+  generateBalancedRandomizedItems,
+  getColorLevelByCount,
+} from '../data/gameLevels'
 import { gameAudio } from '../services/audio'
 import type {
+  BasketConfig,
+  ColorCountOption,
   GameLevel,
   GameObjectItem,
   GameState,
@@ -28,9 +35,11 @@ function resolveLevelIndex(levelRef: number | string): number {
 function getQuestionSuffixForMode(mode: GameLevel['mode']): string {
   switch (mode) {
     case 'shape':
-      return 'bentuknya apa ya?'
-    case 'category':
-      return 'masuk kelompok mana ya?'
+      return 'cocok dengan bayangan bentuk apa ya?'
+    case 'shadow':
+      return 'bayangannya yang mana ya?'
+    case 'habitat':
+      return 'tempatnya di mana ya?'
     default:
       return 'warnanya apa ya?'
   }
@@ -39,9 +48,11 @@ function getQuestionSuffixForMode(mode: GameLevel['mode']): string {
 function getIntroSpeechForMode(mode: GameLevel['mode']): string {
   switch (mode) {
     case 'shape':
-      return 'Yuk masukkan benda ke keranjang bentuknya!'
-    case 'category':
-      return 'Yuk kelompokkan buah, hewan, dan alat sekolah!'
+      return 'Yuk tempelkan gambar ke bayangan bentuk yang cocok!'
+    case 'shadow':
+      return 'Yuk geser gambar ke bayangan yang cocok!'
+    case 'habitat':
+      return 'Yuk masukkan benda ke laut, darat, atau udara!'
     default:
       return 'Yuk masukkan benda ke keranjang warnanya!'
   }
@@ -50,6 +61,8 @@ function getIntroSpeechForMode(mode: GameLevel['mode']): string {
 export function useSortGame() {
   const [gameState, setGameState] = useState<GameState>('welcome')
   const [currentLevelId, setCurrentLevelId] = useState<string>(GAME_LEVELS[0].id)
+  const [colorCount, setColorCount] = useState<ColorCountOption>(4)
+  const [shadowBaskets, setShadowBaskets] = useState<BasketConfig[]>(() => GAME_LEVELS[2].baskets)
   const [objects, setObjects] = useState<GameObjectItem[]>([])
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null)
   const [isPaused, setIsPaused] = useState(false)
@@ -58,6 +71,7 @@ export function useSortGame() {
   const [currentStreak, setCurrentStreak] = useState(0)
   const [bestStreak, setBestStreak] = useState(0)
   const [hintBasketKey, setHintBasketKey] = useState<string | null>(null)
+  const [keywordHint, setKeywordHint] = useState<string | null>(null)
   const [lastPraiseText, setLastPraiseText] = useState('Yeay!')
   const [correctBannerText, setCorrectBannerText] = useState('')
   const [mascotMessage, setMascotMessage] = useState(WELCOME_MASCOT_MESSAGE)
@@ -75,10 +89,16 @@ export function useSortGame() {
     return idx >= 0 ? idx : 0
   }, [currentLevelId])
 
-  const currentLevel = useMemo<GameLevel>(
-    () => GAME_LEVELS[currentLevelIndex] ?? GAME_LEVELS[0],
-    [currentLevelIndex]
-  )
+  const currentLevel = useMemo<GameLevel>(() => {
+    const base = GAME_LEVELS[currentLevelIndex] ?? GAME_LEVELS[0]
+    if (base.id === 'color-basic') {
+      return getColorLevelByCount(colorCount)
+    }
+    if (base.id === 'shadow-sort') {
+      return { ...base, baskets: shadowBaskets }
+    }
+    return base
+  }, [colorCount, currentLevelIndex, shadowBaskets])
 
   const hasNextLevel = currentLevelIndex < GAME_LEVELS.length - 1
   const nextLevel = hasNextLevel ? GAME_LEVELS[currentLevelIndex + 1] : null
@@ -139,16 +159,62 @@ export function useSortGame() {
     gameAudio.speak(targetLevel.title)
   }, [])
 
+  const selectColorCount = useCallback(
+    (count: ColorCountOption) => {
+      setColorCount(count)
+      gameAudio.unlock()
+      gameAudio.playPop()
+
+      if (
+        currentLevelId === 'color-basic' &&
+        (gameState === 'playing' ||
+          gameState === 'checking' ||
+          gameState === 'correct' ||
+          gameState === 'retry')
+      ) {
+        const nextColorLevel = getColorLevelByCount(count)
+        sessionTokenRef.current += 1
+        setObjects(generateBalancedRandomizedItems(nextColorLevel))
+        setSelectedObjectId(null)
+        activeAnimationRef.current = null
+        setLastCorrectBasket(null)
+        setLastRetryObjectId(null)
+        setLastRetryBasket(null)
+        setHintBasketKey(null)
+        setKeywordHint(null)
+        setCorrectBannerText('')
+        consecutiveWrongRef.current = 0
+        setAttemptCount(0)
+        setCorrectCount(0)
+        setCurrentStreak(0)
+        setBestStreak(0)
+        setIsPaused(false)
+        setMascotMood('point')
+        const msg = `Asyik! Sekarang main ${count} warna ya!`
+        setMascotMessage(msg)
+        setGameState('playing')
+        gameAudio.speak(msg)
+        return
+      }
+
+      gameAudio.speak(`${count} warna!`)
+    },
+    [currentLevelId, gameState]
+  )
+
   const startFromWelcome = useCallback(() => {
     gameAudio.unlock()
     gameAudio.playPop()
     setIsPaused(false)
     setMascotMood('point')
-    const msg = 'Sentuh bendanya, lalu masukkan ke keranjang yang pas ya!'
+    const msg =
+      currentLevel.mode === 'shape' || currentLevel.mode === 'shadow'
+        ? 'Sentuh gambarnya, lalu tempelkan ke bayangan yang pas ya!'
+        : 'Sentuh bendanya, lalu masukkan ke keranjang yang pas ya!'
     setMascotMessage(msg)
     setGameState('tutorial')
     gameAudio.speak(msg)
-  }, [])
+  }, [currentLevel.mode])
 
   const goToLearning = useCallback(() => {
     gameAudio.unlock()
@@ -169,18 +235,26 @@ export function useSortGame() {
       if (levelRef !== undefined) {
         const index = resolveLevelIndex(levelRef)
         if (index >= 0) {
-          targetLevel = GAME_LEVELS[index]
-          setCurrentLevelId(targetLevel.id)
+          const base = GAME_LEVELS[index]
+          targetLevel = base.id === 'color-basic' ? getColorLevelByCount(colorCount) : base
+          setCurrentLevelId(base.id)
         }
       }
 
-      setObjects(generateBalancedRandomizedItems(targetLevel))
+      if (targetLevel.mode === 'shadow') {
+        const round = createShadowRound()
+        setShadowBaskets(round.baskets)
+        setObjects(round.items)
+      } else {
+        setObjects(generateBalancedRandomizedItems(targetLevel))
+      }
       setSelectedObjectId(null)
       activeAnimationRef.current = null
       setLastCorrectBasket(null)
       setLastRetryObjectId(null)
       setLastRetryBasket(null)
       setHintBasketKey(null)
+      setKeywordHint(null)
       setCorrectBannerText('')
       consecutiveWrongRef.current = 0
       setAttemptCount(0)
@@ -195,7 +269,7 @@ export function useSortGame() {
       setGameState('playing')
       gameAudio.speak(intro)
     },
-    [currentLevel]
+    [colorCount, currentLevel]
   )
 
   const goToNextLevel = useCallback(() => {
@@ -216,6 +290,7 @@ export function useSortGame() {
         setSelectedObjectId(null)
         consecutiveWrongRef.current = 0
         setHintBasketKey(null)
+        setKeywordHint(null)
         setMascotMood('point')
         setMascotMessage('Yuk pilih benda yang kamu suka!')
         gameAudio.playPop()
@@ -225,6 +300,7 @@ export function useSortGame() {
       setSelectedObjectId(objectId)
       consecutiveWrongRef.current = 0
       setHintBasketKey(null)
+      setKeywordHint(null)
       setMascotMood('point')
       const msg = `Ini ${target.name}! ${target.name} ${getQuestionSuffixForMode(currentLevel.mode)}`
       setMascotMessage(msg)
@@ -243,7 +319,12 @@ export function useSortGame() {
 
       if (!objId) {
         setMascotMood('point')
-        const msg = `Ini keranjang ${basket?.label ?? ''}! Sentuh bendanya dulu ya!`
+        const msg =
+          currentLevel.mode === 'shadow'
+            ? 'Ini gambar bayangan! Sentuh gambar berwarna dulu ya!'
+            : currentLevel.mode === 'shape'
+              ? `Ini bayangan ${basket?.label ?? ''}! Sentuh gambarnya dulu ya!`
+              : `Ini keranjang ${basket?.label ?? ''}! Sentuh bendanya dulu ya!`
         setMascotMessage(msg)
         gameAudio.playBasketTap()
         gameAudio.speak(msg)
@@ -272,6 +353,7 @@ export function useSortGame() {
         setBestStreak((prev) => Math.max(prev, nextStreak))
         consecutiveWrongRef.current = 0
         setHintBasketKey(null)
+        setKeywordHint(null)
         setLastCorrectBasket(basketKey)
 
         const shortPraise = PRAISE_SHORT[(correctCount + nextStreak) % PRAISE_SHORT.length]
@@ -294,8 +376,11 @@ export function useSortGame() {
 
         let msg: string
         if (nextWrongCount >= 2) {
+          setKeywordHint(targetObject.hint)
           setHintBasketKey(targetObject.targetKey)
-          msg = `Lihat keranjang yang berkilau ya! ${targetObject.hint}`
+          msg = `Kata kunci: ${targetObject.hint}`
+        } else if (currentLevel.mode === 'shadow') {
+          msg = `Ups, bayangannya belum cocok! Coba lihat ${targetObject.name} lagi ya.`
         } else {
           msg = `Ups, bukan di ${basket?.label ?? ''}! Coba lihat ${targetObject.name} lagi ya.`
         }
@@ -307,7 +392,16 @@ export function useSortGame() {
 
       return context
     },
-    [gameState, isLocked, currentLevel.baskets, selectedObjectId, objects, currentStreak, correctCount]
+    [
+      gameState,
+      isLocked,
+      currentLevel.baskets,
+      currentLevel.mode,
+      selectedObjectId,
+      objects,
+      currentStreak,
+      correctCount,
+    ]
   )
 
   const completeSortAnimation = useCallback(() => {
@@ -337,14 +431,11 @@ export function useSortGame() {
       if (!hasRemaining) {
         const token = sessionTokenRef.current
         const lvlTitle = currentLevel.title
-        const nextLvl = nextLevel
         void gameAudio.whenSpeechDone().then(() => {
           if (sessionTokenRef.current !== token) return
           setGameState((prev) => (prev === 'welcome' ? prev : 'completed'))
           setMascotMood('dance')
-          const doneMsg = nextLvl
-            ? `Hore, hebat! ${lvlTitle} selesai! Yuk lanjut ke ${nextLvl.title}!`
-            : 'Hore! Kamu hebat, semua babak sudah selesai!'
+          const doneMsg = `Hore, hebat! Kamu berhasil menyelesaikan ${lvlTitle}!`
           setMascotMessage(doneMsg)
           gameAudio.playCelebrate()
           gameAudio.speak(doneMsg)
@@ -352,7 +443,11 @@ export function useSortGame() {
       } else {
         setGameState('playing')
         setMascotMood('point')
-        setMascotMessage('Asyik! Yuk pilih benda berikutnya!')
+        setMascotMessage(
+          currentLevel.mode === 'shape' || currentLevel.mode === 'shadow'
+            ? 'Asyik! Yuk tempelkan gambar berikutnya!'
+            : 'Asyik! Yuk pilih benda berikutnya!'
+        )
       }
     } else {
       activeAnimationRef.current = null
@@ -361,7 +456,7 @@ export function useSortGame() {
       setGameState('playing')
       setMascotMood('encourage')
     }
-  }, [gameState, objects, currentLevel.title, nextLevel])
+  }, [gameState, objects, currentLevel.title, currentLevel.mode])
 
   const togglePause = useCallback(() => {
     gameAudio.playPop()
@@ -399,11 +494,28 @@ export function useSortGame() {
     setLastRetryObjectId(null)
     setLastRetryBasket(null)
     setHintBasketKey(null)
+    setKeywordHint(null)
     setCorrectBannerText('')
     setMascotMood('wave')
     setMascotMessage(WELCOME_MASCOT_MESSAGE)
     setGameState('welcome')
   }, [])
+
+  const requestHint = useCallback(() => {
+    if (gameState !== 'playing' || isLocked) return
+    const target = selectedObject ?? remainingObjects[0]
+    if (!target) return
+
+    gameAudio.unlock()
+    gameAudio.playSelect()
+    setSelectedObjectId(target.id)
+    setHintBasketKey(target.targetKey)
+    setKeywordHint(target.hint)
+    setMascotMood('point')
+    const msg = `Kata kunci: ${target.hint}`
+    setMascotMessage(msg)
+    gameAudio.speak(msg)
+  }, [gameState, isLocked, selectedObject, remainingObjects])
 
   const setMascotPrompt = useCallback((mood: MascotMood, message: string, shouldSpeak = false) => {
     setMascotMood(mood)
@@ -417,6 +529,7 @@ export function useSortGame() {
     gameState,
     currentLevelIndex,
     currentLevel,
+    colorCount,
     hasNextLevel,
     nextLevel,
     objects,
@@ -430,6 +543,7 @@ export function useSortGame() {
     currentStreak,
     bestStreak,
     hintBasketKey,
+    keywordHint,
     lastPraiseText,
     correctBannerText,
     sortedByBasket,
@@ -440,6 +554,7 @@ export function useSortGame() {
     lastRetryObjectId,
     lastRetryBasket,
     selectLevel,
+    selectColorCount,
     startFromWelcome,
     goToLearning,
     startGame,
@@ -449,6 +564,7 @@ export function useSortGame() {
     completeSortAnimation,
     togglePause,
     repeatInstruction,
+    requestHint,
     resetGame,
     backToWelcome,
     setMascotPrompt,

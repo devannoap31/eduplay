@@ -42,7 +42,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         <GameMascot mood="wave" size="md" message={mascotMessage} onSpeak={onSpeak} />
       </div>
 
-      {/* Pilihan 4 Mode Bermain (Tebak Warna, Tebak Bentuk, Tebak Kategori, Warna Pelangi) */}
+      {/* Pilihan 4 Mode Bermain (Tebak Warna, Tebak Bentuk, Tebak Bayangan, Tebak Tempat) */}
       <div className="mb-6 grid w-full max-w-5xl grid-cols-2 gap-3 lg:grid-cols-4 sm:gap-4">
         {GAME_LEVELS.map((level, idx) => {
           const badgeColor =
@@ -66,7 +66,17 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             >
               <div className="flex items-center gap-2.5">
                 <div className="object-bubble flex h-13 w-13 shrink-0 items-center justify-center rounded-full p-1.5 sm:h-15 sm:w-15">
-                  <ObjectIllustration variant={level.iconVariant} color={level.iconColor} />
+                  {level.iconImageSrc ? (
+                    <img
+                      src={level.iconImageSrc}
+                      alt=""
+                      draggable={false}
+                      aria-hidden="true"
+                      className="pointer-events-none h-full w-full select-none object-contain"
+                    />
+                  ) : (
+                    <ObjectIllustration variant={level.iconVariant} color={level.iconColor} />
+                  )}
                 </div>
                 <span
                   className={`rounded-full border-2 border-white/85 px-3 py-0.5 text-xs font-black text-white shadow-sm ${badgeColor}`}
@@ -76,7 +86,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               </div>
               <div>
                 <p className="text-base font-black text-sky-950 sm:text-lg">{level.title}</p>
-                <p className="text-xs font-bold text-sky-800/85">{level.subtitle}</p>
+                <p className="text-xs font-bold text-sky-800/85">
+                  {level.id === 'color-basic' ? '4 & 6 Warna Seru!' : level.subtitle}
+                </p>
               </div>
             </button>
           )

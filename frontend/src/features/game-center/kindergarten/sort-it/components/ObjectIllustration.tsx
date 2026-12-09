@@ -1,4 +1,21 @@
 import React, { useMemo } from 'react'
+import appleGreenImg from '../assets/fruits/apple-green.webp'
+import appleRedImg from '../assets/fruits/apple-red.webp'
+import avocadoImg from '../assets/fruits/avocado.webp'
+import bananaImg from '../assets/fruits/banana.webp'
+import blueberryImg from '../assets/fruits/blueberry.webp'
+import cherryImg from '../assets/fruits/cherry.webp'
+import grapeBlueImg from '../assets/fruits/grape-blue.webp'
+import grapeGreenImg from '../assets/fruits/grape-green.webp'
+import grapePurpleImg from '../assets/fruits/grape-purple.webp'
+import lemonImg from '../assets/fruits/lemon.webp'
+import mangoImg from '../assets/fruits/mango.webp'
+import mangosteenImg from '../assets/fruits/mangosteen.webp'
+import orangeImg from '../assets/fruits/orange.webp'
+import pineappleImg from '../assets/fruits/pineapple.webp'
+import plumBlueImg from '../assets/fruits/plum-blue.webp'
+import plumPurpleImg from '../assets/fruits/plum-purple.webp'
+import strawberryImg from '../assets/fruits/strawberry.webp'
 import type { ObjectVariant, SortColor } from '../types'
 
 interface ObjectIllustrationProps {
@@ -7,11 +24,48 @@ interface ObjectIllustrationProps {
   unpainted?: boolean
 }
 
+function getFruitAssetSrc(variant: ObjectVariant, color: SortColor): string | null {
+  switch (variant) {
+    case 'apple':
+      return color === 'green' ? appleGreenImg : appleRedImg
+    case 'strawberry':
+      return strawberryImg
+    case 'cherry':
+      return cherryImg
+    case 'banana':
+      return bananaImg
+    case 'lemon':
+      return lemonImg
+    case 'pineapple':
+      return pineappleImg
+    case 'blueberry':
+      return blueberryImg
+    case 'avocado':
+      return avocadoImg
+    case 'orange':
+      return orangeImg
+    case 'mango':
+      return mangoImg
+    case 'grape':
+      if (color === 'blue') return grapeBlueImg
+      if (color === 'green') return grapeGreenImg
+      return grapePurpleImg
+    case 'mangosteen':
+      return mangosteenImg
+    case 'plum':
+      return color === 'blue' ? plumBlueImg : plumPurpleImg
+    default:
+      return null
+  }
+}
+
 export const ObjectIllustration: React.FC<ObjectIllustrationProps> = ({
   variant,
   color,
   unpainted = false,
 }) => {
+  const fruitSrc = getFruitAssetSrc(variant, color)
+
   const palette = useMemo(() => {
     if (unpainted) {
       return { main: '#F1F5F9', dark: '#CBD5E1', light: '#FFFFFF', accent: '#E2E8F0' }
@@ -29,8 +83,26 @@ export const ObjectIllustration: React.FC<ObjectIllustrationProps> = ({
         return { main: '#F97316', dark: '#C2410C', light: '#FDBA74', accent: '#4ADE80' }
       case 'purple':
         return { main: '#A855F7', dark: '#7E22CE', light: '#D8B4FE', accent: '#FDE047' }
+      case 'pink':
+        return { main: '#EC4899', dark: '#BE185D', light: '#F9A8D4', accent: '#FDE047' }
+      case 'brown':
+        return { main: '#B45309', dark: '#78350F', light: '#FCD34D', accent: '#FEF3C7' }
     }
   }, [color, unpainted])
+
+  if (fruitSrc) {
+    return (
+      <img
+        src={fruitSrc}
+        alt=""
+        draggable={false}
+        aria-hidden="true"
+        className={`pointer-events-none h-full w-full select-none object-contain drop-shadow-sm transition-all duration-300 ${
+          unpainted ? 'opacity-40 grayscale brightness-110' : ''
+        }`}
+      />
+    )
+  }
 
   return (
     <svg
@@ -88,50 +160,26 @@ export const ObjectIllustration: React.FC<ObjectIllustrationProps> = ({
         </g>
       )}
 
-      {variant === 'apple' && (
-        <g>
-          <path d="M 60 32 C 60 20 66 14 72 12" fill="none" stroke="#78350F" strokeWidth="5.5" strokeLinecap="round" />
-          <path d="M 62 24 C 74 14 86 18 82 28 C 76 32 66 30 62 24 Z" fill={unpainted ? '#E2E8F0' : '#4ADE80'} stroke="#1E293B" strokeWidth="3.5" />
-          <path d="M 60 36 C 45 26 22 36 22 62 C 22 86 40 102 53 100 C 57 99 59 97 60 97 C 61 97 63 99 67 100 C 80 102 98 86 98 62 C 98 36 75 26 60 36 Z" fill={palette.main} stroke="#1E293B" strokeWidth="5" />
-          <ellipse cx="38" cy="50" rx="6" ry="12" fill="#FFFFFF" opacity="0.55" transform="rotate(-15 38 50)" />
-          <circle cx="49" cy="63" r="4" fill="#1E293B" />
-          <circle cx="71" cy="63" r="4" fill="#1E293B" />
-          <path d="M 52 74 Q 60 81 68 74" fill="none" stroke="#1E293B" strokeWidth="3.5" strokeLinecap="round" />
-        </g>
-      )}
-
-      {variant === 'banana' && (
-        <g>
-          <path d="M 26 84 C 36 98 78 96 94 58 C 102 39 98 20 88 16 C 85 15 82 18 83 22 C 84 35 76 66 44 74 C 33 77 23 76 22 80 C 21 82 23 83 26 84 Z" fill={palette.main} stroke="#1E293B" strokeWidth="5" strokeLinejoin="round" />
-          <path d="M 86 16 L 91 12" stroke="#78350F" strokeWidth="6" strokeLinecap="round" />
-          <path d="M 46 84 Q 68 80 82 54" fill="none" stroke={palette.light} strokeWidth="5" strokeLinecap="round" />
-          <circle cx="66" cy="64" r="3.5" fill="#1E293B" />
-          <circle cx="77" cy="56" r="3.5" fill="#1E293B" />
-          <path d="M 70 70 Q 77 72 81 66" fill="none" stroke="#1E293B" strokeWidth="3" strokeLinecap="round" />
-        </g>
-      )}
-
-      {variant === 'strawberry' && (
-        <g>
-          <path d="M 60 28 C 36 28 24 44 28 66 C 32 86 48 102 60 104 C 72 102 88 86 92 66 C 96 44 84 28 60 28 Z" fill={palette.main} stroke="#1E293B" strokeWidth="5" />
-          <path d="M 38 30 C 44 18 54 18 60 26 C 66 18 76 18 82 30 C 72 34 65 32 60 36 C 55 32 48 34 38 30 Z" fill={unpainted ? '#E2E8F0' : '#4ADE80'} stroke="#1E293B" strokeWidth="4" strokeLinejoin="round" />
-          <circle cx="44" cy="50" r="2.6" fill={unpainted ? '#CBD5E1' : '#FEF08A'} />
-          <circle cx="76" cy="50" r="2.6" fill={unpainted ? '#CBD5E1' : '#FEF08A'} />
-          <circle cx="42" cy="76" r="2.6" fill={unpainted ? '#CBD5E1' : '#FEF08A'} />
-          <circle cx="78" cy="76" r="2.6" fill={unpainted ? '#CBD5E1' : '#FEF08A'} />
-          <circle cx="60" cy="88" r="2.6" fill={unpainted ? '#CBD5E1' : '#FEF08A'} />
-          <circle cx="51" cy="61" r="3.8" fill="#1E293B" />
-          <circle cx="69" cy="61" r="3.8" fill="#1E293B" />
-          <path d="M 54 71 Q 60 77 66 71" fill="none" stroke="#1E293B" strokeWidth="3.2" strokeLinecap="round" />
-        </g>
-      )}
-
       {variant === 'star' && (
         <g>
           <path d="M 60 14 L 73 41 L 103 45 L 81 66 L 86 96 L 60 82 L 34 96 L 39 66 L 17 45 L 47 41 Z" fill={palette.main} stroke="#1E293B" strokeWidth="5" strokeLinejoin="round" />
           <circle cx="50" cy="56" r="3.8" fill="#1E293B" />
           <circle cx="70" cy="56" r="3.8" fill="#1E293B" />
           <path d="M 53 67 Q 60 73 67 67" fill="none" stroke="#1E293B" strokeWidth="3.2" strokeLinecap="round" />
+        </g>
+      )}
+
+      {variant === 'starfish' && (
+        <g>
+          <path d="M 60 14 L 74 41 L 104 45 L 82 67 L 87 97 L 60 83 L 33 97 L 38 67 L 16 45 L 46 41 Z" fill={palette.main} stroke="#1E293B" strokeWidth="5" strokeLinejoin="round" />
+          <circle cx="60" cy="30" r="2.6" fill={palette.light} />
+          <circle cx="88" cy="50" r="2.6" fill={palette.light} />
+          <circle cx="32" cy="50" r="2.6" fill={palette.light} />
+          <circle cx="77" cy="82" r="2.6" fill={palette.light} />
+          <circle cx="43" cy="82" r="2.6" fill={palette.light} />
+          <circle cx="50" cy="56" r="3.8" fill="#1E293B" />
+          <circle cx="70" cy="56" r="3.8" fill="#1E293B" />
+          <path d="M 53 66 Q 60 72 67 66" fill="none" stroke="#1E293B" strokeWidth="3.2" strokeLinecap="round" />
         </g>
       )}
 
@@ -169,17 +217,6 @@ export const ObjectIllustration: React.FC<ObjectIllustrationProps> = ({
         </g>
       )}
 
-      {variant === 'orange' && (
-        <g>
-          <path d="M 60 26 C 68 14 82 16 80 26 C 72 30 64 28 60 26 Z" fill={unpainted ? '#E2E8F0' : '#4ADE80'} stroke="#1E293B" strokeWidth="3.5" />
-          <circle cx="60" cy="64" r="38" fill={palette.main} stroke="#1E293B" strokeWidth="5" />
-          <ellipse cx="44" cy="46" rx="9" ry="5" fill="#FFFFFF" opacity="0.5" transform="rotate(-25 44 46)" />
-          <circle cx="49" cy="63" r="4" fill="#1E293B" />
-          <circle cx="71" cy="63" r="4" fill="#1E293B" />
-          <path d="M 52 74 Q 60 81 68 74" fill="none" stroke="#1E293B" strokeWidth="3.5" strokeLinecap="round" />
-        </g>
-      )}
-
       {variant === 'carrot' && (
         <g>
           <path d="M 60 28 C 52 14 42 18 48 30 M 60 28 C 60 10 68 12 64 30 M 62 28 C 72 16 80 20 72 32" fill="none" stroke="#22C55E" strokeWidth="6" strokeLinecap="round" />
@@ -189,22 +226,6 @@ export const ObjectIllustration: React.FC<ObjectIllustrationProps> = ({
           <circle cx="53" cy="56" r="3.5" fill="#1E293B" />
           <circle cx="67" cy="56" r="3.5" fill="#1E293B" />
           <path d="M 55 65 Q 60 70 65 65" fill="none" stroke="#1E293B" strokeWidth="3" strokeLinecap="round" />
-        </g>
-      )}
-
-      {variant === 'grape' && (
-        <g>
-          <path d="M 60 24 L 60 12" stroke="#78350F" strokeWidth="5" strokeLinecap="round" />
-          <path d="M 62 18 C 72 10 84 14 78 24 C 70 26 64 24 62 18 Z" fill="#4ADE80" stroke="#1E293B" strokeWidth="3.2" />
-          <circle cx="44" cy="40" r="14" fill={palette.main} stroke="#1E293B" strokeWidth="4" />
-          <circle cx="60" cy="38" r="14" fill={palette.main} stroke="#1E293B" strokeWidth="4" />
-          <circle cx="76" cy="40" r="14" fill={palette.main} stroke="#1E293B" strokeWidth="4" />
-          <circle cx="50" cy="58" r="14" fill={palette.main} stroke="#1E293B" strokeWidth="4" />
-          <circle cx="70" cy="58" r="14" fill={palette.main} stroke="#1E293B" strokeWidth="4" />
-          <circle cx="60" cy="77" r="14" fill={palette.main} stroke="#1E293B" strokeWidth="4" />
-          <circle cx="53" cy="56" r="3.2" fill="#1E293B" />
-          <circle cx="67" cy="56" r="3.2" fill="#1E293B" />
-          <path d="M 55 64 Q 60 69 65 64" fill="none" stroke="#1E293B" strokeWidth="2.8" strokeLinecap="round" />
         </g>
       )}
 
@@ -326,6 +347,154 @@ export const ObjectIllustration: React.FC<ObjectIllustrationProps> = ({
           <circle cx="54" cy="54" r="3.5" fill="#1E293B" />
           <circle cx="68" cy="48" r="3.5" fill="#1E293B" />
           <path d="M 59 63 Q 66 67 71 60" fill="none" stroke="#1E293B" strokeWidth="3" strokeLinecap="round" />
+        </g>
+      )}
+
+      {variant === 'flower' && (
+        <g>
+          <path d="M 60 66 L 60 100" stroke="#15803D" strokeWidth="5.5" strokeLinecap="round" />
+          <path d="M 60 88 Q 42 84 38 74 Q 52 72 60 84 Z" fill="#22C55E" stroke="#1E293B" strokeWidth="3.5" strokeLinejoin="round" />
+          <circle cx="60" cy="30" r="14" fill={palette.main} stroke="#1E293B" strokeWidth="4" />
+          <circle cx="80" cy="46" r="14" fill={palette.main} stroke="#1E293B" strokeWidth="4" />
+          <circle cx="72" cy="68" r="14" fill={palette.main} stroke="#1E293B" strokeWidth="4" />
+          <circle cx="48" cy="68" r="14" fill={palette.main} stroke="#1E293B" strokeWidth="4" />
+          <circle cx="40" cy="46" r="14" fill={palette.main} stroke="#1E293B" strokeWidth="4" />
+          <circle cx="60" cy="50" r="15" fill={palette.accent} stroke="#1E293B" strokeWidth="4" />
+          <circle cx="54" cy="48" r="2.8" fill="#1E293B" />
+          <circle cx="66" cy="48" r="2.8" fill="#1E293B" />
+          <path d="M 55 55 Q 60 59 65 55" fill="none" stroke="#1E293B" strokeWidth="2.8" strokeLinecap="round" />
+        </g>
+      )}
+
+      {variant === 'candy' && (
+        <g>
+          <polygon points="18,46 36,60 18,74" fill={palette.light} stroke="#1E293B" strokeWidth="4.5" strokeLinejoin="round" />
+          <polygon points="102,46 84,60 102,74" fill={palette.light} stroke="#1E293B" strokeWidth="4.5" strokeLinejoin="round" />
+          <rect x="32" y="38" width="56" height="44" rx="22" fill={palette.main} stroke="#1E293B" strokeWidth="5" />
+          <path d="M 44 42 Q 52 60 44 78" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" opacity="0.7" />
+          <path d="M 76 42 Q 68 60 76 78" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" opacity="0.7" />
+          <circle cx="53" cy="57" r="3.2" fill="#1E293B" />
+          <circle cx="67" cy="57" r="3.2" fill="#1E293B" />
+          <path d="M 55 66 Q 60 70 65 66" fill="none" stroke="#1E293B" strokeWidth="3" strokeLinecap="round" />
+        </g>
+      )}
+
+      {variant === 'cookie' && (
+        <g>
+          <circle cx="60" cy="60" r="36" fill={palette.main} stroke="#1E293B" strokeWidth="5" />
+          <circle cx="42" cy="40" r="4.5" fill={palette.dark} />
+          <circle cx="78" cy="42" r="4" fill={palette.dark} />
+          <circle cx="40" cy="76" r="4" fill={palette.dark} />
+          <circle cx="78" cy="74" r="4.5" fill={palette.dark} />
+          <circle cx="60" cy="34" r="3.5" fill={palette.dark} />
+          <circle cx="51" cy="57" r="3.5" fill="#1E293B" />
+          <circle cx="69" cy="57" r="3.5" fill="#1E293B" />
+          <path d="M 54 67 Q 60 73 66 67" fill="none" stroke="#1E293B" strokeWidth="3.2" strokeLinecap="round" />
+        </g>
+      )}
+
+      {variant === 'bear' && (
+        <g>
+          <circle cx="34" cy="34" r="14" fill={palette.main} stroke="#1E293B" strokeWidth="5" />
+          <circle cx="86" cy="34" r="14" fill={palette.main} stroke="#1E293B" strokeWidth="5" />
+          <circle cx="34" cy="34" r="7" fill={palette.light} />
+          <circle cx="86" cy="34" r="7" fill={palette.light} />
+          <circle cx="60" cy="62" r="33" fill={palette.main} stroke="#1E293B" strokeWidth="5" />
+          <ellipse cx="60" cy="69" rx="15" ry="12" fill={palette.accent} stroke="#1E293B" strokeWidth="3" />
+          <ellipse cx="60" cy="65" rx="5" ry="3.5" fill="#1E293B" />
+          <path d="M 55 72 Q 60 76 65 72" fill="none" stroke="#1E293B" strokeWidth="2.8" strokeLinecap="round" />
+          <circle cx="47" cy="54" r="3.8" fill="#1E293B" />
+          <circle cx="73" cy="54" r="3.8" fill="#1E293B" />
+          <circle cx="40" cy="62" r="4" fill="#FB7185" opacity="0.5" />
+          <circle cx="80" cy="62" r="4" fill="#FB7185" opacity="0.5" />
+        </g>
+      )}
+
+      {variant === 'octopus' && (
+        <g>
+          <path d="M 30 70 Q 22 92 34 94 Q 44 94 46 76 Q 52 96 60 96 Q 68 96 74 76 Q 76 94 86 94 Q 98 92 90 70 Z" fill={palette.main} stroke="#1E293B" strokeWidth="4.5" strokeLinejoin="round" />
+          <circle cx="60" cy="52" r="28" fill={palette.main} stroke="#1E293B" strokeWidth="5" />
+          <ellipse cx="48" cy="38" rx="9" ry="5" fill={palette.light} opacity="0.65" transform="rotate(-20 48 38)" />
+          <circle cx="49" cy="54" r="4" fill="#1E293B" />
+          <circle cx="71" cy="54" r="4" fill="#1E293B" />
+          <circle cx="48" cy="52.5" r="1.4" fill="#FFFFFF" />
+          <circle cx="70" cy="52.5" r="1.4" fill="#FFFFFF" />
+          <path d="M 54 64 Q 60 69 66 64" fill="none" stroke="#1E293B" strokeWidth="3.2" strokeLinecap="round" />
+        </g>
+      )}
+
+      {variant === 'ship' && (
+        <g>
+          <path d="M 58 22 L 58 68" stroke="#1E293B" strokeWidth="5" strokeLinecap="round" />
+          <polygon points="58,24 90,56 58,56" fill={palette.accent} stroke="#1E293B" strokeWidth="4.5" strokeLinejoin="round" />
+          <polygon points="55,30 34,56 55,56" fill="#FFFFFF" stroke="#1E293B" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M 22 68 L 98 68 L 86 92 L 34 92 Z" fill={palette.main} stroke="#1E293B" strokeWidth="5" strokeLinejoin="round" />
+          <circle cx="48" cy="79" r="3" fill="#FFFFFF" />
+          <circle cx="60" cy="79" r="3" fill="#FFFFFF" />
+          <circle cx="72" cy="79" r="3" fill="#FFFFFF" />
+        </g>
+      )}
+
+      {variant === 'car' && (
+        <g>
+          <path d="M 32 56 L 42 36 L 78 36 L 88 56 Z" fill={palette.light} stroke="#1E293B" strokeWidth="4.5" strokeLinejoin="round" />
+          <rect x="18" y="54" width="84" height="26" rx="10" fill={palette.main} stroke="#1E293B" strokeWidth="5" />
+          <rect x="44" y="42" width="14" height="12" rx="3" fill="#FFFFFF" stroke="#1E293B" strokeWidth="3" />
+          <rect x="63" y="42" width="14" height="12" rx="3" fill="#FFFFFF" stroke="#1E293B" strokeWidth="3" />
+          <circle cx="38" cy="82" r="11" fill="#334155" stroke="#1E293B" strokeWidth="4.5" />
+          <circle cx="38" cy="82" r="4.5" fill="#E2E8F0" />
+          <circle cx="82" cy="82" r="11" fill="#334155" stroke="#1E293B" strokeWidth="4.5" />
+          <circle cx="82" cy="82" r="4.5" fill="#E2E8F0" />
+          <circle cx="94" cy="65" r="3.5" fill="#FDE047" />
+        </g>
+      )}
+
+      {variant === 'cat' && (
+        <g>
+          <polygon points="32,50 28,22 52,36" fill={palette.main} stroke="#1E293B" strokeWidth="5" strokeLinejoin="round" />
+          <polygon points="88,50 92,22 68,36" fill={palette.main} stroke="#1E293B" strokeWidth="5" strokeLinejoin="round" />
+          <circle cx="60" cy="64" r="32" fill={palette.main} stroke="#1E293B" strokeWidth="5" />
+          <circle cx="48" cy="60" r="3.8" fill="#1E293B" />
+          <circle cx="72" cy="60" r="3.8" fill="#1E293B" />
+          <polygon points="56,67 64,67 60,72" fill="#FB7185" stroke="#1E293B" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M 52 75 Q 56 79 60 73 Q 64 79 68 75" fill="none" stroke="#1E293B" strokeWidth="2.8" strokeLinecap="round" />
+          <path d="M 24 64 L 38 66 M 24 72 L 38 71 M 96 64 L 82 66 M 96 72 L 82 71" stroke="#1E293B" strokeWidth="2.8" strokeLinecap="round" />
+        </g>
+      )}
+
+      {variant === 'plane' && (
+        <g>
+          <polygon points="48,54 32,24 54,24 72,54" fill={palette.light} stroke="#1E293B" strokeWidth="4.5" strokeLinejoin="round" />
+          <polygon points="22,52 16,36 28,36 38,52" fill={palette.main} stroke="#1E293B" strokeWidth="4.5" strokeLinejoin="round" />
+          <path d="M 20 56 C 20 48 92 48 102 60 C 102 72 20 72 20 56 Z" fill={palette.main} stroke="#1E293B" strokeWidth="5" strokeLinejoin="round" />
+          <polygon points="52,66 40,94 58,94 74,66" fill={palette.accent} stroke="#1E293B" strokeWidth="4.5" strokeLinejoin="round" />
+          <circle cx="48" cy="59" r="3.2" fill="#FFFFFF" />
+          <circle cx="62" cy="59" r="3.2" fill="#FFFFFF" />
+          <circle cx="76" cy="59" r="3.2" fill="#FFFFFF" />
+        </g>
+      )}
+
+      {variant === 'bird' && (
+        <g>
+          <ellipse cx="56" cy="64" rx="30" ry="24" fill={palette.main} stroke="#1E293B" strokeWidth="5" />
+          <path d="M 28 56 L 14 48 L 20 66 Z" fill={palette.dark} stroke="#1E293B" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M 46 62 Q 58 48 68 62 Q 58 76 46 62 Z" fill={palette.light} stroke="#1E293B" strokeWidth="4" strokeLinejoin="round" />
+          <polygon points="84,56 102,62 84,69" fill="#FACC15" stroke="#1E293B" strokeWidth="4" strokeLinejoin="round" />
+          <circle cx="73" cy="55" r="4" fill="#1E293B" />
+          <circle cx="72" cy="53.5" r="1.4" fill="#FFFFFF" />
+          <path d="M 52 88 L 48 98 M 64 88 L 68 98" stroke="#F97316" strokeWidth="4.5" strokeLinecap="round" />
+        </g>
+      )}
+
+      {variant === 'balloon' && (
+        <g>
+          <path d="M 60 80 Q 54 90 62 98 Q 66 104 58 108" fill="none" stroke="#1E293B" strokeWidth="3.5" strokeLinecap="round" />
+          <ellipse cx="60" cy="48" rx="28" ry="33" fill={palette.main} stroke="#1E293B" strokeWidth="5" />
+          <polygon points="54,80 66,80 60,74" fill={palette.main} stroke="#1E293B" strokeWidth="3.5" strokeLinejoin="round" />
+          <ellipse cx="47" cy="36" rx="7" ry="11" fill={palette.light} opacity="0.7" transform="rotate(-18 47 36)" />
+          <circle cx="51" cy="48" r="3.4" fill="#1E293B" />
+          <circle cx="69" cy="48" r="3.4" fill="#1E293B" />
+          <path d="M 54 57 Q 60 62 66 57" fill="none" stroke="#1E293B" strokeWidth="3" strokeLinecap="round" />
         </g>
       )}
     </svg>

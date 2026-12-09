@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import type { ObjectVariant, SortColor } from '../types'
 import { GameMascot } from './GameMascot'
 import { ObjectIllustration } from './ObjectIllustration'
@@ -8,7 +9,9 @@ interface CorrectCelebrationPopupProps {
   sentence: string
   itemVariant?: ObjectVariant
   itemColor?: SortColor
+  itemImageSrc?: string
   streak?: number
+  danceStyle?: number
   onDismiss?: () => void
 }
 
@@ -27,7 +30,9 @@ export const CorrectCelebrationPopup: React.FC<CorrectCelebrationPopupProps> = (
   sentence,
   itemVariant,
   itemColor,
+  itemImageSrc,
   streak = 0,
+  danceStyle,
   onDismiss,
 }) => {
   const overlayRef = useRef<HTMLDivElement>(null)
@@ -46,7 +51,7 @@ export const CorrectCelebrationPopup: React.FC<CorrectCelebrationPopupProps> = (
     }
   }
 
-  return (
+  const overlayNode = (
     <div
       ref={overlayRef}
       role={onDismiss ? 'button' : undefined}
@@ -54,13 +59,18 @@ export const CorrectCelebrationPopup: React.FC<CorrectCelebrationPopupProps> = (
       data-tv-modal={onDismiss ? 'true' : undefined}
       aria-label={onDismiss ? `${praiseTitle} ${sentence}. Ketuk di mana saja untuk lanjut.` : undefined}
       aria-live="polite"
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-sky-950/25 p-4 backdrop-blur-[2px] focus:outline-none ${
+      className={`sort-it-root fixed inset-0 z-[60] flex h-dvh w-screen items-center justify-center bg-sky-950/35 p-4 backdrop-blur-[2px] focus:outline-none ${
         onDismiss ? 'cursor-pointer' : 'pointer-events-none'
       }`}
-      onClick={onDismiss}
+      onPointerDown={(event) => {
+        if (onDismiss) {
+          event.stopPropagation()
+        }
+      }}
+      onClick={() => onDismiss?.()}
       onKeyDown={handleKeyDown}
     >
-      <div className="animate-celebrate-pop relative w-full max-w-md sm:max-w-lg">
+      <div className="animate-celebrate-pop relative w-full max-w-lg sm:max-w-xl">
         {/* Bintang-bintang berkilau di sekeliling popup */}
         {SPARKLE_STARS.map((star) => (
           <svg
@@ -90,15 +100,32 @@ export const CorrectCelebrationPopup: React.FC<CorrectCelebrationPopupProps> = (
           </div>
 
           {/* Maskot Bimo Menari Besar + Gambar Benda yang Dijawab */}
-          <div className="my-2 flex items-center justify-center gap-4 sm:gap-6">
-            <div className="shrink-0 scale-110 sm:scale-120">
-              <GameMascot mood="dance" size="md" showBubble={false} />
+          <div className="my-3 flex items-center justify-center gap-5 sm:gap-8">
+            <div className="shrink-0">
+              <GameMascot
+                mood="dance"
+                size="lg"
+                showBubble={false}
+                danceStyle={danceStyle ?? streak}
+              />
             </div>
 
-            {itemVariant && itemColor && (
-              <div className="object-bubble flex h-28 w-28 shrink-0 items-center justify-center rounded-full p-3 ring-6 ring-emerald-300 shadow-2xl sm:h-34 sm:w-34 sm:p-4">
-                <div className="h-21 w-21 sm:h-26 sm:w-26">
-                  <ObjectIllustration variant={itemVariant} color={itemColor} />
+            {(itemImageSrc || (itemVariant && itemColor)) && (
+              <div className="object-bubble flex h-30 w-30 shrink-0 items-center justify-center rounded-full p-3 ring-6 ring-emerald-300 shadow-2xl sm:h-36 sm:w-36 sm:p-4">
+                <div className="h-22 w-22 sm:h-28 sm:w-28">
+                  {itemImageSrc ? (
+                    <img
+                      src={itemImageSrc}
+                      alt=""
+                      draggable={false}
+                      aria-hidden="true"
+                      className="pointer-events-none h-full w-full select-none object-contain drop-shadow-sm"
+                    />
+                  ) : (
+                    itemVariant && itemColor && (
+                      <ObjectIllustration variant={itemVariant} color={itemColor} />
+                    )
+                  )}
                 </div>
               </div>
             )}
@@ -118,4 +145,10 @@ export const CorrectCelebrationPopup: React.FC<CorrectCelebrationPopupProps> = (
       </div>
     </div>
   )
+
+  if (typeof document !== 'undefined') {
+    return createPortal(overlayNode, document.body)
+  }
+
+  return overlayNode
 }

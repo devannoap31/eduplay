@@ -33,7 +33,13 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
         </h2>
 
         <div className="my-3">
-          <GameMascot mood="dance" size="md" message={mascotMessage} onSpeak={onSpeak} />
+          <GameMascot
+            mood="dance"
+            size="md"
+            message={mascotMessage}
+            danceStyle={summary.correctCount}
+            onSpeak={onSpeak}
+          />
         </div>
 
         <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">

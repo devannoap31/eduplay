@@ -127,12 +127,12 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
         void gameAudio.whenSpeechDone().then(() => {
           if (runId !== challengeRunIdRef.current) return
           const elapsed = Date.now() - startedAt
-          const minDisplayRemaining = Math.max(0, 1100 - elapsed)
+          const minDisplayRemaining = Math.max(0, 3000 - elapsed)
           advanceTimerRef.current = setTimeout(() => {
             if (runId === challengeRunIdRef.current) {
               goNextChallenge()
             }
-          }, minDisplayRemaining + 220)
+          }, minDisplayRemaining)
         })
       } else {
         setFeedbackType('retry')
@@ -247,6 +247,7 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
             itemVariant={correctChoice?.variant}
             itemColor={correctChoice?.color}
             streak={activeIndex + 1}
+            danceStyle={activeIndex}
             onDismiss={goNextChallenge}
           />
         )}

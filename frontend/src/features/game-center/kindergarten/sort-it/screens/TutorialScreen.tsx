@@ -2,13 +2,15 @@ import React, { useMemo } from 'react'
 import { BubbleButton } from '../components/BubbleButton'
 import { GameMascot } from '../components/GameMascot'
 import { ObjectIllustration } from '../components/ObjectIllustration'
+import { ShapeShadowSlot } from '../components/ShapeShadowSlot'
 import { SortingBasket } from '../components/SortingBasket'
 import {
   BASIC_COLOR_BASKETS,
-  CATEGORY_BASKETS,
-  RAINBOW_COLOR_BASKETS,
+  HABITAT_BASKETS,
+  SHADOW_DEFAULT_BASKETS,
   SHAPE_BASKETS,
 } from '../data/gameLevels'
+import { SHADOW_PAIR_MAP } from '../data/shadowAssets'
 import type { BasketConfig, GameMode, ObjectVariant, SortColor } from '../types'
 
 interface TutorialScreenProps {
@@ -25,9 +27,11 @@ interface TutorialDemoConfig {
   targetName: string
   targetVariant: ObjectVariant
   targetColor: SortColor
+  targetImageSrc?: string
   otherName: string
   otherVariant: ObjectVariant
   otherColor: SortColor
+  otherImageSrc?: string
   otherBasket: BasketConfig
   targetBasket: BasketConfig
   step1Label: string
@@ -56,36 +60,40 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
         otherColor: 'red',
         otherBasket: SHAPE_BASKETS[0], // Lingkaran
         targetBasket: SHAPE_BASKETS[1], // Segitiga
-        step1Label: '1. Sentuh bendanya',
-        step2Label: '2. Masuk ke bentuk sama',
+        step1Label: '1. Sentuh gambarnya',
+        step2Label: '2. Tempel ke bayangan',
       }
     }
-    if (levelId === 'category-sort' || mode === 'category') {
+    if (levelId === 'shadow-sort' || mode === 'shadow') {
+      const catPair = SHADOW_PAIR_MAP.cat
+      const rocketPair = SHADOW_PAIR_MAP.rocket
       return {
-        targetName: 'Katak',
-        targetVariant: 'frog',
-        targetColor: 'green',
-        otherName: 'Apel',
-        otherVariant: 'apple',
-        otherColor: 'red',
-        otherBasket: CATEGORY_BASKETS[0], // Buah
-        targetBasket: CATEGORY_BASKETS[1], // Hewan
-        step1Label: '1. Sentuh bendanya',
-        step2Label: '2. Masuk ke gambar sama',
+        targetName: rocketPair.name,
+        targetVariant: 'star',
+        targetColor: rocketPair.color,
+        targetImageSrc: rocketPair.colorSrc,
+        otherName: catPair.name,
+        otherVariant: 'cat',
+        otherColor: catPair.color,
+        otherImageSrc: catPair.colorSrc,
+        otherBasket: { ...SHADOW_DEFAULT_BASKETS[0], shadowImageSrc: catPair.shadowSrc, label: catPair.name },
+        targetBasket: { ...SHADOW_DEFAULT_BASKETS[1], shadowImageSrc: rocketPair.shadowSrc, label: rocketPair.name },
+        step1Label: '1. Sentuh gambarnya',
+        step2Label: '2. Geser ke bayangannya',
       }
     }
-    if (levelId === 'color-rainbow') {
+    if (levelId === 'habitat-sort' || mode === 'habitat') {
       return {
-        targetName: 'Anggur',
-        targetVariant: 'grape',
-        targetColor: 'purple',
-        otherName: 'Jeruk',
-        otherVariant: 'orange',
-        otherColor: 'orange',
-        otherBasket: RAINBOW_COLOR_BASKETS[4], // Oranye
-        targetBasket: RAINBOW_COLOR_BASKETS[5], // Ungu
+        targetName: 'Pesawat',
+        targetVariant: 'plane',
+        targetColor: 'blue',
+        otherName: 'Paus',
+        otherVariant: 'whale',
+        otherColor: 'blue',
+        otherBasket: HABITAT_BASKETS[0], // Laut
+        targetBasket: HABITAT_BASKETS[2], // Udara
         step1Label: '1. Sentuh bendanya',
-        step2Label: '2. Masuk ke warna sama',
+        step2Label: '2. Masuk ke tempatnya',
       }
     }
     return {
@@ -103,8 +111,8 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
   }, [levelId, mode])
 
   return (
-    <section className="animate-screen-enter relative z-10 mx-auto flex h-full w-full max-w-5xl flex-col items-center justify-center px-4 pb-5 sm:px-8">
-      <div className="mb-3 w-full max-w-3xl">
+    <section className="animate-screen-enter relative z-10 mx-auto flex h-full w-full max-w-5xl flex-col items-center justify-center px-4 pt-4 pb-5 sm:px-8 sm:pt-6">
+      <div className="mb-3 w-full max-w-3xl pt-1">
         <GameMascot mood="point" size="sm" message={mascotMessage} onSpeak={onSpeak} />
       </div>
 
@@ -147,31 +155,39 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
           {/* Benda lain (pengecoh visual) di kanan atas */}
           <div className="pointer-events-none absolute top-2.5 left-[75%] flex -translate-x-1/2 flex-col items-center opacity-80">
             <div className="object-bubble flex h-18 w-18 items-center justify-center rounded-full p-2 sm:h-21 sm:w-21">
-              <ObjectIllustration variant={demo.otherVariant} color={demo.otherColor} />
+              {demo.otherImageSrc ? (
+                <img
+                  src={demo.otherImageSrc}
+                  alt=""
+                  draggable={false}
+                  aria-hidden="true"
+                  className="pointer-events-none h-full w-full select-none object-contain"
+                />
+              ) : (
+                <ObjectIllustration variant={demo.otherVariant} color={demo.otherColor} />
+              )}
             </div>
             <span className="-mt-2 rounded-full border-2 border-white bg-white/90 px-2.5 py-0.5 text-xs font-black text-sky-950">
               {demo.otherName}
             </span>
           </div>
 
-          {/* Keranjang lain di kiri bawah */}
+          {/* Target lain di kiri bawah */}
           <div className="pointer-events-none absolute bottom-0 left-[25%] w-[124px] -translate-x-1/2 origin-bottom scale-[0.68] opacity-85 sm:w-[146px] sm:scale-[0.72]">
-            <SortingBasket
-              basket={demo.otherBasket}
-              sortedItems={[]}
-              isHighlighted={false}
-              isCelebrating={false}
-              isGentleRetry={false}
-              isInviting={false}
-              onSelectBasket={NOOP}
-            />
-          </div>
-
-          {/* Keranjang tujuan di kanan bawah + animasi memantul & bintang saat benda masuk */}
-          <div className="pointer-events-none absolute bottom-0 left-[75%] w-[124px] -translate-x-1/2 origin-bottom scale-[0.68] sm:w-[146px] sm:scale-[0.72]">
-            <div className="animate-demo-basket">
+            {mode === 'shape' || mode === 'shadow' ? (
+              <ShapeShadowSlot
+                basket={demo.otherBasket}
+                sortedItems={[]}
+                isHighlighted={false}
+                isCelebrating={false}
+                isGentleRetry={false}
+                isInviting={false}
+                hideLabel={mode === 'shadow'}
+                onSelectBasket={NOOP}
+              />
+            ) : (
               <SortingBasket
-                basket={demo.targetBasket}
+                basket={demo.otherBasket}
                 sortedItems={[]}
                 isHighlighted={false}
                 isCelebrating={false}
@@ -179,6 +195,34 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
                 isInviting={false}
                 onSelectBasket={NOOP}
               />
+            )}
+          </div>
+
+          {/* Target tujuan di kanan bawah + animasi memantul & bintang saat benda masuk */}
+          <div className="pointer-events-none absolute bottom-0 left-[75%] w-[124px] -translate-x-1/2 origin-bottom scale-[0.68] sm:w-[146px] sm:scale-[0.72]">
+            <div className="animate-demo-basket">
+              {mode === 'shape' || mode === 'shadow' ? (
+                <ShapeShadowSlot
+                  basket={demo.targetBasket}
+                  sortedItems={[]}
+                  isHighlighted={false}
+                  isCelebrating={false}
+                  isGentleRetry={false}
+                  isInviting={false}
+                  hideLabel={mode === 'shadow'}
+                  onSelectBasket={NOOP}
+                />
+              ) : (
+                <SortingBasket
+                  basket={demo.targetBasket}
+                  sortedItems={[]}
+                  isHighlighted={false}
+                  isCelebrating={false}
+                  isGentleRetry={false}
+                  isInviting={false}
+                  onSelectBasket={NOOP}
+                />
+              )}
             </div>
 
             <div className="animate-demo-star absolute -top-9 left-1/2 z-30 flex items-center gap-1 rounded-full border-2 border-white bg-amber-400 px-3.5 py-1 text-base font-black whitespace-nowrap text-white shadow-lg">
@@ -196,7 +240,17 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
           <div className="pointer-events-none absolute top-2.5 left-[25%] z-20 -translate-x-1/2">
             <div className="animate-demo-object flex flex-col items-center">
               <div className="object-bubble flex h-18 w-18 items-center justify-center rounded-full p-2 ring-4 ring-amber-300/90 sm:h-21 sm:w-21">
-                <ObjectIllustration variant={demo.targetVariant} color={demo.targetColor} />
+                {demo.targetImageSrc ? (
+                  <img
+                    src={demo.targetImageSrc}
+                    alt=""
+                    draggable={false}
+                    aria-hidden="true"
+                    className="pointer-events-none h-full w-full select-none object-contain"
+                  />
+                ) : (
+                  <ObjectIllustration variant={demo.targetVariant} color={demo.targetColor} />
+                )}
               </div>
               <span className="-mt-2 rounded-full border-2 border-white bg-amber-400 px-2.5 py-0.5 text-xs font-black text-white shadow-xs">
                 {demo.targetName}

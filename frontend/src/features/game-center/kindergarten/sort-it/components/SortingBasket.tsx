@@ -1,4 +1,6 @@
 import { forwardRef } from 'react'
+import appleRedImg from '../assets/fruits/apple-red.webp'
+import bananaImg from '../assets/fruits/banana.webp'
 import type { BasketConfig, GameObjectItem } from '../types'
 import { ObjectIllustration } from './ObjectIllustration'
 
@@ -11,20 +13,9 @@ interface SortingBasketProps {
   isInviting: boolean
   isHinted?: boolean
   praiseText?: string
+  compact?: boolean
   onSelectBasket: (targetKey: string) => void
 }
-
-const REWARD_BURSTS = [
-  { id: 1, rx: '-72px', ry: '-64px', delay: '0.16s', kind: 'star', color: '#FACC15', size: 'h-7 w-7' },
-  { id: 2, rx: '74px', ry: '-60px', delay: '0.18s', kind: 'star', color: '#FBBF24', size: 'h-7 w-7' },
-  { id: 3, rx: '-44px', ry: '-92px', delay: '0.2s', kind: 'bubble', color: '#38BDF8', size: 'h-5 w-5' },
-  { id: 4, rx: '46px', ry: '-90px', delay: '0.22s', kind: 'bubble', color: '#34D399', size: 'h-5 w-5' },
-  { id: 5, rx: '-88px', ry: '-16px', delay: '0.19s', kind: 'bubble', color: '#FB7185', size: 'h-4 w-4' },
-  { id: 6, rx: '88px', ry: '-18px', delay: '0.21s', kind: 'bubble', color: '#A855F7', size: 'h-4 w-4' },
-  { id: 7, rx: '0px', ry: '-104px', delay: '0.15s', kind: 'star', color: '#FDE047', size: 'h-8 w-8' },
-  { id: 8, rx: '-24px', ry: '-70px', delay: '0.24s', kind: 'star', color: '#FB923C', size: 'h-5 w-5' },
-  { id: 9, rx: '26px', ry: '-72px', delay: '0.25s', kind: 'star', color: '#4ADE80', size: 'h-5 w-5' },
-] as const
 
 export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
   (
@@ -37,6 +28,7 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
       isInviting,
       isHinted = false,
       praiseText = 'Hebat!',
+      compact = false,
       onSelectBasket,
     },
     ref
@@ -46,7 +38,9 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
         ref={ref}
         type="button"
         aria-label={`Keranjang ${basket.label}`}
-        className={`relative flex min-h-[156px] w-full cursor-pointer touch-manipulation flex-col items-center justify-end rounded-[30px] border-4 px-2.5 pt-3 pb-3 transition-all duration-200 focus:outline-none active:scale-95 sm:min-h-[188px] sm:px-3 ${
+        className={`relative flex w-full cursor-pointer touch-manipulation flex-col items-center justify-end rounded-[30px] border-4 px-2.5 pt-3 pb-3 transition-all duration-200 focus:outline-none active:scale-95 sm:px-3 ${
+          compact ? 'min-h-[122px] sm:min-h-[144px]' : 'min-h-[156px] sm:min-h-[188px]'
+        } ${
           isHighlighted
             ? `scale-108 ring-8 ${basket.ringClass} shadow-2xl`
             : isHinted
@@ -62,57 +56,17 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
         onClick={() => onSelectBasket(basket.targetKey)}
       >
         {isCelebrating && (
-          <>
-            {/* Gelombang cahaya membesar di sekitar keranjang */}
-            <span
-              className="animate-reward-ring pointer-events-none absolute -inset-2 rounded-[34px] border-4 border-amber-300 shadow-[0_0_24px_rgba(250,204,21,0.8)]"
-              aria-hidden="true"
-            />
-
-            {/* Letupan bintang & gelembung warna-warni */}
-            <div className="pointer-events-none absolute inset-0 z-30" aria-hidden="true">
-              {REWARD_BURSTS.map((p) => (
-                <div
-                  key={p.id}
-                  className="animate-reward-particle absolute top-1/2 left-1/2"
-                  style={
-                    {
-                      '--rx': p.rx,
-                      '--ry': p.ry,
-                      animationDelay: p.delay,
-                    } as React.CSSProperties
-                  }
-                >
-                  {p.kind === 'star' ? (
-                    <svg
-                      viewBox="0 0 24 24"
-                      className={`${p.size} drop-shadow-[0_2px_4px_rgba(15,23,42,0.35)]`}
-                      fill={p.color}
-                    >
-                      <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
-                    </svg>
-                  ) : (
-                    <span
-                      className={`block rounded-full border-2 border-white shadow-md ${p.size}`}
-                      style={{ backgroundColor: p.color }}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-
-            <div
-              className="pointer-events-none absolute -top-12 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center whitespace-nowrap"
-              aria-hidden="true"
-            >
-              <span className="animate-star-burst inline-flex items-center gap-1.5 rounded-full border-2 border-white bg-amber-400 px-4 py-1 text-base font-black text-white shadow-lg sm:text-lg">
-                <span>{praiseText}</span>
-                <svg viewBox="0 0 24 24" className="h-5 w-5 fill-white">
-                  <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
-                </svg>
-              </span>
-            </div>
-          </>
+          <div
+            className="pointer-events-none absolute -top-11 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center whitespace-nowrap"
+            aria-hidden="true"
+          >
+            <span className="animate-star-burst inline-flex items-center gap-1.5 rounded-full border-2 border-white bg-amber-400 px-4 py-1 text-base font-black text-white shadow-lg sm:text-lg">
+              <span>{praiseText}</span>
+              <svg viewBox="0 0 24 24" className="h-5 w-5 fill-white">
+                <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
+              </svg>
+            </span>
+          </div>
         )}
 
         {isHinted && !isCelebrating && (
@@ -129,7 +83,7 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
             {sortedItems.map((item) => (
               <div
                 key={item.id}
-                className="animate-mini-pop flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-white/95 p-1 shadow-sm sm:h-11 sm:w-11"
+                className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-white/95 p-1 shadow-sm sm:h-11 sm:w-11"
               >
                 <ObjectIllustration variant={item.variant} color={item.color} />
               </div>
@@ -137,7 +91,11 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
           </div>
         )}
 
-        <div className="pointer-events-none relative h-22 w-30 sm:h-26 sm:w-36">
+        <div
+          className={`pointer-events-none relative ${
+            compact ? 'h-17 w-24 sm:h-20 sm:w-28' : 'h-22 w-30 sm:h-26 sm:w-36'
+          }`}
+        >
           <svg viewBox="0 0 160 114" className="h-full w-full drop-shadow-sm">
             <path
               d="M 42 30 C 42 6 118 6 118 30"
@@ -195,26 +153,11 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
                 strokeLinejoin="round"
               />
             ) : basket.categoryKind === 'fruit' ? (
-              /* Medali Gambar Buah (Apel + Pisang) agar langsung paham tanpa membaca */
+              /* Medali Gambar Buah (Apel + Pisang dari aset buah) agar langsung paham tanpa membaca */
               <g>
                 <circle cx="80" cy="73" r="27" fill="#FFFFFF" stroke="#1E293B" strokeWidth="3.5" />
-                {/* Apel merah kecil */}
-                <path d="M 68 58 C 68 52 72 50 75 49" fill="none" stroke="#78350F" strokeWidth="2.5" strokeLinecap="round" />
-                <path d="M 70 53 C 75 49 80 51 78 55 C 75 57 72 56 70 53 Z" fill="#4ADE80" stroke="#1E293B" strokeWidth="1.8" />
-                <path
-                  d="M 68 59 C 60 55 54 61 54 71 C 54 81 61 88 67 87 C 68 86.5 69 86.5 70 87 C 76 88 83 81 83 71 C 83 61 76 55 68 59 Z"
-                  fill="#EF4444"
-                  stroke="#1E293B"
-                  strokeWidth="2.4"
-                />
-                {/* Pisang kuning melengkung */}
-                <path
-                  d="M 76 84 C 82 90 98 87 101 70 C 103 62 100 55 96 54 C 95 54 94 56 94 58 C 95 64 91 75 80 79 C 76 80 74 82 76 84 Z"
-                  fill="#FACC15"
-                  stroke="#1E293B"
-                  strokeWidth="2.4"
-                  strokeLinejoin="round"
-                />
+                <image href={appleRedImg} x="55" y="55" width="29" height="29" preserveAspectRatio="xMidYMid meet" />
+                <image href={bananaImg} x="76" y="59" width="29" height="29" preserveAspectRatio="xMidYMid meet" />
               </g>
             ) : basket.categoryKind === 'animal' ? (
               /* Medali Gambar Hewan (Wajah Kucing Lucu) agar langsung paham tanpa membaca */
@@ -251,6 +194,56 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
                   <polygon points="88,84 98,84 93,93" fill="#FDE68A" stroke="#1E293B" strokeWidth="2.2" strokeLinejoin="round" />
                   <polygon points="91,89 95,89 93,93" fill="#1E293B" />
                 </g>
+              </g>
+            ) : basket.habitatKind === 'sea' ? (
+              /* Medali Gambar Laut (Ombak Biru + Buih) */
+              <g>
+                <circle cx="80" cy="73" r="27" fill="#E0F2FE" stroke="#1E293B" strokeWidth="3.5" />
+                <path
+                  d="M 55 74 Q 62 66 70 74 Q 78 82 86 74 Q 94 66 105 74 L 105 87 Q 92 98 80 98 Q 68 98 55 87 Z"
+                  fill="#0284C7"
+                  stroke="#1E293B"
+                  strokeWidth="2.2"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M 57 83 Q 66 77 75 83 Q 84 89 93 83 Q 98 80 103 82"
+                  fill="none"
+                  stroke="#7DD3FC"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                />
+                <circle cx="71" cy="61" r="3" fill="#38BDF8" />
+                <circle cx="89" cy="58" r="2.5" fill="#38BDF8" />
+              </g>
+            ) : basket.habitatKind === 'land' ? (
+              /* Medali Gambar Darat (Bukit Hijau + Pohon) */
+              <g>
+                <circle cx="80" cy="73" r="27" fill="#ECFDF5" stroke="#1E293B" strokeWidth="3.5" />
+                <path
+                  d="M 55 83 Q 80 71 105 83 Q 95 98 80 98 Q 65 98 55 83 Z"
+                  fill="#22C55E"
+                  stroke="#1E293B"
+                  strokeWidth="2.2"
+                  strokeLinejoin="round"
+                />
+                <rect x="77" y="66" width="6" height="14" rx="2" fill="#92400E" stroke="#1E293B" strokeWidth="2" />
+                <circle cx="80" cy="60" r="10.5" fill="#16A34A" stroke="#1E293B" strokeWidth="2.4" />
+                <circle cx="74" cy="62" r="6.5" fill="#22C55E" stroke="#1E293B" strokeWidth="2" />
+                <circle cx="86" cy="62" r="6.5" fill="#22C55E" stroke="#1E293B" strokeWidth="2" />
+              </g>
+            ) : basket.habitatKind === 'sky' ? (
+              /* Medali Gambar Udara (Awan & Matahari) */
+              <g>
+                <circle cx="80" cy="73" r="27" fill="#F0F9FF" stroke="#1E293B" strokeWidth="3.5" />
+                <circle cx="91" cy="61" r="8" fill="#FACC15" stroke="#1E293B" strokeWidth="2.2" />
+                <path
+                  d="M 62 82 C 57 82 55 75 60 72 C 60 66 67 62 74 64 C 78 60 86 62 88 68 C 93 69 94 76 90 80 C 89 82 86 82 83 82 Z"
+                  fill="#FFFFFF"
+                  stroke="#1E293B"
+                  strokeWidth="2.5"
+                  strokeLinejoin="round"
+                />
               </g>
             ) : (
               /* Wajah tersenyum untuk keranjang Warna */
@@ -290,7 +283,11 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
         </div>
 
         <span
-          className={`mt-1 rounded-full px-4 py-1 text-base font-black tracking-wide text-white shadow-sm sm:px-5 sm:text-lg ${basket.badgeBgClass}`}
+          className={`mt-1 rounded-full font-black tracking-wide text-white shadow-sm ${
+            compact
+              ? 'px-3 py-0.5 text-sm sm:px-4 sm:text-base'
+              : 'px-4 py-1 text-base sm:px-5 sm:text-lg'
+          } ${basket.badgeBgClass}`}
         >
           {basket.label}
         </span>

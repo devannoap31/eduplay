@@ -8,13 +8,25 @@ export type GameState =
   | 'retry'
   | 'completed'
 
-export type GameMode = 'color' | 'shape' | 'category'
+export type GameMode = 'color' | 'shape' | 'shadow' | 'habitat'
 
-export type SortColor = 'red' | 'yellow' | 'blue' | 'green' | 'orange' | 'purple'
+export type ColorCountOption = 4 | 6
+
+export type SortColor =
+  | 'red'
+  | 'yellow'
+  | 'blue'
+  | 'green'
+  | 'orange'
+  | 'purple'
+  | 'pink'
+  | 'brown'
 
 export type ShapeKind = 'circle' | 'triangle' | 'square' | 'star'
 
 export type CategoryKind = 'fruit' | 'animal' | 'school'
+
+export type HabitatKind = 'sea' | 'land' | 'sky'
 
 export type ObjectVariant =
   | 'ball'
@@ -24,7 +36,16 @@ export type ObjectVariant =
   | 'apple'
   | 'banana'
   | 'strawberry'
+  | 'cherry'
+  | 'lemon'
+  | 'pineapple'
+  | 'blueberry'
+  | 'avocado'
+  | 'mango'
+  | 'mangosteen'
+  | 'plum'
   | 'star'
+  | 'starfish'
   | 'whale'
   | 'leaf'
   | 'frog'
@@ -43,6 +64,17 @@ export type ObjectVariant =
   | 'book'
   | 'fish'
   | 'butterfly'
+  | 'flower'
+  | 'candy'
+  | 'cookie'
+  | 'bear'
+  | 'octopus'
+  | 'ship'
+  | 'car'
+  | 'cat'
+  | 'plane'
+  | 'bird'
+  | 'balloon'
 
 export type MascotMood = 'wave' | 'point' | 'happy' | 'encourage' | 'dance'
 
@@ -55,7 +87,9 @@ export interface GameObjectItem {
   color: SortColor
   shape?: ShapeKind
   category?: CategoryKind
+  habitat?: HabitatKind
   variant: ObjectVariant
+  imageSrc?: string
   hint: string
   sorted: boolean
 }
@@ -72,6 +106,8 @@ export interface BasketConfig {
   ringClass: string
   shapeKind?: ShapeKind
   categoryKind?: CategoryKind
+  habitatKind?: HabitatKind
+  shadowImageSrc?: string
 }
 
 export interface LearningChoiceItem {
@@ -99,6 +135,8 @@ export interface GameLevel {
   badge: string
   iconVariant: ObjectVariant
   iconColor: SortColor
+  iconImageSrc?: string
+  minDrawCount?: number
   drawCount: number
   baskets: BasketConfig[]
   itemPool: Omit<GameObjectItem, 'sorted'>[]

@@ -2,12 +2,23 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CorrectCelebrationPopup } from '../components/CorrectCelebrationPopup'
 import { GameMascot } from '../components/GameMascot'
 import { GameObject } from '../components/GameObject'
+import { ShapeShadowSlot } from '../components/ShapeShadowSlot'
 import { SortingBasket } from '../components/SortingBasket'
+import { COLOR_COUNT_OPTIONS } from '../data/gameLevels'
 import { gameAudio } from '../services/audio'
-import type { BasketConfig, GameObjectItem, GameState, MascotMood } from '../types'
+import type {
+  BasketConfig,
+  ColorCountOption,
+  GameMode,
+  GameObjectItem,
+  GameState,
+  MascotMood,
+} from '../types'
 
 interface ColorSortScreenProps {
   gameState: GameState
+  mode: GameMode
+  colorCount: ColorCountOption
   baskets: BasketConfig[]
   remainingObjects: GameObjectItem[]
   selectedObjectId: string | null
@@ -19,9 +30,12 @@ interface ColorSortScreenProps {
   lastRetryObjectId: string | null
   lastRetryBasket: string | null
   hintBasketKey: string | null
+  keywordHint: string | null
   lastPraiseText: string
   correctBannerText: string
   currentStreak: number
+  onSelectColorCount: (count: ColorCountOption) => void
+  onRequestHint: () => void
   onSelectObject: (id: string) => void
   onSubmitSort: (basketKey: string, explicitObjectId?: string) => void
   onAnimationComplete: () => void
@@ -34,6 +48,8 @@ function prefersReducedMotion(): boolean {
 
 export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   gameState,
+  mode,
+  colorCount,
   baskets,
   remainingObjects,
   selectedObjectId,
@@ -45,9 +61,12 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   lastRetryObjectId,
   lastRetryBasket,
   hintBasketKey,
+  keywordHint,
   lastPraiseText,
   correctBannerText,
   currentStreak,
+  onSelectColorCount,
+  onRequestHint,
   onSelectObject,
   onSubmitSort,
   onAnimationComplete,
@@ -58,6 +77,11 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   const [hoveredBasket, setHoveredBasket] = useState<string | null>(null)
   const [flyingObjectId, setFlyingObjectId] = useState<string | null>(null)
   const [popupVisible, setPopupVisible] = useState(false)
+
+  const sortedCount = useMemo(
+    () => Object.values(sortedByBasket).reduce((sum, list) => sum + list.length, 0),
+    [sortedByBasket]
+  )
 
   const activeCorrectItem = useMemo(
     () =>
@@ -81,7 +105,9 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   const basketGridClass = useMemo(() => {
     const count = baskets.length
     if (count === 3) return 'grid-cols-3 gap-4 sm:gap-6'
-    if (count >= 6) return 'grid-cols-3 gap-3 sm:grid-cols-6 sm:gap-3.5'
+    if (count >= 8) return 'grid-cols-4 gap-2.5 sm:gap-4'
+    if (count === 5) return 'grid-cols-3 gap-3 sm:grid-cols-5 sm:gap-4'
+    if (count === 6) return 'grid-cols-3 gap-3 sm:grid-cols-6 sm:gap-3.5'
     return 'grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5'
   }, [baskets.length])
 
@@ -211,7 +237,7 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
         if (!done) setPopupVisible(true)
       }, 220)
 
-      const celebrationDoneTimer = setTimeout(() => finishAll(false), 1450)
+      const celebrationDoneTimer = setTimeout(() => finishAll(false), 3220)
 
       if (!objEl || !basketEl || prefersReducedMotion() || typeof objEl.animate !== 'function') {
         return () => {
@@ -301,10 +327,54 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   }, [gameState, lastCorrectBasket, selectedObjectId, lastRetryObjectId, baskets])
 
   return (
-    <section className="animate-screen-enter relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col justify-between gap-2 px-4 pt-1 pb-4 sm:px-8 sm:pb-6">
-      {/* Baris Atas: Maskot Bimo + Badge Beruntun */}
-      <div className="relative flex flex-wrap items-center justify-center gap-3">
+    <section className="animate-screen-enter relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col justify-between gap-2 px-4 pt-5 pb-4 sm:px-8 sm:pt-7 sm:pb-6">
+      {/* Baris Atas: Maskot Bimo + Pilihan 4/6 Warna (saat mode Tebak Warna) + Badge Beruntun */}
+      <div className="relative flex flex-wrap items-center justify-center gap-3 pt-1">
         <GameMascot mood={mascotMood} size="sm" message={mascotMessage} onSpeak={onSpeak} />
+
+        {mode === 'color' && (
+          <div className="flex items-center gap-1.5 rounded-full border-2 border-white/90 bg-white/80 px-2.5 py-1 shadow-md backdrop-blur-xs">
+            {COLOR_COUNT_OPTIONS.map((option) => {
+              const isSelected = colorCount === option.count
+              return (
+                <button
+                  key={option.count}
+                  type="button"
+                  onClick={() => onSelectColorCount(option.count)}
+                  className={`flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-2.5 py-1 text-xs font-black transition active:scale-95 sm:text-sm ${
+                    isSelected
+                      ? 'border-sky-600 bg-sky-500 text-white shadow-sm'
+                      : 'border-sky-200 bg-white text-sky-900 hover:bg-sky-50'
+                  }`}
+                >
+                  <span className="flex items-center -space-x-1" aria-hidden="true">
+                    {option.swatches.map((hex) => (
+                      <span
+                        key={hex}
+                        className="inline-block h-2.5 w-2.5 rounded-full border border-white"
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
+                  </span>
+                  <span>{option.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {gameState === 'playing' && (
+          <button
+            type="button"
+            onClick={onRequestHint}
+            className="flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-amber-200 bg-amber-400 px-3.5 py-1.5 text-xs font-black text-white shadow-[0_4px_0_#d97706] transition hover:brightness-105 active:translate-y-0.5 active:scale-95 sm:text-sm"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white" aria-hidden="true">
+              <path d="M9 21h6v-1H9v1zm3-19C8.1 2 5 5.1 5 9c0 2.4 1.2 4.5 3 5.7V17c0 .6.4 1 1 1h6c.6 0 1-.4 1-1v-2.3c1.8-1.3 3-3.4 3-5.7 0-3.9-3.1-7-7-7z" />
+            </svg>
+            <span>Kata Kunci</span>
+          </button>
+        )}
 
         {currentStreak >= 2 && (
           <div className="animate-speech-pop bubble-btn bubble-btn--sun pointer-events-none inline-flex items-center gap-1.5 px-4 py-1.5 text-base font-black">
@@ -316,6 +386,18 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
         )}
       </div>
 
+      {/* Banner Kata Kunci Otomatis atau Saat Diminta */}
+      {keywordHint && gameState === 'playing' && (
+        <div className="animate-speech-pop mx-auto flex items-center gap-2 rounded-full border-2 border-amber-300 bg-amber-50/95 px-4 py-1.5 text-center shadow-md backdrop-blur-xs">
+          <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 fill-amber-500" aria-hidden="true">
+            <path d="M9 21h6v-1H9v1zm3-19C8.1 2 5 5.1 5 9c0 2.4 1.2 4.5 3 5.7V17c0 .6.4 1 1 1h6c.6 0 1-.4 1-1v-2.3c1.8-1.3 3-3.4 3-5.7 0-3.9-3.1-7-7-7z" />
+          </svg>
+          <p className="text-sm font-extrabold text-amber-950 sm:text-base">
+            <span className="font-black text-amber-700">Kata Kunci:</span> {keywordHint}
+          </p>
+        </div>
+      )}
+
       {/* Popup Selebrasi Besar di Tengah Layar Saat Benar */}
       {gameState === 'correct' && popupVisible && correctBannerText && (
         <CorrectCelebrationPopup
@@ -323,7 +405,9 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
           sentence={correctBannerText}
           itemVariant={activeCorrectItem?.variant}
           itemColor={activeCorrectItem?.color}
+          itemImageSrc={activeCorrectItem?.imageSrc}
           streak={currentStreak}
+          danceStyle={sortedCount}
           onDismiss={() => dismissPopupRef.current?.()}
         />
       )}
@@ -349,23 +433,41 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
         </div>
       </div>
 
-      {/* Area Bawah: Keranjang Dinamis */}
+      {/* Area Bawah: Keranjang Dinamis atau Bayangan Bentuk/Gambar */}
       <div className={`grid ${basketGridClass}`}>
-        {baskets.map((basket) => (
-          <SortingBasket
-            key={basket.id}
-            ref={registerBasketRef(basket.targetKey)}
-            basket={basket}
-            sortedItems={sortedByBasket[basket.targetKey] ?? []}
-            isHighlighted={hoveredBasket === basket.targetKey}
-            isCelebrating={gameState === 'correct' && lastCorrectBasket === basket.targetKey}
-            isGentleRetry={gameState === 'retry' && lastRetryBasket === basket.targetKey}
-            isInviting={Boolean(selectedObjectId) && gameState === 'playing'}
-            isHinted={hintBasketKey === basket.targetKey}
-            praiseText={lastPraiseText}
-            onSelectBasket={handleBasketSelect}
-          />
-        ))}
+        {baskets.map((basket) =>
+          mode === 'shape' || mode === 'shadow' ? (
+            <ShapeShadowSlot
+              key={basket.id}
+              ref={registerBasketRef(basket.targetKey)}
+              basket={basket}
+              sortedItems={sortedByBasket[basket.targetKey] ?? []}
+              isHighlighted={hoveredBasket === basket.targetKey}
+              isCelebrating={gameState === 'correct' && lastCorrectBasket === basket.targetKey}
+              isGentleRetry={gameState === 'retry' && lastRetryBasket === basket.targetKey}
+              isInviting={Boolean(selectedObjectId) && gameState === 'playing'}
+              isHinted={hintBasketKey === basket.targetKey}
+              praiseText={lastPraiseText}
+              hideLabel={mode === 'shadow'}
+              onSelectBasket={handleBasketSelect}
+            />
+          ) : (
+            <SortingBasket
+              key={basket.id}
+              ref={registerBasketRef(basket.targetKey)}
+              basket={basket}
+              sortedItems={sortedByBasket[basket.targetKey] ?? []}
+              isHighlighted={hoveredBasket === basket.targetKey}
+              isCelebrating={gameState === 'correct' && lastCorrectBasket === basket.targetKey}
+              isGentleRetry={gameState === 'retry' && lastRetryBasket === basket.targetKey}
+              isInviting={Boolean(selectedObjectId) && gameState === 'playing'}
+              isHinted={hintBasketKey === basket.targetKey}
+              praiseText={lastPraiseText}
+              compact={baskets.length >= 8}
+              onSelectBasket={handleBasketSelect}
+            />
+          )
+        )}
       </div>
     </section>
   )

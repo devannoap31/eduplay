@@ -40,20 +40,24 @@ export const GameObject = forwardRef<HTMLDivElement, GameObjectProps>(
 
     const playfulTilt = TILTS[floatIndex % TILTS.length]
 
-    const haloBgClass = useMemo(() => {
+    const tintBackground = useMemo(() => {
       switch (item.color) {
         case 'red':
-          return 'from-rose-100/95 to-red-200/80 border-rose-300'
+          return 'radial-gradient(circle at 50% 54%, rgba(239, 68, 68, 0.36) 0%, rgba(254, 202, 202, 0.24) 68%, rgba(255, 255, 255, 0.08) 100%)'
         case 'yellow':
-          return 'from-amber-100/95 to-yellow-200/80 border-amber-300'
+          return 'radial-gradient(circle at 50% 54%, rgba(250, 204, 21, 0.4) 0%, rgba(254, 240, 138, 0.24) 68%, rgba(255, 255, 255, 0.08) 100%)'
         case 'blue':
-          return 'from-sky-100/95 to-blue-200/80 border-sky-300'
+          return 'radial-gradient(circle at 50% 54%, rgba(59, 130, 246, 0.36) 0%, rgba(191, 219, 254, 0.24) 68%, rgba(255, 255, 255, 0.08) 100%)'
         case 'green':
-          return 'from-emerald-100/95 to-green-200/80 border-emerald-300'
+          return 'radial-gradient(circle at 50% 54%, rgba(34, 197, 94, 0.36) 0%, rgba(187, 247, 208, 0.24) 68%, rgba(255, 255, 255, 0.08) 100%)'
         case 'orange':
-          return 'from-orange-100/95 to-amber-200/80 border-orange-300'
+          return 'radial-gradient(circle at 50% 54%, rgba(249, 115, 22, 0.38) 0%, rgba(254, 215, 170, 0.24) 68%, rgba(255, 255, 255, 0.08) 100%)'
         case 'purple':
-          return 'from-purple-100/95 to-violet-200/80 border-purple-300'
+          return 'radial-gradient(circle at 50% 54%, rgba(168, 85, 247, 0.36) 0%, rgba(233, 213, 255, 0.24) 68%, rgba(255, 255, 255, 0.08) 100%)'
+        case 'pink':
+          return 'radial-gradient(circle at 50% 54%, rgba(236, 72, 153, 0.36) 0%, rgba(251, 207, 232, 0.24) 68%, rgba(255, 255, 255, 0.08) 100%)'
+        case 'brown':
+          return 'radial-gradient(circle at 50% 54%, rgba(180, 83, 9, 0.34) 0%, rgba(253, 230, 138, 0.22) 68%, rgba(255, 255, 255, 0.08) 100%)'
       }
     }, [item.color])
 
@@ -185,15 +189,26 @@ export const GameObject = forwardRef<HTMLDivElement, GameObjectProps>(
           }`}
         >
           <div
-            className="pointer-events-none absolute top-2.5 left-5 h-4 w-9 -rotate-22 rounded-full bg-white/80"
+            className="pointer-events-none absolute inset-1.5 rounded-full"
+            style={{ background: tintBackground }}
             aria-hidden="true"
           />
           <div
-            className={`pointer-events-none absolute inset-2.5 rounded-full bg-gradient-to-b opacity-45 ${haloBgClass}`}
+            className="pointer-events-none absolute top-2.5 left-5 z-10 h-4 w-9 -rotate-22 rounded-full bg-white/80"
             aria-hidden="true"
           />
           <div className="pointer-events-none relative z-10 h-20 w-20 sm:h-25 sm:w-25">
-            <ObjectIllustration variant={item.variant} color={item.color} />
+            {item.imageSrc ? (
+              <img
+                src={item.imageSrc}
+                alt=""
+                draggable={false}
+                aria-hidden="true"
+                className="pointer-events-none h-full w-full select-none object-contain drop-shadow-sm"
+              />
+            ) : (
+              <ObjectIllustration variant={item.variant} color={item.color} />
+            )}
           </div>
         </div>
 

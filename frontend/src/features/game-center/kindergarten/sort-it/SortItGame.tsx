@@ -49,6 +49,7 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
   const {
     gameState,
     currentLevel,
+    colorCount,
     remainingObjects,
     selectedObjectId,
     isPaused,
@@ -56,6 +57,7 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     correctCount,
     currentStreak,
     hintBasketKey,
+    keywordHint,
     lastPraiseText,
     correctBannerText,
     objects,
@@ -67,6 +69,7 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     lastRetryObjectId,
     lastRetryBasket,
     selectLevel,
+    selectColorCount,
     startFromWelcome,
     goToLearning,
     startGame,
@@ -75,6 +78,7 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     completeSortAnimation,
     togglePause,
     repeatInstruction,
+    requestHint,
     resetGame,
     backToWelcome,
     setMascotPrompt,
@@ -167,6 +171,8 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
         {isGameplay && (
           <ColorSortScreen
             gameState={gameState}
+            mode={currentLevel.mode}
+            colorCount={colorCount}
             baskets={currentLevel.baskets}
             remainingObjects={remainingObjects}
             selectedObjectId={selectedObjectId}
@@ -178,9 +184,12 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
             lastRetryObjectId={lastRetryObjectId}
             lastRetryBasket={lastRetryBasket}
             hintBasketKey={hintBasketKey}
+            keywordHint={keywordHint}
             lastPraiseText={lastPraiseText}
             correctBannerText={correctBannerText}
             currentStreak={currentStreak}
+            onSelectColorCount={selectColorCount}
+            onRequestHint={requestHint}
             onSelectObject={selectObject}
             onSubmitSort={submitSort}
             onAnimationComplete={completeSortAnimation}
