@@ -20,31 +20,34 @@ interface IconBubbleButtonProps {
   className?: string;
   disabled?: boolean;
   title?: string;
+  testId?: string;
 }
 
 export const IconBubbleButton: React.FC<IconBubbleButtonProps> = ({
   icon,
   label,
   onClick,
-  sizeClass = 'w-12 h-12 md:w-14 md:h-14 2xl:w-20 2xl:h-20',
+  sizeClass = 'h-[60px] w-[60px] md:h-[74px] md:w-[74px] 2xl:h-[108px] 2xl:w-[108px]',
   className = '',
   disabled = false,
   title,
+  testId,
 }) => {
   return (
     <button
       type="button"
+      data-testid={testId}
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
       title={title ?? label}
-      className={`relative inline-flex items-center justify-center aspect-square shrink-0 rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:opacity-50 disabled:pointer-events-none cursor-pointer ${sizeClass} ${className}`}
+      className={`relative inline-flex aspect-square shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:pointer-events-none disabled:opacity-50 ${sizeClass} ${className}`}
     >
       <img
         src={EDUPLAY_UI_ICONS[icon]}
         alt=""
         draggable={false}
-        className="w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(0,32,64,0.45)] pointer-events-none"
+        className="pointer-events-none h-full w-full object-contain drop-shadow-lg"
       />
     </button>
   );
@@ -57,6 +60,7 @@ interface FramedActionButtonProps {
   disabled?: boolean;
   className?: string;
   showPlayGlyph?: boolean;
+  size?: 'md' | 'lg';
   testId?: string;
 }
 
@@ -67,10 +71,25 @@ export const FramedActionButton: React.FC<FramedActionButtonProps> = ({
   disabled = false,
   className = '',
   showPlayGlyph = false,
+  size = 'lg',
   testId,
 }) => {
   const frameSrc =
     variant === 'play' ? EDUPLAY_UI_ICONS.framePlay : EDUPLAY_UI_ICONS.frameNext;
+
+  const isCompactSize = size === 'md';
+
+  const buttonDimensions = isCompactSize
+    ? 'h-[66px] w-[200px] md:h-[78px] md:w-[240px] 2xl:h-[112px] 2xl:w-[340px]'
+    : 'h-[76px] w-[245px] md:h-[90px] md:w-[295px] 2xl:h-[134px] 2xl:w-[440px]';
+
+  const frameImageDimensions = isCompactSize
+    ? 'h-[112px] w-[200px] md:h-[134px] md:w-[240px] 2xl:h-[192px] 2xl:w-[340px]'
+    : 'h-[134px] w-[245px] md:h-[162px] md:w-[295px] 2xl:h-[240px] 2xl:w-[440px]';
+
+  const textClasses = isCompactSize
+    ? 'text-lg md:text-xl 2xl:text-3xl'
+    : 'text-xl md:text-2xl 2xl:text-4xl';
 
   return (
     <button
@@ -78,25 +97,43 @@ export const FramedActionButton: React.FC<FramedActionButtonProps> = ({
       data-testid={testId}
       onClick={onClick}
       disabled={disabled}
-      className={`relative inline-flex items-center justify-center aspect-[2064/1152] min-w-[200px] md:min-w-[250px] 2xl:min-w-[360px] transition-transform duration-150 hover:scale-[1.03] active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:opacity-45 disabled:grayscale disabled:pointer-events-none cursor-pointer ${className}`}
+      className={`relative flex shrink-0 cursor-pointer items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300 disabled:pointer-events-none disabled:opacity-45 disabled:grayscale ${buttonDimensions} ${className}`}
     >
       <img
         src={frameSrc}
         alt=""
+        aria-hidden="true"
         draggable={false}
-        className="absolute inset-0 w-full h-full object-contain drop-shadow-[0_10px_20px_rgba(0,25,65,0.45)] pointer-events-none"
+        className={`pointer-events-none max-w-none shrink-0 object-contain drop-shadow-xl ${frameImageDimensions}`}
       />
-      <span className="relative z-10 inline-flex items-center justify-center gap-2 md:gap-3 px-6 text-white font-black tracking-wide text-base md:text-xl 2xl:text-3xl drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]">
+      <div
+        className={`pointer-events-none absolute inset-x-0 flex -translate-y-1/2 items-center justify-center ${
+          showPlayGlyph ? 'gap-0.5 pr-3' : 'px-4'
+        }`}
+        style={{ top: '48.5%' }}
+      >
         {showPlayGlyph && (
           <img
             src={EDUPLAY_UI_ICONS.playGlyph}
             alt=""
+            aria-hidden="true"
             draggable={false}
-            className="w-5 h-5 md:w-6 md:h-6 2xl:w-9 2xl:h-9 object-contain"
+            className={`shrink-0 object-contain drop-shadow ${
+              isCompactSize
+                ? '-mx-3 h-[54px] w-[54px] md:-mx-3.5 md:h-[66px] md:w-[66px] 2xl:-mx-5 2xl:h-[94px] 2xl:w-[94px]'
+                : '-mx-3.5 h-[62px] w-[62px] md:-mx-4 md:h-[78px] md:w-[78px] 2xl:-mx-6 2xl:h-[116px] 2xl:w-[116px]'
+            }`}
           />
         )}
-        <span>{label}</span>
-      </span>
+        <span
+          className={`font-kid-display font-bold tracking-wide text-white whitespace-nowrap ${textClasses}`}
+          style={{
+            textShadow: '0 3px 0 rgba(15, 23, 42, 0.5)',
+          }}
+        >
+          {label}
+        </span>
+      </div>
     </button>
   );
 };

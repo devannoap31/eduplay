@@ -77,9 +77,9 @@ export const NumberBubble: React.FC<NumberBubbleProps> = ({
     };
   }, [bubble.status]);
 
-  const baseRem = isCompact
-    ? 'clamp(56px, 6.2vw, 130px)'
-    : 'clamp(70px, 6.4vw, 170px)';
+  const baseSize = isCompact
+    ? 'clamp(56px, 8.2vh, 170px)'
+    : 'clamp(68px, 10vh, 220px)';
 
   return (
     <div
@@ -89,7 +89,7 @@ export const NumberBubble: React.FC<NumberBubbleProps> = ({
       style={{
         left: `${bubble.xPct}%`,
         top: `${bubble.yPct}%`,
-        width: `calc(${baseRem} * ${bubble.sizeScale.toFixed(2)})`,
+        width: `calc(${baseSize} * ${bubble.sizeScale.toFixed(2)})`,
         transform: 'translate(-50%, -50%)',
       }}
       className="absolute aspect-square pointer-events-none select-none will-change-transform z-10"
@@ -102,12 +102,11 @@ export const NumberBubble: React.FC<NumberBubbleProps> = ({
           className="w-full h-full object-contain drop-shadow-[0_6px_14px_rgba(0,24,60,0.4)]"
         />
         <span
-          className={`absolute inset-0 flex items-center justify-center pb-[4%] font-black text-white leading-none select-none ${
-            isCompact
-              ? 'text-2xl md:text-3xl 2xl:text-6xl'
-              : 'text-3xl md:text-4xl 2xl:text-7xl'
-          }`}
+          className="absolute inset-0 flex items-center justify-center pb-[4%] font-black text-white leading-none select-none"
           style={{
+            fontSize: isCompact
+              ? 'clamp(1.45rem, 3.6vh, 4.4rem)'
+              : 'clamp(1.85rem, 4.4vh, 5.4rem)',
             textShadow:
               '0 3px 0 rgba(7,35,79,0.95), 0 0 10px rgba(7,35,79,0.75), -2px -2px 0 rgba(7,35,79,0.9), 2px -2px 0 rgba(7,35,79,0.9)',
           }}

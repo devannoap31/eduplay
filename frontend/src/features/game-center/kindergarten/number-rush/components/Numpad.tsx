@@ -47,7 +47,9 @@ export const Numpad: React.FC<NumpadProps> = ({
   return (
     <div
       className={`w-full rounded-3xl bg-slate-950/75 backdrop-blur-md border-2 border-cyan-300/35 shadow-[0_-8px_30px_rgba(0,20,50,0.55)] ${
-        isCompact ? 'p-2 md:p-2.5 2xl:p-4' : 'p-2.5 md:p-3.5 2xl:p-5 max-w-4xl 2xl:max-w-6xl mx-auto'
+        isCompact
+          ? 'p-2 md:p-2.5 2xl:p-4'
+          : 'p-2.5 md:p-3.5 2xl:p-5 max-w-4xl 2xl:max-w-[1600px] mx-auto'
       }`}
     >
       <div className="grid grid-cols-5 gap-1.5 md:gap-2.5 2xl:gap-4">
@@ -70,11 +72,11 @@ export const Numpad: React.FC<NumpadProps> = ({
               data-testid={`numpad-${num}`}
               disabled={disabled}
               onClick={() => onPressNumber(num)}
-              className={`relative flex items-center justify-center rounded-2xl border-b-4 md:border-b-[6px] font-black transition-colors duration-100 active:translate-y-0.5 active:border-b-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300 disabled:opacity-55 disabled:pointer-events-none cursor-pointer select-none ${colorStyle} ${
-                isCompact
-                  ? 'h-11 md:h-14 2xl:h-24 text-xl md:text-2xl 2xl:text-5xl'
-                  : 'h-12 md:h-16 2xl:h-28 text-2xl md:text-3xl 2xl:text-6xl'
-              }`}
+              style={{
+                height: isCompact ? 'clamp(42px, 6.4vh, 118px)' : 'clamp(46px, 7.2vh, 134px)',
+                fontSize: isCompact ? 'clamp(1.2rem, 2.8vh, 3.6rem)' : 'clamp(1.4rem, 3.2vh, 4.2rem)',
+              }}
+              className={`relative flex items-center justify-center rounded-2xl border-b-4 md:border-b-[6px] font-black transition-colors duration-100 active:translate-y-0.5 active:border-b-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300 disabled:opacity-55 disabled:pointer-events-none cursor-pointer select-none ${colorStyle}`}
             >
               {num}
             </button>

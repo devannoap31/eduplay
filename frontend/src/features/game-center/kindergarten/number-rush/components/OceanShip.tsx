@@ -76,7 +76,7 @@ export const OceanShip: React.FC<OceanShipProps> = ({
       className="absolute left-1/2 -translate-x-1/2 z-15 pointer-events-none select-none"
       style={{
         top: isCompact ? '6%' : '4%',
-        width: isCompact ? 'clamp(96px, 11vw, 220px)' : 'clamp(124px, 12vw, 290px)',
+        width: isCompact ? 'clamp(92px, 14vh, 280px)' : 'clamp(112px, 17vh, 360px)',
       }}
     >
       <div ref={shipFloatRef} className="relative w-full aspect-square">
@@ -150,18 +150,17 @@ export const ProjectileShot: React.FC<ProjectileShotProps> = ({
     };
   }, [isStopped, projectile]);
 
-  const sizePx = isCompact ? 42 : 58;
-
   return (
     <div
       ref={elRef}
       style={{
-        left: `${projectile.fromX - sizePx / 2}px`,
-        top: `${projectile.fromY - sizePx / 2}px`,
-        width: `${sizePx}px`,
-        height: `${sizePx}px`,
+        left: `${projectile.fromX}px`,
+        top: `${projectile.fromY}px`,
+        width: isCompact ? 'clamp(36px, 3.8vh, 86px)' : 'clamp(46px, 4.8vh, 108px)',
+        marginLeft: isCompact ? 'clamp(-43px, -1.9vh, -18px)' : 'clamp(-54px, -2.4vh, -23px)',
+        marginTop: isCompact ? 'clamp(-43px, -1.9vh, -18px)' : 'clamp(-54px, -2.4vh, -23px)',
       }}
-      className="absolute pointer-events-none z-25 will-change-transform"
+      className="absolute aspect-square pointer-events-none z-25 will-change-transform"
     >
       <img
         src={NUMBER_RUSH_ASSETS.projectile}

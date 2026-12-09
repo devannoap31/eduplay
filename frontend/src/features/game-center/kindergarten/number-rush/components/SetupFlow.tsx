@@ -112,14 +112,23 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
       return;
     }
 
-    // Replace Player 2 cleanly when tapping a third student
     onSelectStudents([selectedStudents[0], student]);
+  };
+
+  const handleBackNavigation = () => {
+    if (step === 'math-mode') {
+      onGoToStep('student-select');
+    } else if (step === 'student-select') {
+      onGoToStep('player-mode');
+    } else {
+      onExitToGameCenter();
+    }
   };
 
   const meta = STEP_META[step];
 
   return (
-    <div className="relative w-full h-full flex flex-col overflow-hidden bg-sky-950 text-white">
+    <div className="relative w-full h-full flex flex-col overflow-hidden bg-sky-950 text-white font-kid-body">
       {/* Underwater 4K background & ocean surface atmosphere */}
       <img
         src={NUMBER_RUSH_ASSETS.background}
@@ -140,23 +149,23 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
         <img
           src={NUMBER_RUSH_ASSETS.ship}
           alt=""
-          className="nr-setup-float hidden lg:block absolute top-[5%] right-[5%] w-24 h-24 2xl:w-40 2xl:h-40 object-contain opacity-85"
+          className="nr-setup-float hidden lg:block absolute top-[5%] right-[5%] w-24 h-24 2xl:w-44 2xl:h-44 object-contain opacity-85"
         />
         <img
           src={NUMBER_RUSH_ASSETS.bubbles.blue}
           alt=""
-          className="nr-setup-float hidden md:block absolute bottom-[8%] left-[4%] w-16 h-16 2xl:w-28 2xl:h-28 object-contain opacity-70"
+          className="nr-setup-float hidden md:block absolute bottom-[8%] left-[4%] w-16 h-16 2xl:w-32 2xl:h-32 object-contain opacity-70"
         />
         <img
           src={NUMBER_RUSH_ASSETS.bubbles.yellow}
           alt=""
-          className="nr-setup-float hidden md:block absolute bottom-[12%] right-[6%] w-20 h-20 2xl:w-32 2xl:h-32 object-contain opacity-70"
+          className="nr-setup-float hidden md:block absolute bottom-[12%] right-[6%] w-20 h-20 2xl:w-36 2xl:h-36 object-contain opacity-70"
         />
       </div>
 
-      {/* Top Navigation & Brand Header */}
-      <header className="relative z-20 flex items-center justify-between px-4 md:px-8 2xl:px-14 pt-3 md:pt-5 2xl:pt-8">
-        <div className="flex items-center gap-3 md:gap-4">
+      {/* Top Navigation Matching Guided Writing HudBar */}
+      <header className="relative z-20 grid grid-cols-[1fr_auto_1fr] items-center px-4 md:px-8 2xl:px-14 pt-2.5 md:pt-4 2xl:pt-7 shrink-0">
+        <div className="flex items-center justify-self-start -space-x-1 lg:space-x-1">
           <IconBubbleButton
             icon="home"
             label="Kembali ke Game Center"
@@ -166,23 +175,21 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
             <IconBubbleButton
               icon="back"
               label="Kembali ke langkah sebelumnya"
-              onClick={() =>
-                onGoToStep(step === 'math-mode' ? 'student-select' : 'player-mode')
-              }
+              onClick={handleBackNavigation}
             />
           )}
         </div>
 
-        <div className="text-center px-3 py-1.5 rounded-2xl bg-sky-950/65 backdrop-blur-md border border-cyan-300/35 shadow-lg">
-          <p className="text-[11px] md:text-xs 2xl:text-lg font-extrabold uppercase tracking-[0.2em] text-cyan-200">
+        <div className="justify-self-center text-center px-4 py-1.5 md:px-6 md:py-2 2xl:px-10 2xl:py-3 rounded-2xl bg-sky-950/70 backdrop-blur-md border border-cyan-300/40 shadow-lg">
+          <p className="text-[10px] md:text-xs 2xl:text-lg font-extrabold uppercase tracking-[0.2em] text-cyan-200">
             EduPlay TK • Bawah Laut
           </p>
-          <h1 className="text-xl md:text-3xl 2xl:text-5xl font-black tracking-tight text-white drop-shadow">
+          <h1 className="font-kid-display text-xl md:text-3xl 2xl:text-5xl font-bold tracking-tight text-white drop-shadow">
             NUMBER RUSH
           </h1>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center justify-self-end">
           <IconBubbleButton
             icon={soundEnabled ? 'soundOn' : 'soundOff'}
             label={soundEnabled ? 'Matikan suara' : 'Aktifkan suara'}
@@ -192,8 +199,8 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
       </header>
 
       {/* Stepper Indicator */}
-      <div className="relative z-20 flex justify-center mt-2 md:mt-4 px-4">
-        <div className="inline-flex items-center gap-2 md:gap-4 px-4 md:px-6 py-2 rounded-full bg-slate-900/65 backdrop-blur-md border border-white/20">
+      <div className="relative z-20 flex justify-center mt-1.5 md:mt-3 px-4 shrink-0">
+        <div className="inline-flex items-center gap-2 md:gap-4 px-4 md:px-6 py-1.5 2xl:py-2.5 rounded-full bg-slate-900/65 backdrop-blur-md border border-white/20">
           {[
             { id: 'player-mode', label: '1. Mode Pemain' },
             { id: 'student-select', label: '2. Pilih Siswa' },
@@ -220,45 +227,45 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
         </div>
       </div>
 
-      {/* Main Wizard Card */}
-      <main className="relative z-20 flex-1 min-h-0 flex items-center justify-center px-4 md:px-8 py-3 md:py-5">
+      {/* Main Wizard Card — Stretches cleanly inside remaining 100dvh without page scroll */}
+      <main className="relative z-20 flex-1 min-h-0 flex items-center justify-center px-4 md:px-8 2xl:px-14 py-2.5 md:py-4 2xl:py-6">
         <div
           ref={cardContainerRef}
-          className="w-full max-w-6xl 2xl:max-w-[1600px] max-h-full flex flex-col rounded-3xl bg-slate-900/72 backdrop-blur-md border-2 border-cyan-300/40 shadow-[0_24px_60px_rgba(0,18,45,0.65)] p-4 md:p-7 2xl:p-10 overflow-hidden"
+          className="w-full max-w-6xl 2xl:max-w-[2600px] h-full flex flex-col rounded-3xl bg-slate-900/75 backdrop-blur-md border-2 border-cyan-300/40 shadow-[0_24px_60px_rgba(0,18,45,0.65)] p-4 md:p-6 2xl:p-10 overflow-hidden"
         >
-          <div className="text-center mb-3 md:mb-5 2xl:mb-8 shrink-0">
-            <h2 className="text-xl md:text-3xl 2xl:text-5xl font-black text-white">
+          <div className="text-center mb-2 md:mb-4 2xl:mb-6 shrink-0">
+            <h2 className="font-kid-display text-xl md:text-3xl 2xl:text-5xl font-bold text-white">
               {meta.title}
             </h2>
-            <p className="text-xs md:text-base 2xl:text-2xl text-cyan-100/90 mt-1">
+            <p className="text-xs md:text-base 2xl:text-2xl text-cyan-100/90 mt-0.5">
               {meta.subtitle}
             </p>
           </div>
 
           {/* STAGE A: PLAYER MODE */}
           {step === 'player-mode' && (
-            <div className="flex-1 flex flex-col justify-between gap-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10 my-auto">
+            <div className="flex-1 min-h-0 flex flex-col justify-between gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-12 my-auto flex-1 min-h-0 max-h-[62vh]">
                 <button
                   type="button"
                   data-testid="mode-individual"
                   onClick={() => onSelectPlayerMode('individual')}
-                  className={`group flex flex-col items-center justify-center text-center rounded-3xl p-6 md:p-8 2xl:p-12 border-4 transition-all cursor-pointer ${
+                  className={`group flex flex-col items-center justify-center text-center rounded-3xl p-5 md:p-8 2xl:p-14 border-4 transition-all cursor-pointer ${
                     playerMode === 'individual'
                       ? 'bg-gradient-to-br from-cyan-500/40 to-blue-600/50 border-amber-300 shadow-[0_0_32px_rgba(252,211,77,0.35)] scale-[1.01]'
                       : 'bg-white/10 border-white/25 hover:bg-white/15 hover:border-cyan-200/60'
                   }`}
                 >
-                  <div className="w-16 h-16 md:w-20 md:h-20 2xl:w-28 2xl:h-28 rounded-2xl bg-cyan-400 text-slate-950 flex items-center justify-center mb-4 shadow-lg">
-                    <User className="w-9 h-9 md:w-11 md:h-11 2xl:w-16 2xl:h-16" strokeWidth={2.5} />
+                  <div className="w-16 h-16 md:w-20 md:h-20 2xl:w-32 2xl:h-32 rounded-2xl bg-cyan-400 text-slate-950 flex items-center justify-center mb-4 shadow-lg">
+                    <User className="w-9 h-9 md:w-11 md:h-11 2xl:w-18 2xl:h-18" strokeWidth={2.5} />
                   </div>
-                  <span className="text-2xl md:text-3xl 2xl:text-5xl font-black text-white">
+                  <span className="font-kid-display text-2xl md:text-3xl 2xl:text-6xl font-bold text-white">
                     Individu
                   </span>
-                  <span className="mt-2 text-sm md:text-lg 2xl:text-2xl font-bold text-cyan-100">
+                  <span className="mt-2 text-sm md:text-lg 2xl:text-3xl font-bold text-cyan-100">
                     1 Pemain • Layar Penuh
                   </span>
-                  <span className="mt-2 text-xs md:text-sm 2xl:text-xl text-sky-200/85">
+                  <span className="mt-2 text-xs md:text-sm 2xl:text-2xl text-sky-200/85">
                     Cocok untuk latihan fokus satu anak di depan papan IFP.
                   </span>
                 </button>
@@ -267,28 +274,28 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
                   type="button"
                   data-testid="mode-multiplayer"
                   onClick={() => onSelectPlayerMode('multiplayer')}
-                  className={`group flex flex-col items-center justify-center text-center rounded-3xl p-6 md:p-8 2xl:p-12 border-4 transition-all cursor-pointer ${
+                  className={`group flex flex-col items-center justify-center text-center rounded-3xl p-5 md:p-8 2xl:p-14 border-4 transition-all cursor-pointer ${
                     playerMode === 'multiplayer'
                       ? 'bg-gradient-to-br from-amber-500/35 to-orange-600/45 border-amber-300 shadow-[0_0_32px_rgba(252,211,77,0.35)] scale-[1.01]'
                       : 'bg-white/10 border-white/25 hover:bg-white/15 hover:border-cyan-200/60'
                   }`}
                 >
-                  <div className="w-16 h-16 md:w-20 md:h-20 2xl:w-28 2xl:h-28 rounded-2xl bg-amber-300 text-slate-950 flex items-center justify-center mb-4 shadow-lg">
-                    <Users className="w-9 h-9 md:w-11 md:h-11 2xl:w-16 2xl:h-16" strokeWidth={2.5} />
+                  <div className="w-16 h-16 md:w-20 md:h-20 2xl:w-32 2xl:h-32 rounded-2xl bg-amber-300 text-slate-950 flex items-center justify-center mb-4 shadow-lg">
+                    <Users className="w-9 h-9 md:w-11 md:h-11 2xl:w-18 2xl:h-18" strokeWidth={2.5} />
                   </div>
-                  <span className="text-2xl md:text-3xl 2xl:text-5xl font-black text-white">
+                  <span className="font-kid-display text-2xl md:text-3xl 2xl:text-6xl font-bold text-white">
                     Multiplayer
                   </span>
-                  <span className="mt-2 text-sm md:text-lg 2xl:text-2xl font-bold text-amber-100">
+                  <span className="mt-2 text-sm md:text-lg 2xl:text-3xl font-bold text-amber-100">
                     2 Pemain Bersamaan • Split Screen
                   </span>
-                  <span className="mt-2 text-xs md:text-sm 2xl:text-xl text-sky-200/85">
+                  <span className="mt-2 text-xs md:text-sm 2xl:text-2xl text-sky-200/85">
                     Arena kiri & kanan independen untuk bermain berdua sekaligus!
                   </span>
                 </button>
               </div>
 
-              <div className="flex justify-center pt-2 shrink-0">
+              <div className="flex justify-center pt-1 shrink-0">
                 <FramedActionButton
                   variant="next"
                   label="Pilih Siswa"
@@ -299,13 +306,13 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
             </div>
           )}
 
-          {/* STAGE B: STUDENT SELECTION */}
+          {/* STAGE B: STUDENT SELECTION — All 20 students fit on 1 screen cleanly without scroll */}
           {step === 'student-select' && (
-            <div className="flex-1 min-h-0 flex flex-col gap-3 md:gap-4">
+            <div className="flex-1 min-h-0 flex flex-col gap-2.5 md:gap-4">
               {/* Selected player slots */}
               <div className="flex flex-wrap items-center justify-center gap-3 md:gap-5 shrink-0">
                 {playerMode === 'individual' ? (
-                  <div className="px-5 py-2.5 rounded-2xl bg-cyan-500/25 border-2 border-cyan-300 text-sm md:text-lg 2xl:text-2xl font-extrabold">
+                  <div className="px-5 py-2 2xl:px-8 2xl:py-3 rounded-2xl bg-cyan-500/25 border-2 border-cyan-300 text-sm md:text-lg 2xl:text-3xl font-extrabold">
                     Pemain Terpilih:{' '}
                     <span className="text-amber-300">
                       {selectedStudents[0]?.name ?? 'Belum dipilih'}
@@ -313,13 +320,13 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
                   </div>
                 ) : (
                   <>
-                    <div className="px-5 py-2.5 rounded-2xl bg-sky-500/30 border-2 border-sky-300 text-sm md:text-lg 2xl:text-2xl font-extrabold">
+                    <div className="px-5 py-2 2xl:px-8 2xl:py-3 rounded-2xl bg-sky-500/30 border-2 border-sky-300 text-sm md:text-lg 2xl:text-3xl font-extrabold">
                       Pemain 1 (Kiri):{' '}
                       <span className="text-amber-300">
                         {selectedStudents[0]?.name ?? 'Pilih 1 nama'}
                       </span>
                     </div>
-                    <div className="px-5 py-2.5 rounded-2xl bg-amber-500/30 border-2 border-amber-300 text-sm md:text-lg 2xl:text-2xl font-extrabold">
+                    <div className="px-5 py-2 2xl:px-8 2xl:py-3 rounded-2xl bg-amber-500/30 border-2 border-amber-300 text-sm md:text-lg 2xl:text-3xl font-extrabold">
                       Pemain 2 (Kanan):{' '}
                       <span className="text-white">
                         {selectedStudents[1]?.name ?? 'Pilih 1 nama lagi'}
@@ -330,8 +337,8 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
               </div>
 
               {/* 20 Student Touch Grid */}
-              <div className="flex-1 min-h-0 overflow-y-auto pr-1">
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5 md:gap-3.5 2xl:gap-5">
+              <div className="flex-1 min-h-0 overflow-y-auto md:overflow-visible pr-1 md:pr-0">
+                <div className="grid h-full grid-cols-2 sm:grid-cols-4 md:grid-cols-5 md:grid-rows-4 gap-2 md:gap-3 2xl:gap-5">
                   {MOCK_STUDENTS.map((student, idx) => {
                     const selectedIdx = selectedStudents.findIndex(
                       (s) => s.id === student.id,
@@ -346,7 +353,7 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
                         type="button"
                         data-testid={`student-${student.id}`}
                         onClick={() => handleToggleStudent(student)}
-                        className={`relative flex items-center justify-between gap-2 px-3.5 py-3 md:py-4 2xl:py-6 rounded-2xl border-2 text-left transition-all cursor-pointer active:scale-95 ${
+                        className={`relative flex items-center justify-between gap-2 px-3 py-2 md:px-4 md:py-3 2xl:px-6 2xl:py-5 rounded-2xl border-2 text-left transition-all cursor-pointer active:scale-95 ${
                           isP1
                             ? 'bg-cyan-400 text-slate-950 border-white shadow-[0_0_20px_rgba(34,211,238,0.55)] font-black'
                             : isP2
@@ -356,13 +363,13 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
                       >
                         <div className="min-w-0">
                           <span
-                            className={`block text-[10px] md:text-xs 2xl:text-base uppercase tracking-wider ${
+                            className={`block text-[10px] md:text-xs 2xl:text-lg uppercase tracking-wider ${
                               isSelected ? 'text-slate-800/80' : 'text-cyan-200/80'
                             }`}
                           >
                             Siswa #{idx + 1}
                           </span>
-                          <span className="block truncate text-sm md:text-base 2xl:text-2xl">
+                          <span className="block truncate text-xs md:text-base 2xl:text-2xl">
                             {student.name}
                           </span>
                         </div>
@@ -379,13 +386,11 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
               </div>
 
               <div className="flex items-center justify-between gap-4 pt-1 shrink-0">
-                <button
-                  type="button"
+                <IconBubbleButton
+                  icon="back"
+                  label="Kembali ke Mode Pemain"
                   onClick={() => onGoToStep('player-mode')}
-                  className="px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-sm md:text-base 2xl:text-2xl font-bold border border-white/25 cursor-pointer"
-                >
-                  Kembali
-                </button>
+                />
                 <FramedActionButton
                   variant="next"
                   label="Pilih Soal"
@@ -399,15 +404,15 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
 
           {/* STAGE C: MATH MODE */}
           {step === 'math-mode' && (
-            <div className="flex-1 min-h-0 flex flex-col justify-between gap-4">
+            <div className="flex-1 min-h-0 flex flex-col justify-between gap-3">
               {/* Active participant summary */}
               <div className="flex flex-wrap items-center justify-center gap-3 shrink-0">
                 {playerMode === 'individual' ? (
-                  <span className="px-5 py-2 rounded-full bg-cyan-400/25 border border-cyan-300 text-sm md:text-lg 2xl:text-2xl font-black">
+                  <span className="px-5 py-2 2xl:px-8 2xl:py-3 rounded-full bg-cyan-400/25 border border-cyan-300 text-sm md:text-lg 2xl:text-3xl font-black">
                     Pemain: <strong className="text-amber-300">{selectedStudents[0]?.name}</strong>
                   </span>
                 ) : (
-                  <span className="px-5 py-2 rounded-full bg-cyan-400/25 border border-cyan-300 text-sm md:text-lg 2xl:text-2xl font-black">
+                  <span className="px-5 py-2 2xl:px-8 2xl:py-3 rounded-full bg-cyan-400/25 border border-cyan-300 text-sm md:text-lg 2xl:text-3xl font-black">
                     <strong className="text-cyan-200">P1: {selectedStudents[0]?.name}</strong>
                     <span className="mx-3 text-white/60">vs</span>
                     <strong className="text-amber-300">P2: {selectedStudents[1]?.name}</strong>
@@ -416,7 +421,7 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
               </div>
 
               {/* 4 Math Mode Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5 2xl:gap-7 my-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5 2xl:gap-8 my-auto flex-1 min-h-0 max-h-[56vh]">
                 {MATH_MODE_OPTIONS.map((option) => {
                   const selected = mathMode === option.id;
                   return (
@@ -425,26 +430,26 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
                       type="button"
                       data-testid={`math-mode-${option.id}`}
                       onClick={() => onSelectMathMode(option.id)}
-                      className={`flex flex-col justify-between text-left rounded-3xl p-4 md:p-6 2xl:p-8 border-4 transition-all cursor-pointer active:scale-95 ${
+                      className={`flex flex-col justify-between text-left rounded-3xl p-4 md:p-6 2xl:p-10 border-4 transition-all cursor-pointer active:scale-95 ${
                         selected
                           ? `bg-gradient-to-br ${option.accentGradient} border-amber-300 shadow-[0_0_28px_rgba(252,211,77,0.4)] scale-[1.02]`
                           : 'bg-white/10 hover:bg-white/18 border-white/25'
                       }`}
                     >
                       <div>
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/45 text-xs md:text-sm 2xl:text-lg font-extrabold mb-3">
-                          <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/45 text-xs md:text-sm 2xl:text-xl font-extrabold mb-3">
+                          <Sparkles className="w-3.5 h-3.5 2xl:w-5 2xl:h-5 text-amber-300" />
                           <span>Hasil 1–10</span>
                         </div>
-                        <h3 className="text-lg md:text-2xl 2xl:text-4xl font-black text-white">
+                        <h3 className="font-kid-display text-lg md:text-2xl 2xl:text-4xl font-bold text-white">
                           {option.title}
                         </h3>
-                        <p className="mt-1.5 text-xs md:text-sm 2xl:text-xl font-medium text-white/90">
+                        <p className="mt-1.5 text-xs md:text-sm 2xl:text-2xl font-medium text-white/90">
                           {option.subtitle}
                         </p>
                       </div>
 
-                      <div className="mt-4 px-3 py-2.5 rounded-2xl bg-slate-950/50 text-center text-sm md:text-lg 2xl:text-2xl font-black text-amber-200 tracking-wide">
+                      <div className="mt-4 px-3 py-2.5 2xl:py-4 rounded-2xl bg-slate-950/50 text-center text-sm md:text-lg 2xl:text-3xl font-black text-amber-200 tracking-wide">
                         {option.example}
                       </div>
                     </button>
@@ -453,13 +458,12 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
               </div>
 
               <div className="flex items-center justify-between gap-4 pt-1 shrink-0">
-                <button
-                  type="button"
+                <IconBubbleButton
+                  icon="back"
+                  label="Ubah Siswa"
+                  title="Ubah Siswa"
                   onClick={() => onGoToStep('student-select')}
-                  className="px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-sm md:text-base 2xl:text-2xl font-bold border border-white/25 cursor-pointer"
-                >
-                  Ubah Siswa
-                </button>
+                />
                 <FramedActionButton
                   variant="play"
                   label="Mulai Permainan"

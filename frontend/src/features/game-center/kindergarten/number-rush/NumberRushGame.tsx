@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Clock, Pause, Play } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { CountdownOverlay } from './components/CountdownOverlay';
 import { GameArena } from './components/GameArena';
 import { ResultsScreen } from './components/ResultsScreen';
+import { SettingsPauseModal } from './components/SettingsPauseModal';
 import { SetupFlow } from './components/SetupFlow';
 import { IconBubbleButton } from './components/UiIconButton';
-import { numberRushAudio } from './sound.util';
+import { useGameAudioSettings } from '../../audio-settings.store';
+import { numberRushAudio, setNumberRushVolume } from './sound.util';
 import { MOCK_STUDENTS } from './students.mock';
 import type {
   ArenaStats,
@@ -17,6 +20,8 @@ import type {
   Student,
 } from './types';
 import { GAME_DURATION_SECONDS, MATH_MODE_OPTIONS } from './wave.config';
+
+const COUNTDOWN_SECONDS = 3;
 
 function buildInitialArenaStats(player: Student): ArenaStats {
   return {
@@ -41,8 +46,13 @@ export const NumberRushGame: React.FC = () => {
     MOCK_STUDENTS[0],
   ]);
   const [mathMode, setMathMode] = useState<MathMode>('number-shooting');
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const audioVolume = useGameAudioSettings((state) => state.volume);
+  const audioMuted = useGameAudioSettings((state) => state.muted);
+  const changeAudioVolume = useGameAudioSettings((state) => state.setVolume);
+  const toggleAudioMuted = useGameAudioSettings((state) => state.toggleMuted);
+  const soundEnabled = !audioMuted && audioVolume > 0;
   const [isPaused, setIsPaused] = useState(false);
+  const [countdownValue, setCountdownValue] = useState(COUNTDOWN_SECONDS);
   const [timeLeft, setTimeLeft] = useState(GAME_DURATION_SECONDS);
   const [sessionSeed, setSessionSeed] = useState(0);
   const [finalSummary, setFinalSummary] = useState<GameResultSummary | null>(
@@ -50,6 +60,10 @@ export const NumberRushGame: React.FC = () => {
   );
 
   const arenaStatsRef = useRef<ArenaStats[]>([]);
+
+  useEffect(() => {
+    setNumberRushVolume(soundEnabled ? audioVolume : 0);
+  }, [audioVolume, soundEnabled]);
 
   const handleSelectPlayerMode = useCallback((mode: PlayerMode) => {
     setPlayerMode(mode);
@@ -71,6 +85,15 @@ export const NumberRushGame: React.FC = () => {
     arenaStatsRef.current[index] = stats;
   }, []);
 
+  const handleToggleSound = useCallback(() => {
+    // Give immediate audible feedback when turning sound back on.
+    if (!soundEnabled) {
+      setNumberRushVolume(audioVolume > 0 ? audioVolume : 0.7);
+      numberRushAudio.pop(true);
+    }
+    toggleAudioMuted();
+  }, [audioVolume, soundEnabled, toggleAudioMuted]);
+
   const startRound = useCallback(() => {
     const activePlayers =
       playerMode === 'multiplayer'
@@ -79,11 +102,35 @@ export const NumberRushGame: React.FC = () => {
 
     arenaStatsRef.current = activePlayers.map(buildInitialArenaStats);
     setTimeLeft(GAME_DURATION_SECONDS);
+    setCountdownValue(COUNTDOWN_SECONDS);
     setIsPaused(false);
     setFinalSummary(null);
     setSessionSeed((s) => s + 1);
-    setPhase('playing');
-  }, [playerMode, selectedStudents]);
+    setPhase('countdown');
+    numberRushAudio.countdown(soundEnabled, false);
+  }, [playerMode, selectedStudents, soundEnabled]);
+
+  // 3-second pre-game countdown after clicking "Mulai Permainan" / "Main Lagi"
+  useEffect(() => {
+    if (phase !== 'countdown') return;
+
+    const timerId = window.setInterval(() => {
+      setCountdownValue((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(timerId);
+          numberRushAudio.countdown(soundEnabled, true);
+          setPhase('playing');
+          return 0;
+        }
+        numberRushAudio.countdown(soundEnabled, false);
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, [phase, soundEnabled]);
 
   // Global 60s Countdown Timer during gameplay
   useEffect(() => {
@@ -137,10 +184,12 @@ export const NumberRushGame: React.FC = () => {
       ? selectedStudents.slice(0, 2)
       : selectedStudents.slice(0, 1);
 
+  const isInArenaPhase = phase === 'countdown' || phase === 'playing';
+
   return (
     <div
       data-testid="number-rush-root"
-      className="fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden bg-sky-950 select-none"
+      className="fixed inset-0 z-50 w-screen h-[100dvh] overflow-hidden bg-sky-950 select-none font-kid-body"
     >
       {phase === 'setup' && (
         <SetupFlow
@@ -149,7 +198,7 @@ export const NumberRushGame: React.FC = () => {
           selectedStudents={selectedStudents}
           mathMode={mathMode}
           soundEnabled={soundEnabled}
-          onToggleSound={() => setSoundEnabled((prev) => !prev)}
+          onToggleSound={handleToggleSound}
           onExitToGameCenter={handleExitToGameCenter}
           onSelectPlayerMode={handleSelectPlayerMode}
           onSelectStudents={setSelectedStudents}
@@ -159,24 +208,24 @@ export const NumberRushGame: React.FC = () => {
         />
       )}
 
-      {phase === 'playing' && (
-        <div className="relative w-full h-full flex flex-col">
-          {/* Shared Top Bar: Controls + Global 60s Countdown */}
-          <header className="relative z-40 flex items-center justify-between px-3 md:px-6 2xl:px-10 py-1.5 md:py-2.5 bg-slate-950/85 border-b border-cyan-300/30 shadow-lg shrink-0">
-            <div className="flex items-center gap-2 md:gap-3">
+      {isInArenaPhase && (
+        <div className="relative w-full h-full flex flex-col overflow-hidden">
+          {/* Shared Top Bar: Guided Writing icon buttons + Global 60s Countdown */}
+          <header className="relative z-40 grid grid-cols-[1fr_auto_1fr] items-center px-3 md:px-6 2xl:px-10 py-1 md:py-2 bg-slate-950/85 border-b border-cyan-300/30 shadow-lg shrink-0">
+            <div className="flex items-center justify-self-start -space-x-1 lg:space-x-1">
               <IconBubbleButton
                 icon="home"
                 label="Kembali ke Game Center"
-                sizeClass="w-10 h-10 md:w-12 md:h-12 2xl:w-16 2xl:h-16"
+                sizeClass="h-[54px] w-[54px] md:h-[64px] md:w-[64px] 2xl:h-[92px] 2xl:w-[92px]"
                 onClick={handleExitToGameCenter}
               />
               <IconBubbleButton
                 icon="previous"
                 label="Kembali ke Menu Number Rush"
-                sizeClass="w-10 h-10 md:w-12 md:h-12 2xl:w-16 2xl:h-16"
+                sizeClass="h-[54px] w-[54px] md:h-[64px] md:w-[64px] 2xl:h-[92px] 2xl:w-[92px]"
                 onClick={handleBackToMenu}
               />
-              <span className="hidden sm:inline-flex items-center px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-300/35 text-xs md:text-sm 2xl:text-xl font-extrabold text-cyan-200">
+              <span className="hidden lg:inline-flex items-center ml-2 px-3.5 py-1 rounded-full bg-cyan-500/20 border border-cyan-300/35 text-xs md:text-sm 2xl:text-2xl font-extrabold text-cyan-200">
                 {mathModeTitle}
               </span>
             </div>
@@ -184,7 +233,7 @@ export const NumberRushGame: React.FC = () => {
             {/* Global 60-Second Timer */}
             <div
               data-testid="global-timer"
-              className={`flex items-center gap-2 md:gap-3 px-4 md:px-7 py-1 md:py-2 rounded-full border-2 shadow-inner ${
+              className={`justify-self-center flex items-center gap-2 md:gap-3 px-4 md:px-7 2xl:px-10 py-1 md:py-1.5 2xl:py-2.5 rounded-full border-2 shadow-inner ${
                 timeLeft <= 10
                   ? 'bg-rose-600/85 border-amber-300 text-white animate-pulse'
                   : 'bg-sky-900/90 border-cyan-300/60 text-white'
@@ -196,30 +245,23 @@ export const NumberRushGame: React.FC = () => {
               </span>
             </div>
 
-            <div className="flex items-center gap-2 md:gap-3">
-              <button
-                type="button"
-                data-testid="btn-pause-toggle"
-                onClick={() => setIsPaused((p) => !p)}
-                className="inline-flex items-center gap-1.5 px-3 md:px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs md:text-sm 2xl:text-xl font-extrabold cursor-pointer"
-              >
-                {isPaused ? (
-                  <>
-                    <Play className="w-4 h-4 fill-white" />
-                    <span>Lanjut</span>
-                  </>
-                ) : (
-                  <>
-                    <Pause className="w-4 h-4" />
-                    <span>Jeda</span>
-                  </>
-                )}
-              </button>
+            <div className="flex items-center justify-self-end -space-x-1 lg:space-x-1">
               <IconBubbleButton
                 icon={soundEnabled ? 'soundOn' : 'soundOff'}
                 label={soundEnabled ? 'Matikan suara' : 'Aktifkan suara'}
-                sizeClass="w-10 h-10 md:w-12 md:h-12 2xl:w-16 2xl:h-16"
-                onClick={() => setSoundEnabled((prev) => !prev)}
+                sizeClass="h-[54px] w-[54px] md:h-[64px] md:w-[64px] 2xl:h-[92px] 2xl:w-[92px]"
+                onClick={handleToggleSound}
+              />
+              <IconBubbleButton
+                icon="settings"
+                label="Jeda dan pengaturan"
+                testId="btn-pause-toggle"
+                sizeClass="h-[54px] w-[54px] md:h-[64px] md:w-[64px] 2xl:h-[92px] 2xl:w-[92px]"
+                onClick={() => {
+                  if (phase === 'playing') {
+                    setIsPaused((p) => !p);
+                  }
+                }}
               />
             </div>
           </header>
@@ -248,42 +290,21 @@ export const NumberRushGame: React.FC = () => {
               </React.Fragment>
             ))}
 
-            {/* Pause Overlay */}
-            {isPaused && (
-              <div className="absolute inset-0 z-45 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-                <div className="rounded-3xl bg-slate-900 border-2 border-cyan-300/50 p-6 md:p-10 text-center max-w-md w-full shadow-2xl">
-                  <h2 className="text-2xl md:text-4xl font-black text-white mb-2">
-                    Permainan Dijeda
-                  </h2>
-                  <p className="text-sm md:text-base text-cyan-100/80 mb-6">
-                    Semua gelembung dan waktu sementara dihentikan.
-                  </p>
-                  <div className="flex flex-col gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setIsPaused(false)}
-                      className="w-full py-3.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-lg cursor-pointer"
-                    >
-                      Lanjutkan Bermain
-                    </button>
-                    <button
-                      type="button"
-                      onClick={startRound}
-                      className="w-full py-3 rounded-2xl bg-cyan-500/25 hover:bg-cyan-500/35 border border-cyan-300/40 text-white font-bold cursor-pointer"
-                    >
-                      Ulangi Dari Awal
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleBackToMenu}
-                      className="w-full py-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/25 text-white font-bold cursor-pointer"
-                    >
-                      Kembali ke Pengaturan
-                    </button>
-                  </div>
-                </div>
-              </div>
+            {/* 3-Second Countdown Overlay */}
+            {phase === 'countdown' && countdownValue > 0 && (
+              <CountdownOverlay value={countdownValue} />
             )}
+
+            {/* Pause / Volume Settings Modal */}
+            <SettingsPauseModal
+              isOpen={phase === 'playing' && isPaused}
+              volume={audioVolume}
+              soundEnabled={soundEnabled}
+              onChangeVolume={changeAudioVolume}
+              onResume={() => setIsPaused(false)}
+              onRestart={startRound}
+              onBackToMenu={handleBackToMenu}
+            />
           </div>
         </div>
       )}

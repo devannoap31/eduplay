@@ -1,7 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { animate, stagger } from 'animejs';
 import { Link } from 'react-router-dom';
-import { getAssetUrl, getGameAssetUrl } from '@/utils/asset.util';
+import { getAssetUrl, getAudioAssetUrl, getGameAssetUrl } from '@/utils/asset.util';
 import { KindergartenCardArt } from './components/KindergartenCardArt';
 import { getAllRegisteredGames } from './game.registry';
 import { useGameSession } from './session-manager/useGameSession';
@@ -19,6 +19,12 @@ const OCEAN_THEME_ASSETS = {
   bubbleYellow: getGameAssetUrl('kindergarten', 'number-rush', 'bubble_yellow.png'),
   framePlay: getAssetUrl('icons/frame-play.svg'),
   playGlyph: getAssetUrl('icons/play.svg'),
+  soundOn: getAssetUrl('icons/btn-sound-on.svg'),
+  soundOff: getAssetUrl('icons/btn-sound-off.svg'),
+  settings: getAssetUrl('icons/btn-settings.svg'),
+  btnMusic: getAssetUrl('icons/btn-music.svg'),
+  close: getAssetUrl('icons/btn-close.svg'),
+  themeSong: getAudioAssetUrl('background-music', 'theme-song.mp3'),
 } as const;
 
 interface CardPalette {
@@ -80,6 +86,75 @@ export const GameCenterHome: React.FC = () => {
   const { initSession } = useGameSession();
   const decorRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
+  const bgmRef = useRef<HTMLAudioElement | null>(null);
+
+  const [isMuted, setIsMuted] = useState(false);
+  const [volume, setVolume] = useState(0.65);
+  const [isVolumeModalOpen, setIsVolumeModalOpen] = useState(false);
+
+  // Play EduPlay theme song cleanly on /game-center with browser autoplay fallback
+  useEffect(() => {
+    if (!OCEAN_THEME_ASSETS.themeSong) return;
+
+    const audio = new Audio(OCEAN_THEME_ASSETS.themeSong);
+    audio.loop = true;
+    audio.preload = 'auto';
+    audio.volume = 0.65;
+    bgmRef.current = audio;
+
+    let unlocked = false;
+    const tryPlay = () => {
+      if (unlocked) return;
+      audio
+        .play()
+        .then(() => {
+          unlocked = true;
+        })
+        .catch(() => {
+          // Will unlock on first pointer or keyboard gesture
+        });
+    };
+
+    tryPlay();
+
+    const onFirstGesture = () => {
+      tryPlay();
+    };
+
+    window.addEventListener('pointerdown', onFirstGesture, { once: true });
+    window.addEventListener('keydown', onFirstGesture, { once: true });
+
+    return () => {
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+      audio.pause();
+      audio.currentTime = 0;
+      audio.src = '';
+      bgmRef.current = null;
+    };
+  }, []);
+
+  // Sync mute & volume slider dynamically
+  useEffect(() => {
+    const audio = bgmRef.current;
+    if (!audio) return;
+    audio.muted = isMuted || volume === 0;
+    audio.volume = volume;
+  }, [isMuted, volume]);
+
+  const handleToggleSound = () => {
+    const nextMuted = !(isMuted || volume === 0);
+    if (!nextMuted && volume === 0) {
+      setVolume(0.65);
+    }
+    setIsMuted(nextMuted);
+
+    const audio = bgmRef.current;
+    if (audio && !nextMuted) {
+      audio.muted = false;
+      void audio.play().catch(() => {});
+    }
+  };
 
   useEffect(() => {
     const decorRoot = decorRef.current;
@@ -187,6 +262,111 @@ export const GameCenterHome: React.FC = () => {
 
       {/* Main Content Container (IFP Touch Friendly) */}
       <div className="relative z-10 max-w-7xl 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-10 2xl:px-16 py-6 md:py-8 2xl:py-12 flex flex-col justify-center min-h-[calc(100dvh-4rem)]">
+        {/* Top-Right Audio Controls matching Guided Writing icon buttons */}
+        <div className="flex items-center justify-end -space-x-1 lg:space-x-0.5 mb-2 md:mb-0 md:absolute md:top-5 md:right-6 lg:top-6 lg:right-10 2xl:top-10 2xl:right-16 z-30">
+          <button
+            type="button"
+            data-testid="btn-gamecenter-sound"
+            onClick={handleToggleSound}
+            aria-label={isMuted || volume === 0 ? 'Nyalakan musik tema' : 'Matikan musik tema'}
+            title={isMuted || volume === 0 ? 'Nyalakan musik' : 'Matikan musik'}
+            className="flex h-[68px] w-[68px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus:outline-none lg:h-[84px] lg:w-[84px] 2xl:h-[112px] 2xl:w-[112px]"
+          >
+            <img
+              src={isMuted || volume === 0 ? OCEAN_THEME_ASSETS.soundOff : OCEAN_THEME_ASSETS.soundOn}
+              alt={isMuted || volume === 0 ? 'Suara Mati' : 'Suara Aktif'}
+              draggable={false}
+              className="h-full w-full object-contain drop-shadow-lg"
+            />
+          </button>
+
+          <button
+            type="button"
+            data-testid="btn-gamecenter-volume"
+            onClick={() => setIsVolumeModalOpen((v) => !v)}
+            aria-label="Atur volume musik"
+            title="Atur volume musik"
+            className="flex h-[68px] w-[68px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus:outline-none lg:h-[84px] lg:w-[84px] 2xl:h-[112px] 2xl:w-[112px]"
+          >
+            <img
+              src={OCEAN_THEME_ASSETS.settings}
+              alt="Atur Volume"
+              draggable={false}
+              className="h-full w-full object-contain drop-shadow-lg"
+            />
+          </button>
+        </div>
+
+        {/* Volume Modal (Guided Writing Settings pattern) */}
+        {isVolumeModalOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-6 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Pengaturan Volume Musik"
+            onClick={() => setIsVolumeModalOpen(false)}
+          >
+            <div
+              className="relative flex w-full max-w-[540px] flex-col items-center rounded-[36px] border-4 border-amber-400 bg-gradient-to-b from-amber-50 to-orange-50 px-7 py-8 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={() => setIsVolumeModalOpen(false)}
+                aria-label="Tutup pengaturan volume"
+                className="absolute -top-6 -right-6 flex h-[76px] w-[76px] cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-90 focus:outline-none lg:h-[90px] lg:w-[90px]"
+              >
+                <img
+                  src={OCEAN_THEME_ASSETS.close}
+                  alt="Tutup"
+                  draggable={false}
+                  className="h-full w-full object-contain drop-shadow-xl"
+                />
+              </button>
+
+              <h2 className="font-kid-display mb-6 text-center text-3xl font-bold text-amber-950">
+                Volume Musik
+              </h2>
+
+              <div className="flex w-full items-center gap-5 rounded-[28px] border-4 border-amber-200 bg-white px-6 py-5 shadow-sm">
+                <img
+                  src={OCEAN_THEME_ASSETS.btnMusic}
+                  alt="Volume Musik"
+                  draggable={false}
+                  className="h-[74px] w-[74px] shrink-0 object-contain drop-shadow lg:h-[88px] lg:w-[88px]"
+                />
+                <div className="flex flex-1 flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-kid-display text-xl font-bold text-slate-800">
+                      Musik Latar
+                    </span>
+                    <span className="font-kid-display text-xl font-bold text-amber-700 tabular-nums">
+                      {isMuted ? 0 : Math.round(volume * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={isMuted ? 0 : Math.round(volume * 100)}
+                    onChange={(e) => {
+                      const nextVol = Number(e.target.value) / 100;
+                      setVolume(nextVol);
+                      setIsMuted(nextVol === 0);
+                      const audio = bgmRef.current;
+                      if (audio && nextVol > 0) {
+                        audio.muted = false;
+                        void audio.play().catch(() => {});
+                      }
+                    }}
+                    className="h-3 w-full cursor-pointer accent-amber-500"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Wooden / Sand Signboard Header */}
         <header className="text-center mb-6 md:mb-8 2xl:mb-12">
           <div className="inline-block px-7 sm:px-10 py-3.5 sm:py-4 2xl:px-16 2xl:py-6 rounded-[2rem] bg-[#FFF8E7] border-4 border-[#F59E0B] shadow-[0_10px_0_#D97706,0_18px_30px_rgba(7,46,79,0.35)]">
