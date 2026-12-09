@@ -129,32 +129,43 @@ export const KindergartenCardArt: React.FC<KindergartenCardArtProps> = ({ slug }
 
     case 'mathquest':
       return (
-        <div className="relative w-full h-full flex items-center justify-center gap-3 md:gap-4 px-4 bg-gradient-to-b from-[#172554] via-[#1E3A8A] to-[#0F172A]">
+        <div className="relative w-full h-full flex items-center justify-center gap-3 md:gap-4 px-4 overflow-hidden bg-gradient-to-b from-[#38BDF8] via-[#0284C7] to-[#075985]">
           <img
-            src="/standalone/mathquest/assets/sprites/icons/Icon_05.png"
+            src={PREVIEW_ASSETS.oceanSurface}
             alt=""
             draggable={false}
-            style={{ imageRendering: 'pixelated' }}
-            className="w-16 h-16 md:w-20 md:h-20 2xl:w-28 2xl:h-28 object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)]"
+            className="absolute top-0 inset-x-0 w-full h-[46%] object-cover object-bottom opacity-80"
           />
-          <div className="px-3.5 py-2 rounded-2xl bg-[#091526]/90 border-2 border-[#38BDF8] shadow-md text-center">
+          <img
+            src="/standalone/mathquest/assets/icons/ship-large.png"
+            alt="Kapal Armada Samudra"
+            draggable={false}
+            className="relative z-10 w-20 h-20 md:w-24 md:h-24 2xl:w-32 2xl:h-32 object-contain drop-shadow-[0_6px_12px_rgba(7,35,79,0.45)]"
+          />
+          <div className="relative z-10 px-3.5 py-2 rounded-2xl bg-[#07253B]/90 border-2 border-[#7DD3FC] shadow-md text-center">
             <span className="block font-kid-display text-lg md:text-xl 2xl:text-3xl font-bold text-[#FDE047]">
               2 + 3 = ?
             </span>
           </div>
           <img
-            src="/standalone/mathquest/assets/sprites/icons/Icon_03.png"
+            src="/standalone/mathquest/assets/icons/chest.png"
             alt=""
             draggable={false}
-            style={{ imageRendering: 'pixelated' }}
-            className="w-12 h-12 md:w-14 md:h-14 2xl:w-20 2xl:h-20 object-contain drop-shadow-md"
+            className="relative z-10 w-12 h-12 md:w-14 md:h-14 2xl:w-20 2xl:h-20 object-contain drop-shadow-md"
           />
         </div>
       );
 
     case 'monster-tavern':
       return (
-        <div className="relative w-full h-full flex items-center justify-center gap-3 md:gap-4 px-4 bg-gradient-to-b from-[#503527] via-[#3A241A] to-[#211713]">
+        <div className="relative w-full h-full flex items-center justify-center gap-2 md:gap-3 px-4 overflow-hidden bg-gradient-to-b from-[#7DD3FC] via-[#BAE6FD] to-[#FDE68A]">
+          <img
+            src="/standalone/monster-tavern/assets/buildings/tavern-house.png"
+            alt="Kedai Pantai Ceria"
+            draggable={false}
+            style={{ imageRendering: 'pixelated' }}
+            className="w-20 h-20 md:w-24 md:h-24 2xl:w-32 2xl:h-32 object-contain drop-shadow-md"
+          />
           <div
             aria-hidden="true"
             style={{
@@ -163,16 +174,14 @@ export const KindergartenCardArt: React.FC<KindergartenCardArtProps> = ({ slug }
               backgroundPosition: '0% 50%',
               imageRendering: 'pixelated',
             }}
-            className="w-24 h-24 md:w-28 md:h-28 2xl:w-36 2xl:h-36 shrink-0 scale-125"
+            className="w-20 h-20 md:w-24 md:h-24 2xl:w-32 2xl:h-32 shrink-0 scale-125"
           />
-          <div className="px-3.5 py-2 rounded-2xl bg-[#FFF3D4] border-2 border-[#D97706] shadow-md text-center">
-            <span className="block text-xl md:text-2xl 2xl:text-4xl leading-none">
-              🍎 🧀 🧪
-            </span>
-            <span className="block mt-1 font-kid-display text-xs md:text-sm 2xl:text-xl font-bold text-[#78350F]">
-              Order!
-            </span>
-          </div>
+          <img
+            src="/standalone/monster-tavern/assets/env/rubber-duck.png"
+            alt=""
+            draggable={false}
+            className="w-10 h-10 md:w-12 md:h-12 2xl:w-16 2xl:h-16 object-contain drop-shadow"
+          />
         </div>
       );
 

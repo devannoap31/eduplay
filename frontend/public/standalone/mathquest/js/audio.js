@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 // audio.js — BGM + SFX via Web Audio API (tanpa file audio eksternal)
 
 const Audio = {
@@ -292,7 +292,9 @@ const Audio = {
       const screen = document.querySelector('.screen.active');
       if (screen) {
         const id = screen.id.replace('screen-','');
-        if (['title','map','camp','battle'].includes(id)) this.playBGM(id === 'map' ? 'map' : id);
+        if (id === 'pvp-setup') this.playBGM('title');
+        else if (id === 'pvp-battle') this.playBGM('battle');
+        else if (['title','map','camp','battle'].includes(id)) this.playBGM(id === 'map' ? 'map' : id);
       }
     }
     const btn = document.getElementById('mute-btn');

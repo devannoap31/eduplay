@@ -72,10 +72,10 @@ export const GAME_REGISTRY: Record<string, RegisteredGame> = {
   mathquest: {
     definition: {
       slug: 'mathquest',
-      title: 'MathQuest: Kingdom Siege',
+      title: 'MathQuest: Armada Samudra 3D',
       category: 'Matematika',
       stage: 'TK',
-      description: 'Pimpin Ksatria Biru, jawab soal berhitung, dan rebut kembali kerajaan.',
+      description: 'Pimpin Armada Biru di lautan 3D, jawab soal matematika, dan taklukkan samudra.',
       supportedModes: ['INDIVIDUAL'],
     },
     component: MathQuestGame,
@@ -83,10 +83,10 @@ export const GAME_REGISTRY: Record<string, RegisteredGame> = {
   'monster-tavern': {
     definition: {
       slug: 'monster-tavern',
-      title: 'Monster Tavern',
+      title: 'Kedai Pantai Ceria',
       category: 'Matematika & Logika',
       stage: 'TK',
-      description: 'Layani monster lucu dan racik pesanan mereka sesuai angka & cerita.',
+      description: 'Layani pelanggan di kedai tepi pantai sambil berhitung dan meracik pesanan.',
       supportedModes: ['INDIVIDUAL'],
     },
     component: MonsterTavernGame,

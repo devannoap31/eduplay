@@ -1,5 +1,5 @@
 'use strict';
-// main.js — Game loop, screen management, map UI
+// main.js — Game loop, screen management, 3D voyage map UI
 
 const OPERATION_LABELS = {
   addition: 'Penjumlahan',
@@ -7,6 +7,8 @@ const OPERATION_LABELS = {
   multiplication: 'Perkalian',
   division: 'Pembagian',
   mixed: 'Operasi campuran',
+  missing_letter: 'Isi huruf',
+  syllable_join: 'Sambung suku kata',
 };
 
 function createRunStats() {
@@ -31,9 +33,7 @@ const G = {
 };
 
 const Game = {
-  canvas: null,
-  ctx: null,
-  lastTime: 0,
+  subjectMode: 'math', // 'math' | 'word'
   questionPace: 'normal',
   trainingDifficulty: 'tk',
   trainingAdvanceTimeout: null,
@@ -41,35 +41,33 @@ const Game = {
   levelUpResolved: false,
 
   init() {
-    this.canvas = document.getElementById('battleCanvas');
-    const renderScale = 2;
-    this.canvas.width = GameData.CANVAS_W * renderScale;
-    this.canvas.height = GameData.CANVAS_H * renderScale;
-    this.ctx = this.canvas.getContext('2d');
-    this.ctx.scale(renderScale, renderScale);
-    this.ctx.imageSmoothingEnabled = false;
-    requestAnimationFrame(ts => this._loop(ts));
+    // 3D rendering runs in OceanWorld3D
+  },
+
+  setSubjectMode(mode) {
+    if (!['math', 'word'].includes(mode)) return;
+    this.subjectMode = mode;
+    window.dispatchEvent(new CustomEvent('game-subject-change', { detail: mode }));
   },
 
   showLevelUp() {
     this.levelUpResolved = false;
     const player = G.player;
-    document.getElementById('level-up-title').textContent = `⭐ Naik Level! Lv.${player.level}`;
+    document.getElementById('level-up-title').textContent = `⭐ Armada Naik Level! Lv.${player.level}`;
     document.getElementById('level-up-subtitle').textContent =
-      `${player.pendingLevelUps} pilihan peningkatan tersisa. Pilih satu bonus untuk petualangan ini.`;
+      `${player.pendingLevelUps} pilihan peningkatan tersisa. Pilih satu bonus untuk pelayaran ini.`;
     document.getElementById('level-up-feedback').textContent = '';
     const choices = [
-      { id:'attack', iconSrc:'./assets/sprites/icons/Icon_05.png', name:'Serangan kuat', detail:'+3 ATK untuk sisa petualangan.' },
-      { id:'vitality', iconSrc:'./assets/sprites/icons/Icon_04.png', name:'Daya tahan', detail:'+20 HP maksimum dan pulihkan 20 HP.' },
-      { id:'study', iconSrc:'./assets/sprites/icons/Icon_11.png', name:'Belajar cepat', detail:'+5 detik waktu untuk menjawab soal.' },
-      { id:'counterattack', iconSrc:'./assets/sprites/icons/Icon_09.png', name:'Skill: Serangan balik', detail:'Saat Bertahan, pantulkan 50% damage yang tertahan ke musuh.' },
-      { id:'focusMastery', iconSrc:'./assets/sprites/icons/Icon_10.png', name:'Skill: Fokus ahli', detail:'Bisa menumpuk 3 fokus, bukan 2.' },
-      { id:'ironArmor', iconSrc:'./assets/sprites/icons/Icon_06.png', name:'Skill: Zirah baja', detail:'Kurangi setiap serangan musuh sebesar 2 damage.' },
+      { id: 'attack', iconSrc: './assets/icons/cannon.png', name: 'Meriam Berat', detail: '+3 daya tembak untuk sisa pelayaran.' },
+      { id: 'vitality', iconSrc: './assets/icons/bottle-large.png', name: 'Lambung Kuat', detail: '+20 HP maksimum dan pulihkan 20 HP.' },
+      { id: 'study', iconSrc: './assets/icons/chest.png', name: 'Peta Bintang', detail: '+5 detik waktu untuk menjawab soal.' },
+      { id: 'counterattack', iconSrc: './assets/icons/flag-high-pennant.png', name: 'Skill: Gelombang Balik', detail: 'Saat Perisai Ombak aktif, pantulkan 50% damage yang tertahan ke kapal musuh.' },
+      { id: 'ironArmor', iconSrc: './assets/icons/barrel.png', name: 'Skill: Lapisan Karang', detail: 'Kurangi setiap tembakan musuh sebesar 2 damage.' },
     ];
     const container = document.getElementById('level-up-options');
     container.innerHTML = '';
     choices.forEach(choice => {
-      const isSkill = ['counterattack', 'focusMastery', 'ironArmor'].includes(choice.id);
+      const isSkill = ['counterattack', 'ironArmor'].includes(choice.id);
       const alreadyOwned = isSkill && player.skills[choice.id];
       const button = document.createElement('button');
       button.className = 'upgrade-option';
@@ -92,7 +90,7 @@ const Game = {
   chooseLevelUpgrade(id) {
     const player = G.player;
     if (!player || player.pendingLevelUps < 1 || this.levelUpResolved) return;
-    const skillIds = ['counterattack', 'focusMastery', 'ironArmor'];
+    const skillIds = ['counterattack', 'ironArmor'];
     if (skillIds.includes(id) && player.skills[id]) return;
 
     if (id === 'attack') player.baseAtk += 3;
@@ -106,7 +104,7 @@ const Game = {
     player.pendingLevelUps--;
     this.levelUpResolved = true;
     document.getElementById('level-up-feedback').textContent =
-      `Peningkatan dipilih! ${player.pendingLevelUps ? 'Bersiap memilih peningkatan berikutnya.' : 'Petualangan berlanjut.'}`;
+      `Peningkatan dipasang! ${player.pendingLevelUps ? 'Bersiap memilih peningkatan berikutnya.' : 'Pelayaran berlanjut.'}`;
     document.querySelectorAll('#level-up-options button').forEach(button => { button.disabled = true; });
     setTimeout(() => {
       if (player.pendingLevelUps > 0) this.showLevelUp();
@@ -114,34 +112,25 @@ const Game = {
     }, 1200);
   },
 
-  _loop(timestamp) {
-    const dt = Math.min(timestamp - this.lastTime, 100);
-    this.lastTime = timestamp;
-    const screen = document.querySelector('.screen.active');
-    if (screen && screen.id === 'screen-battle') {
-      Battle.update(dt);
-      Battle.render(this.ctx);
-    }
-    requestAnimationFrame(ts => this._loop(ts));
-  },
-
   showScreen(name) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     const el = document.getElementById('screen-' + name);
     if (el) el.classList.add('active');
-    // BGM per screen
     const bgmMap = {
-      title:'title',
-      map:'map',
-      camp:'camp',
-      battle:'battle',
-      event:'map',
-      shop:'map',
-      'level-up':'camp',
-      training:'camp',
+      title: 'title',
+      map: 'map',
+      camp: 'camp',
+      battle: 'battle',
+      event: 'map',
+      shop: 'map',
+      'level-up': 'camp',
+      training: 'camp',
+      'pvp-setup': 'title',
+      'pvp-battle': 'battle',
     };
     if (bgmMap[name]) Audio.playBGM(bgmMap[name]);
     else Audio.stopBGM();
+    window.dispatchEvent(new CustomEvent('game-screen-change', { detail: name }));
   },
 
   startGame(difficulty) {
@@ -157,7 +146,7 @@ const Game = {
       gold: 0,
       pendingLevelUps: 0,
       shopPurchases: {},
-      skills: { counterattack:false, focusMastery:false, ironArmor:false },
+      skills: { counterattack: false, ironArmor: false },
     };
     G.stats = createRunStats();
     G.map = MapGen.generate(difficulty);
@@ -228,15 +217,29 @@ const Game = {
     }
     const easierTkQuestion = training.difficulty === 'tk' &&
       recent.length >= 4 && accuracy <= 0.4;
-    training.question = QGen.generate(tier, { easier: easierTkQuestion });
+    training.question = QGen.generate(tier, {
+      easier: easierTkQuestion,
+      mode: this.subjectMode,
+    });
 
+    const modeTag = this.subjectMode === 'word' ? '🍏 Isi Huruf Buah' : '🔢 Matematika';
     document.getElementById('training-progress').textContent =
-      `Soal ${training.questionNumber} dari ${training.totalQuestions} · ${training.difficulty.toUpperCase()}`;
+      `Soal ${training.questionNumber} dari ${training.totalQuestions} · ${training.difficulty.toUpperCase()} · ${modeTag}`;
+    const trainingFruitImg = document.getElementById('training-fruit-img');
+    if (trainingFruitImg) {
+      if (training.question.image) {
+        trainingFruitImg.src = training.question.image;
+        trainingFruitImg.alt = training.question.word || 'Buah';
+        trainingFruitImg.classList.remove('hidden');
+      } else {
+        trainingFruitImg.classList.add('hidden');
+      }
+    }
     document.getElementById('training-question-text').textContent = training.question.question;
     const hint = document.getElementById('training-hint');
     hint.textContent = training.question.hint;
     hint.classList.add('hidden');
-    document.getElementById('training-hint-button').textContent = '💡 Lihat petunjuk';
+    document.getElementById('training-hint-button').textContent = '💡 Petunjuk mudah';
     const feedback = document.getElementById('training-feedback');
     feedback.textContent = '';
     feedback.className = 'answer-explanation hidden';
@@ -247,6 +250,7 @@ const Game = {
       const button = document.createElement('button');
       button.className = 'answer-btn';
       button.textContent = choice;
+      button.dataset.choice = String(choice);
       button.onclick = () => this._answerTraining(choice);
       grid.appendChild(button);
     });
@@ -264,8 +268,9 @@ const Game = {
 
     document.querySelectorAll('#training-answer-grid .answer-btn').forEach(button => {
       button.disabled = true;
-      if (Number(button.textContent) === question.answer) button.classList.add('correct');
-      else if (Number(button.textContent) === choice) button.classList.add('wrong');
+      const btnVal = button.dataset.choice ?? button.textContent;
+      if (btnVal === String(question.answer)) button.classList.add('correct');
+      else if (btnVal === String(choice)) button.classList.add('wrong');
     });
     const feedback = document.getElementById('training-feedback');
     feedback.textContent = correct
@@ -332,12 +337,12 @@ const Game = {
     container.innerHTML = '';
     container.classList.add('spire-map');
     const nodeStyle = {
-      battle: { icon:'⚔️', label:'Prajurit' },
-      elite: { icon:'☠️', label:'Elite' },
-      camp: { icon:'🔥', label:'Kemah' },
-      event: { icon:'🎁', label:'Peristiwa' },
-      shop: { icon:'🛒', label:'Pedagang' },
-      boss: { icon:'👑', label:'Jenderal' },
+      battle: { icon: '⚔️', label: 'Perompak' },
+      elite: { icon: '☠️', label: 'Kapal Hantu' },
+      camp: { icon: '🏝️', label: 'Pulau' },
+      event: { icon: '🧭', label: 'Samudra' },
+      shop: { icon: '⚓', label: 'Pelabuhan' },
+      boss: { icon: '👑', label: 'Kapten' },
     };
 
     for (let floor = G.map.nodes.reduce((max, node) => Math.max(max, node.floor), 0); floor >= 0; floor--) {
@@ -369,10 +374,14 @@ const Game = {
       container.appendChild(row);
     }
 
+    if (window.Ocean3D && window.Ocean3D.refreshMap) {
+      window.Ocean3D.refreshMap(G.map);
+    }
+
     const p = G.player;
     document.getElementById('map-player-stats').innerHTML =
       `<span>❤️ ${p.hp}/${p.maxHp}</span>
-       <span>⚔️ ATK ${p.baseAtk + p.bonusAtk}</span>
+       <span>💣 ATK ${p.baseAtk + p.bonusAtk}</span>
        <span>🪙 ${p.gold}</span>
        <span>⭐ Lv.${p.level}</span>
        <span>✨ ${p.exp}/${GameData.EXP_PER_LEVEL * p.level} EXP</span>`;
@@ -405,36 +414,46 @@ const Game = {
   showGameOver() { this._showResult(false); },
 
   _showResult(won) {
-    document.getElementById('result-title').textContent = won ? '🏆 Kamu Menang!' : '💀 Game Over';
+    if (window.Ocean3D && window.Ocean3D.setResultState) {
+      window.Ocean3D.setResultState(won);
+    }
+    document.getElementById('result-title').textContent = won ? '🏆 Samudra Dikuasai!' : '💀 Kapal Karam';
     document.getElementById('result-title').className = 'result-title ' + (won ? 'win' : 'lose');
 
     const total = G.stats.correct + G.stats.wrong;
-    const pct   = total > 0 ? Math.round(G.stats.correct / total * 100) : 0;
+    const pct = total > 0 ? Math.round(G.stats.correct / total * 100) : 0;
 
-    // Pesan motivasi berdasarkan akurasi
     let msg = '';
-    if (pct === 100)       msg = '🌟 Sempurna! Luar biasa!';
-    else if (pct >= 80)    msg = '👏 Kerja bagus! Terus berlatih!';
-    else if (pct >= 60)    msg = '💪 Bagus! Kamu bisa lebih baik!';
-    else                   msg = '📚 Yuk belajar lagi, semangat!';
+    if (pct === 100) msg = '🌟 Sempurna! Nakhoda jenius!';
+    else if (pct >= 80) msg = '👏 Pelayaran hebat! Terus berlatih!';
+    else if (pct >= 60) msg = '💪 Bagus! Layarmu makin kuat!';
+    else msg = '📚 Yuk berlatih lagi, semangat melaut!';
 
     document.getElementById('result-score').innerHTML = `
-      <div class="stat-row"><span>Stage Diselesaikan</span><span>${G.stats.stagesCleared} / ${G.map.nodes.length}</span></div>
+      <div class="stat-row"><span>Pelayaran Diselesaikan</span><span>${G.stats.stagesCleared} / ${G.map.nodes.length}</span></div>
       <div class="stat-row"><span>Soal Dijawab</span><span>${total}</span></div>
       <div class="stat-row correct-row"><span>✅ Benar</span><span>${G.stats.correct}</span></div>
       <div class="stat-row wrong-row"><span>❌ Salah</span><span>${G.stats.wrong}</span></div>
       <div class="stat-row score-row"><span>Akurasi</span><span>${pct}%</span></div>
-      <div class="stat-row"><span>Event kerajaan</span><span>${G.stats.eventsEncountered} · ${G.stats.positiveEvents} membantu / ${G.stats.negativeEvents} berisiko</span></div>
+      <div class="stat-row"><span>Peristiwa samudra</span><span>${G.stats.eventsEncountered} · ${G.stats.positiveEvents} membantu / ${G.stats.negativeEvents} berisiko</span></div>
       ${this._operationSummary(G.stats)}
       <div class="stat-row" style="color:#c4b5fd;font-size:0.45rem;"><span colspan="2">${msg}</span></div>
     `;
     this.showScreen('result');
   },
 
-  restart()   { this.showScreen('title'); },
+  restart() {
+    this.showTitle();
+  },
   showTitle() {
     clearTimeout(this.trainingAdvanceTimeout);
     this.trainingAdvanceTimeout = null;
+    if (typeof Battle !== 'undefined' && Battle.cancel) {
+      Battle.cancel();
+    }
+    if (typeof Merchant !== 'undefined') {
+      Merchant.open = false;
+    }
     this.showScreen('title');
   },
 };
@@ -446,7 +465,7 @@ const Practice = {
     const hint = document.getElementById('training-hint');
     const isShowing = hint.classList.toggle('hidden') === false;
     document.getElementById('training-hint-button').textContent =
-      isShowing ? '🙈 Sembunyikan petunjuk' : '💡 Lihat petunjuk';
+      isShowing ? '🙈 Sembunyikan petunjuk' : '💡 Petunjuk mudah';
     if (isShowing && !training.hintShown) {
       training.hintsUsed++;
       training.hintShown = true;
@@ -454,4 +473,13 @@ const Practice = {
   },
 };
 
-window.MathQuest = { Audio, Battle, Camp, Game, Merchant, Practice };
+window.MathQuest = {
+  Audio,
+  Battle,
+  Camp,
+  Game,
+  Merchant,
+  Practice,
+  QGen,
+  getMapData: () => G.map,
+};

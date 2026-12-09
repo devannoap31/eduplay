@@ -54,13 +54,13 @@ const CARD_PALETTES: Record<string, CardPalette> = {
     titleColor: 'text-[#0F3D5E]',
   },
   mathquest: {
-    shellBorder: 'border-[#6366F1]',
-    bottomShadow: 'shadow-[0_10px_0_#4338CA]',
+    shellBorder: 'border-[#0EA5E9]',
+    bottomShadow: 'shadow-[0_10px_0_#0369A1]',
     titleColor: 'text-[#0F3D5E]',
   },
   'monster-tavern': {
-    shellBorder: 'border-[#D97706]',
-    bottomShadow: 'shadow-[0_10px_0_#92400E]',
+    shellBorder: 'border-[#06B6D4]',
+    bottomShadow: 'shadow-[0_10px_0_#0E7490]',
     titleColor: 'text-[#0F3D5E]',
   },
 };
@@ -71,8 +71,8 @@ const KID_FRIENDLY_SUMMARIES: Record<string, string> = {
   'guided-writing': 'Tulis angka 1–10 dan huruf Arab',
   'sort-it': 'Kelompokkan bentuk dan warna',
   'number-rush': 'Tembak gelembung angka dari kapal',
-  mathquest: 'Jawab soal berhitung & bantu ksatria',
-  'monster-tavern': 'Racik pesanan monster sesuai angka',
+  mathquest: 'Berlayar di lautan 3D & jawab soal',
+  'monster-tavern': 'Layani kedai tepi pantai ceria',
 };
 
 export const GameCenterHome: React.FC = () => {

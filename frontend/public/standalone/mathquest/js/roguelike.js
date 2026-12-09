@@ -1,46 +1,46 @@
 'use strict';
-// roguelike.js — Branching kingdom route and campaign events
+// roguelike.js — Branching sea route and ocean voyage events
 
 const MapGen = {
   generate(difficulty) {
     const floors = [
-      [{ col:1, type:'battle', enemy:'redWarrior' }],
+      [{ col: 1, type: 'battle', enemy: 'redWarrior' }],
       [
-        { col:0, type:'battle', enemy:'redWarrior' },
-        { col:1, type:'camp' },
-        { col:2, type:'elite', enemy:'redArcher' },
+        { col: 0, type: 'battle', enemy: 'redWarrior' },
+        { col: 1, type: 'camp' },
+        { col: 2, type: 'elite', enemy: 'redArcher' },
       ],
       [
-        { col:0, type:'event' },
-        { col:1, type:'battle', enemy:'redArcher' },
-        { col:2, type:'shop' },
+        { col: 0, type: 'event' },
+        { col: 1, type: 'battle', enemy: 'redArcher' },
+        { col: 2, type: 'shop' },
       ],
       [
-        { col:0, type:'elite', enemy:'redLancer' },
-        { col:1, type:'battle', enemy:'redArcher' },
-        { col:2, type:'event' },
+        { col: 0, type: 'elite', enemy: 'redLancer' },
+        { col: 1, type: 'battle', enemy: 'redArcher' },
+        { col: 2, type: 'event' },
       ],
       [
-        { col:0, type:'battle', enemy:'redLancer' },
-        { col:1, type:'camp' },
-        { col:2, type:'shop' },
+        { col: 0, type: 'battle', enemy: 'redLancer' },
+        { col: 1, type: 'camp' },
+        { col: 2, type: 'shop' },
       ],
       [
-        { col:0, type:'event' },
-        { col:1, type:'elite', enemy:'redLancer' },
-        { col:2, type:'battle', enemy:'redLancer' },
+        { col: 0, type: 'event' },
+        { col: 1, type: 'elite', enemy: 'redLancer' },
+        { col: 2, type: 'battle', enemy: 'redLancer' },
       ],
       [
-        { col:0, type:'shop' },
-        { col:1, type:'battle', enemy:'redArcher' },
-        { col:2, type:'elite', enemy:'redLancer' },
+        { col: 0, type: 'shop' },
+        { col: 1, type: 'battle', enemy: 'redArcher' },
+        { col: 2, type: 'elite', enemy: 'redLancer' },
       ],
       [
-        { col:0, type:'elite', enemy:'redLancer' },
-        { col:1, type:'event' },
-        { col:2, type:'camp' },
+        { col: 0, type: 'elite', enemy: 'redLancer' },
+        { col: 1, type: 'event' },
+        { col: 2, type: 'camp' },
       ],
-      [{ col:1, type:'boss', enemy:'redGeneral' }],
+      [{ col: 1, type: 'boss', enemy: 'redGeneral' }],
     ];
 
     const nodes = [];
@@ -53,83 +53,83 @@ const MapGen = {
       }));
     });
 
-    return { nodes, difficulty, currentFloor:0, previousColumn:1 };
+    return { nodes, difficulty, currentFloor: 0, previousColumn: 1 };
   },
 };
 
-const KINGDOM_EVENTS = [
+const OCEAN_EVENTS = [
   {
     icon: '🧰',
-    title: 'Peti Perbekalan',
-    description: 'Sebuah peti logistik tertinggal di tepi jalur. Pilih bekal yang paling kamu butuhkan.',
+    title: 'Peti Harta Terapung',
+    description: 'Sebuah peti kayu mengapung di antara ombak tenang. Pilih perbekalan yang paling dibutuhkan kapalmu.',
     choices: [
-      { label: 'Ambil koin', detail: '+18 koin', effect: { gold: 18 }, impact: 'positive' },
-      { label: 'Minum ramuan', detail: '+20 HP', effect: { hp: 20 }, impact: 'positive' },
+      { label: 'Ambil koin emas', detail: '+18 koin', effect: { gold: 18 }, impact: 'positive' },
+      { label: 'Minum eliksir laut', detail: '+20 HP', effect: { hp: 20 }, impact: 'positive' },
     ],
   },
   {
-    icon: '💧',
-    title: 'Sumur Benteng',
-    description: 'Sumur tua masih menyimpan air bersih. Pulihkan tenaga atau siapkan diri untuk ujian berikutnya.',
+    icon: '🏝️',
+    title: 'Mata Air Pulau Karang',
+    description: 'Pulau kecil di kejauhan memiliki sumber air tawar dan langit cerah untuk menavigasi bintang.',
     choices: [
-      { label: 'Pulihkan tenaga', detail: '+24 HP (tidak melebihi HP maksimum)', effect: { hp: 24 }, impact: 'positive' },
-      { label: 'Siapkan bekal belajar', detail: '+8 detik waktu menjawab untuk sisa petualangan', effect: { bonusTime: 8 }, impact: 'positive' },
+      { label: 'Perbaiki lambung & kru', detail: '+24 HP (tidak melebihi HP maksimum)', effect: { hp: 24 }, impact: 'positive' },
+      { label: 'Kalibrasi kompas bintang', detail: '+8 detik waktu menjawab untuk sisa pelayaran', effect: { bonusTime: 8 }, impact: 'positive' },
     ],
   },
   {
-    icon: '🌳',
-    title: 'Panji Ksatria',
-    description: 'Panji Biru yang tertancap di bukit membangkitkan semangatmu sebelum menghadapi pasukan Merah.',
+    icon: '🚩',
+    title: 'Panji Armada Biru',
+    description: 'Panji kerajaan berkibar gagah di mercusuar pulau, membangkitkan semangat seluruh awak kapal.',
     choices: [
-      { label: 'Berkah kekuatan', detail: '+2 bonus serangan', effect: { bonusAtk: 2 }, impact: 'positive' },
-      { label: 'Berkah perjalanan', detail: '+15 koin', effect: { gold: 15 }, impact: 'positive' },
+      { label: 'Berkah meriam', detail: '+2 bonus daya tembak', effect: { bonusAtk: 2 }, impact: 'positive' },
+      { label: 'Hadiah upeti pelabuhan', detail: '+15 koin', effect: { gold: 15 }, impact: 'positive' },
     ],
   },
   {
-    icon: '🧙',
-    title: 'Pedagang Kelana',
-    description: 'Pedagang menawarkan barang dengan harga pasti. Kamu juga boleh menyimpan koinmu.',
+    icon: '⛵',
+    title: 'Perahu Pedagang Laut',
+    description: 'Pedagang perahu menawarkan persediaan berlayar dengan harga pasti. Kamu juga boleh berlayar terus.',
     choices: [
-      { label: 'Beli batu asah', detail: 'Bayar 12 koin, dapat +2 bonus serangan', requiredGold: 12, effect: { gold: -12, bonusAtk: 2 }, impact: 'mixed' },
-      { label: 'Beli ramuan', detail: 'Bayar 8 koin, pulihkan 18 HP', requiredGold: 8, effect: { gold: -8, hp: 18 }, impact: 'mixed' },
-      { label: 'Lewati dagangan', detail: 'Tidak ada perubahan', effect: {}, impact: 'neutral' },
+      { label: 'Beli mesiu meriam', detail: 'Bayar 12 koin, dapat +2 bonus daya tembak', requiredGold: 12, effect: { gold: -12, bonusAtk: 2 }, impact: 'mixed' },
+      { label: 'Beli botol eliksir', detail: 'Bayar 8 koin, pulihkan 18 HP', requiredGold: 8, effect: { gold: -8, hp: 18 }, impact: 'mixed' },
+      { label: 'Lanjutkan berlayar', detail: 'Tidak ada perubahan', effect: {}, impact: 'neutral' },
     ],
   },
   {
-    icon: '🌿',
-    title: 'Gerbang Runtuh',
-    description: 'Reruntuhan menghalangi jalan. Jalur aman butuh koin, sedangkan menerobos bisa melukai.',
+    icon: '🪸',
+    title: 'Selat Karang Tajam',
+    description: 'Terumbu karang menghalangi jalur. Menyewa pemandu kapal butuh koin, sementara menerobos berisiko menggores lambung.',
     choices: [
-      { label: 'Buka jalur aman', detail: 'Bayar 8 koin, tidak kehilangan HP', requiredGold: 8, effect: { gold: -8 }, impact: 'mixed' },
-      { label: 'Terobos semak', detail: 'Kehilangan 8 HP, dapat 14 koin', effect: { hp: -8, gold: 14 }, impact: 'negative' },
+      { label: 'Bayar pemandu selat', detail: 'Bayar 8 koin, tidak kehilangan HP', requiredGold: 8, effect: { gold: -8 }, impact: 'mixed' },
+      { label: 'Terobos gelombang karang', detail: 'Kehilangan 8 HP, temukan 14 koin', effect: { hp: -8, gold: 14 }, impact: 'negative' },
     ],
   },
   {
-    icon: '🪤',
-    title: 'Gudang Terperangkap',
-    description: 'Gudang pasukan Merah menyimpan koin, tetapi perangkapnya masih aktif.',
+    icon: '⚓',
+    title: 'Bangkai Kapal Perompak',
+    description: 'Bangkai kapal karam menyimpan koin emas di palka, tetapi balok kayunya mudah runtuh.',
     choices: [
-      { label: 'Tinggalkan peti', detail: 'Aman, tidak ada perubahan', effect: {}, impact: 'neutral' },
-      { label: 'Buka dengan hati-hati', detail: 'Dapat 24 koin, kehilangan 10 HP', effect: { gold: 24, hp: -10 }, impact: 'negative' },
+      { label: 'Biarkan dan berlayar', detail: 'Aman, tidak ada perubahan', effect: {}, impact: 'neutral' },
+      { label: 'Selami bangkai kapal', detail: 'Dapat 24 koin, kehilangan 10 HP', effect: { gold: 24, hp: -10 }, impact: 'negative' },
     ],
   },
   {
     icon: '🌫️',
-    title: 'Asap Pengepungan',
-    description: 'Asap menutupi jalan menuju benteng. Pilih rute yang akibatnya sudah diketahui.',
+    title: 'Kabut Samudra Tebal',
+    description: 'Kabut tebal menyelimuti laut. Pilih rute pelayaran yang akibatnya sudah jelas.',
     choices: [
-      { label: 'Berjalan perlahan', detail: 'Bayar 5 koin untuk jalur aman', requiredGold: 5, effect: { gold: -5 }, impact: 'mixed' },
-      { label: 'Ambil jalan pintas', detail: 'Kehilangan 7 HP, dapat 10 koin', effect: { hp: -7, gold: 10 }, impact: 'negative' },
+      { label: 'Nyalakan suar kapal', detail: 'Bayar 5 koin untuk jalur aman', requiredGold: 5, effect: { gold: -5 }, impact: 'mixed' },
+      { label: 'Terabas kabut', detail: 'Kehilangan 7 HP, dapat 10 koin', effect: { hp: -7, gold: 10 }, impact: 'negative' },
     ],
   },
   {
-    icon: '🍄',
-    title: 'Peti Koin Misterius',
-    description: 'Peti berisi koin berkilau, tetapi mungkin masih terhubung ke perangkap. Peluang mendapat hadiah atau cedera sama besar.',
+    icon: '🪙',
+    title: 'Peti Misteri Dasar Laut',
+    description: 'Peti harta terkunci di atas rakit tua. Peluang mendapat emas berlimpah atau terkena jebakan sama besar.',
     choices: [
       { label: 'Lewati saja', detail: 'Aman, tidak ada perubahan', effect: {}, impact: 'neutral' },
       {
-        label: 'Coba ambil koin',
+        label: 'Buka peti harta',
         detail: 'Peluang 50%: +30 koin. Peluang 50%: -10 HP.',
         gamble: true,
         impact: 'random',
@@ -143,7 +143,7 @@ const Events = {
   resolved: false,
 
   show() {
-    this.current = KINGDOM_EVENTS[Math.floor(Math.random() * KINGDOM_EVENTS.length)];
+    this.current = OCEAN_EVENTS[Math.floor(Math.random() * OCEAN_EVENTS.length)];
     this.resolved = false;
     G.stats.eventsEncountered++;
     document.getElementById('event-icon').textContent = this.current.icon;
@@ -174,6 +174,9 @@ const Events = {
     const choice = this.current.choices[index];
     if (!choice || (choice.requiredGold && G.player.gold < choice.requiredGold)) return;
     this.resolved = true;
+    if (window.Ocean3D && window.Ocean3D.openEventChest) {
+      window.Ocean3D.openEventChest();
+    }
     let impact = choice.impact;
     let effect = choice.effect || {};
     let outcome = '';
@@ -181,7 +184,7 @@ const Events = {
       const won = Math.random() < 0.5;
       impact = won ? 'positive' : 'negative';
       effect = won ? { gold: 30 } : { hp: -10 };
-      outcome = won ? 'Berhasil! Koinnya kamu dapat.' : 'Perangkapnya aktif!';
+      outcome = won ? 'Berhasil! Harta karunnya kamu dapat!' : 'Ups, perangkap rakit aktif!';
     }
 
     const changes = this._applyEffect(effect);
@@ -214,7 +217,7 @@ const Events = {
     }
     if (effect.bonusAtk) {
       player.bonusAtk += effect.bonusAtk;
-      changes.push(`Bonus serangan +${effect.bonusAtk}.`);
+      changes.push(`Bonus daya tembak +${effect.bonusAtk}.`);
     }
     if (effect.bonusTime) {
       player.bonusTime += effect.bonusTime;
@@ -232,7 +235,7 @@ const Merchant = {
     this.open = true;
     document.getElementById('shop-gold-amount').textContent = `${G.player.gold} koin`;
     document.getElementById('shop-feedback').textContent =
-      'Pilih barang. Persediaan terbatas untuk seluruh petualangan.';
+      'Pilih perbekalan laut. Persediaan terbatas untuk seluruh pelayaran.';
     this._renderItems();
     Game.showScreen('shop');
   },
@@ -284,11 +287,11 @@ const Merchant = {
       result = healed ? `Pulih ${healed} HP.` : 'HP sudah penuh.';
     } else if (item.effect.type === 'attack') {
       G.player.bonusAtk += amount;
-      result = `ATK bertambah ${amount}.`;
+      result = `Daya tembak bertambah ${amount}.`;
     } else if (item.effect.type === 'vitality') {
       G.player.maxHp += amount;
       G.player.hp = Math.min(G.player.maxHp, G.player.hp + amount);
-      result = `HP maksimum bertambah ${amount}, dan kamu pulih ${amount} HP.`;
+      result = `HP maksimum bertambah ${amount}, dan pulih ${amount} HP.`;
     } else if (item.effect.type === 'time') {
       G.player.bonusTime += amount;
       result = `Waktu menjawab bertambah ${amount} detik.`;
@@ -309,11 +312,11 @@ const Merchant = {
 const Camp = {
   show() {
     const p = G.player;
-    document.getElementById('camp-player-hp').textContent = `HP: ${p.hp} / ${p.maxHp}`;
+    document.getElementById('camp-player-hp').textContent = `HP Kapal: ${p.hp} / ${p.maxHp}`;
     document.getElementById('camp-heal-preview').textContent =
       `Pulihkan hingga ${Math.floor(p.maxHp * 0.4)} HP`;
     document.getElementById('camp-atk-preview').textContent =
-      `Serangan dasar +3 (sekarang ${p.baseAtk + p.bonusAtk})`;
+      `Daya tembak meriam +3 (sekarang ${p.baseAtk + p.bonusAtk})`;
     document.getElementById('camp-time-preview').textContent =
       `Waktu menjawab +5 detik (total ${p.bonusTime + 5}s)`;
     const feedback = document.getElementById('camp-feedback');
@@ -333,16 +336,16 @@ const Camp = {
       case 'rest': {
         const healing = Math.floor(p.maxHp * 0.4);
         p.hp = Math.min(p.maxHp, p.hp + healing);
-        message = `💤 Pulih ${healing} HP!`;
+        message = `🏝️ Berlabuh di pulau! Lambung pulih ${healing} HP!`;
         break;
       }
       case 'forge':
         p.bonusAtk += 3;
-        message = '🔨 Serangan meningkat!';
+        message = '💣 Meriam kapal diperkuat (+3 ATK)!';
         break;
       case 'study':
         p.bonusTime += 5;
-        message = '📖 Waktu menjawab bertambah 5 detik!';
+        message = '🧭 Peta bintang dipelajari! Waktu menjawab +5 detik!';
         break;
       default:
         return;

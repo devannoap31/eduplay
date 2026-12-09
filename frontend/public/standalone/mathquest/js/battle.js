@@ -1,27 +1,38 @@
 'use strict';
-// battle.js — Math-driven turn-based combat
+// battle.js — Math-driven 3D naval turn-based combat
 
 const Battle = {
   state: 'idle',
-  player: null,
-  enemy: null,
+  enemyId: null,
   enemyData: null,
-  floats: [],
   currentQuestion: null,
   chosenAction: null,
   timerInterval: null,
   timeLeft: 0,
   block: 0,
-  focus: 0,
   round: 1,
+  sessionId: 0,
+
+  cancel() {
+    this.sessionId += 1;
+    clearInterval(this.timerInterval);
+    this.timerInterval = null;
+    this.state = 'idle';
+    const qModal = document.getElementById('question-modal');
+    if (qModal) qModal.classList.add('hidden');
+    const loading = document.getElementById('loading-overlay');
+    if (loading) loading.classList.add('hidden');
+  },
 
   async start(enemyId, isElite = false) {
+    this.sessionId += 1;
+    const activeSession = this.sessionId;
     clearInterval(this.timerInterval);
     this.state = 'loading';
-    this.floats = [];
     this.block = 0;
-    this.focus = 0;
     this.round = 1;
+    this.enemyId = enemyId;
+
     const enemyTemplate = GameData.ENEMIES[enemyId];
     const isBoss = G.map.nodes[G.currentNode].type === 'boss';
     const floorScale = 1 + G.map.currentFloor * 0.06;
@@ -35,15 +46,14 @@ const Battle = {
       isBoss,
     };
 
-    this.player = new Character('blueWarrior', false);
-    this.enemy = new Character(enemyTemplate.sprite, true);
-    this.player.setPos(GameData.PLAYER_BASE_X, GameData.CHARACTER_Y);
-    this.enemy.setPos(GameData.ENEMY_BASE_X, GameData.CHARACTER_Y);
-
     Game.showScreen('battle');
-    document.getElementById('loading-overlay').classList.remove('hidden');
-    await Promise.all([this.player.loadAnimations(), this.enemy.loadAnimations()]);
-    document.getElementById('loading-overlay').classList.add('hidden');
+    const loadingOverlay = document.getElementById('loading-overlay');
+    loadingOverlay.classList.remove('hidden');
+    if (window.Ocean3D && window.Ocean3D.setupBattle) {
+      await window.Ocean3D.setupBattle(enemyId, isElite);
+    }
+    loadingOverlay.classList.add('hidden');
+    if (activeSession !== this.sessionId) return;
 
     this.state = 'idle';
     document.getElementById('enemy-name').textContent =
@@ -51,42 +61,11 @@ const Battle = {
     this._updateHpBars();
     this._updateRound();
     this._showAttackButtons();
-    this._showBattleMessage('Giliranmu. Pilih tindakan, lalu jawab soal!');
-  },
-
-  update(dt) {
-    if (!this.player || !this.enemy) return;
-    this.player.update(dt);
-    this.enemy.update(dt);
-    this.floats = this.floats.filter(item => {
-      item.y -= dt * 0.05;
-      item.alpha -= dt / 1200;
-      return item.alpha > 0;
-    });
-  },
-
-  render(ctx) {
-    if (!ctx || !this.player || !this.enemy) return;
-    ctx.clearRect(0, 0, GameData.CANVAS_W, GameData.CANVAS_H);
-    this.enemy.draw(ctx);
-    this.player.draw(ctx);
-    this.floats.forEach(item => {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, item.alpha);
-      ctx.font = `bold ${item.size}px "Press Start 2P", monospace`;
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#101827';
-      ctx.strokeText(item.text, item.x, item.y);
-      ctx.fillStyle = item.color;
-      ctx.fillText(item.text, item.x, item.y);
-      ctx.restore();
-    });
+    this._showBattleMessage('Giliranmu! Pilih tindakan armada, lalu jawab soal.');
   },
 
   chooseAction(action) {
-    if (this.state !== 'idle' || !GameData.ACTIONS[action]) return;
-    if (action === 'power' && this.focus < 2) return;
+    if (!G.map || this.state !== 'idle' || !GameData.ACTIONS[action]) return;
     this.chosenAction = action;
     this.state = 'question';
     const recentAnswers = G.stats.recentAnswers;
@@ -101,26 +80,40 @@ const Battle = {
     }
     const easierTkQuestion = G.map.difficulty === 'tk' &&
       recentAnswers.length >= 4 && recentAccuracy <= 0.4;
-    this.currentQuestion = QGen.generate(tier, { easier: easierTkQuestion });
+    this.currentQuestion = QGen.generate(tier, {
+      easier: easierTkQuestion,
+      mode: Game.subjectMode,
+    });
     const baseTime = G.map.difficulty === 'tk' ? 30 : 22;
     const adaptiveTime = recentAnswers.length >= 4
       ? recentAccuracy <= 0.4 ? 8 : recentAccuracy >= 0.8 ? -3 : 0
       : 0;
-    const paceAdjustment = { relaxed:10, normal:0, challenge:-5 }[Game.questionPace] || 0;
+    const paceAdjustment = { relaxed: 10, normal: 0, challenge: -5 }[Game.questionPace] || 0;
     this.timeLeft = Game.noTimer
       ? null
       : Math.max(15, baseTime + G.player.bonusTime + adaptiveTime + paceAdjustment);
 
     const curriculumLabel = G.map.difficulty === 'tk' ? '🌟 TK' : '📚 SD';
+    const modeLabel = Game.subjectMode === 'word' ? ' · 🔤 Isi Huruf' : '';
     document.getElementById('question-tier-label').textContent =
-      `${curriculumLabel}${tier !== baseTier || easierTkQuestion ? ' • adaptif' : ''}`;
+      `${curriculumLabel}${modeLabel}${tier !== baseTier || easierTkQuestion ? ' • adaptif' : ''}`;
     document.getElementById('question-reward-label').textContent =
       `${GameData.ACTIONS[action].icon} ${GameData.ACTIONS[action].label}`;
+    const fruitImg = document.getElementById('question-fruit-img');
+    if (fruitImg) {
+      if (this.currentQuestion.image) {
+        fruitImg.src = this.currentQuestion.image;
+        fruitImg.alt = this.currentQuestion.word || 'Buah';
+        fruitImg.classList.remove('hidden');
+      } else {
+        fruitImg.classList.add('hidden');
+      }
+    }
     document.getElementById('question-text').textContent = this.currentQuestion.question;
     const hint = document.getElementById('question-hint');
     hint.textContent = this.currentQuestion.hint;
     hint.classList.add('hidden');
-    document.getElementById('question-hint-button').textContent = '💡 Lihat petunjuk';
+    document.getElementById('question-hint-button').textContent = '💡 Petunjuk mudah';
     const explanation = document.getElementById('answer-explanation');
     explanation.textContent = '';
     explanation.className = 'answer-explanation hidden';
@@ -131,6 +124,7 @@ const Battle = {
       const button = document.createElement('button');
       button.className = 'answer-btn';
       button.textContent = choice;
+      button.dataset.choice = String(choice);
       button.onclick = () => this._onAnswer(choice);
       grid.appendChild(button);
     });
@@ -173,9 +167,10 @@ const Battle = {
     else Audio.sfx.wrong();
 
     document.querySelectorAll('#answer-grid .answer-btn').forEach(button => {
-      if (Number(button.textContent) === this.currentQuestion.answer) {
+      const btnVal = button.dataset.choice ?? button.textContent;
+      if (btnVal === String(this.currentQuestion.answer)) {
         button.classList.add('correct');
-      } else if (Number(button.textContent) === choice) {
+      } else if (choice !== null && btnVal === String(choice)) {
         button.classList.add('wrong');
       }
     });
@@ -188,14 +183,18 @@ const Battle = {
     feedback.textContent = `${resultText} ${this.currentQuestion.explanation}`;
     feedback.className = `answer-explanation ${correct ? 'correct-feedback' : 'wrong-feedback'}`;
 
+    const activeSession = this.sessionId;
     setTimeout(() => {
+      if (activeSession !== this.sessionId) return;
       document.getElementById('question-modal').classList.add('hidden');
       feedback.classList.add('hidden');
       document.getElementById('question-hint').classList.add('hidden');
       if (!correct) {
         this._showBattleMessage(choice === null
-          ? 'Waktu habis. Musuh mendapat giliran!'
-          : 'Belum tepat. Perhatikan cara menghitungnya, lalu coba lagi!');
+          ? 'Waktu habis! Kapal musuh mendapat giliran menembak!'
+          : Game.subjectMode === 'word'
+            ? 'Belum tepat! Perhatikan kata lengkapnya, lalu bersiap bertahan!'
+            : 'Belum tepat! Perhatikan cara menghitungnya, lalu bersiap bertahan!');
         this._enemyTurn();
       } else {
         this._resolvePlayerAction();
@@ -208,64 +207,72 @@ const Battle = {
     const hint = document.getElementById('question-hint');
     const isShowing = hint.classList.toggle('hidden') === false;
     document.getElementById('question-hint-button').textContent =
-      isShowing ? '🙈 Sembunyikan petunjuk' : '💡 Lihat petunjuk';
+      isShowing ? '🙈 Sembunyikan petunjuk' : '💡 Petunjuk mudah';
   },
 
   _resolvePlayerAction() {
     this.state = 'player_action';
+    const activeSession = this.sessionId;
     const action = this.chosenAction;
-    const actionData = GameData.ACTIONS[action];
 
-    if (action === 'attack' || action === 'power') {
-      const focusSpent = this.focus;
-      const multiplier = action === 'power'
-        ? 1.8 + Math.max(0, focusSpent - 2) * 0.35
-        : 1 + focusSpent * 0.35;
+    if (action === 'attack') {
       const damage = Math.floor(
-        (G.player.baseAtk + G.player.bonusAtk) * multiplier * (0.9 + Math.random() * 0.2),
+        (G.player.baseAtk + G.player.bonusAtk) * (0.9 + Math.random() * 0.2),
       );
-      this.focus = 0;
-      this._updateFocusUI();
-      this.player.targetX = GameData.PLAYER_ATTACK_X;
-      this.player.forcePlay('Walk');
-      setTimeout(() => {
-        Audio.sfx.attack();
-        this.player.forcePlay(actionData.animation, () => {
-          this.enemyData.hp = Math.max(0, this.enemyData.hp - damage);
-          this.enemy.blink();
-          Audio.sfx.hit();
-          this._spawnFloat(`-${damage}`, 'enemy');
-          this._updateHpBars();
-          this._showBattleMessage(action === 'power'
-            ? `💥 Serangan pamungkas mengenai musuh: -${damage} HP`
-            : `⚔️ Tebasan mengenai musuh: -${damage} HP`);
-          if (this.enemyData.hp <= 0) {
-            this.enemy.forcePlay('Death', () => this._onBattleWon());
+      Audio.sfx.attack();
+      const onImpact = () => {
+        if (activeSession !== this.sessionId) return;
+        this.enemyData.hp = Math.max(0, this.enemyData.hp - damage);
+        Audio.sfx.hit();
+        this._updateHpBars();
+        this._showBattleMessage(`💣 Tembakan meriam mengenai ${this.enemyData.name}: -${damage} HP`);
+        if (this.enemyData.hp <= 0) {
+          if (window.Ocean3D && window.Ocean3D.unitDeath) {
+            window.Ocean3D.unitDeath('enemy', () => {
+              if (activeSession === this.sessionId) this._onBattleWon();
+            });
           } else {
-            this.enemy.forcePlay('Hurt', () => this._enemyTurn());
+            this._onBattleWon();
           }
-        });
-      }, 350);
+        } else {
+          setTimeout(() => {
+            if (activeSession === this.sessionId) this._enemyTurn();
+          }, 650);
+        }
+      };
+
+      if (window.Ocean3D && window.Ocean3D.playerAttack) {
+        window.Ocean3D.playerAttack(damage, onImpact);
+      } else {
+        setTimeout(onImpact, 450);
+      }
       return;
     }
 
     if (action === 'defend') {
       this.block = 12 + G.player.level * 2;
-      this.player.forcePlay(actionData.animation);
-      this._showBattleMessage(`🛡️ Tangkisan siap! Serangan berikutnya berkurang ${this.block} HP.`);
-    } else {
-      const focusLimit = G.player.skills.focusMastery ? 3 : 2;
-      this.focus = Math.min(focusLimit, this.focus + 1);
-      this._updateFocusUI();
-      this.player.forcePlay(actionData.animation);
-      this._showBattleMessage(`✨ Fokus terkumpul (${this.focus}/${focusLimit}). Tebasan biasa menguat; pamungkas terbuka pada 2 fokus.`);
+      const healing = Math.min(10, G.player.maxHp - G.player.hp);
+      G.player.hp += healing;
+      if (healing > 0) {
+        Audio.sfx.heal();
+      }
+      if (window.Ocean3D && window.Ocean3D.playerDefend) {
+        window.Ocean3D.playerDefend(healing);
+      }
+      this._updateHpBars();
+      this._showBattleMessage(
+        `🌊 Perisai Ombak aktif! Lambung pulih ${healing} HP, tahan ${this.block} damage.`,
+      );
+      setTimeout(() => {
+        if (activeSession === this.sessionId) this._enemyTurn();
+      }, 750);
     }
-    setTimeout(() => this._enemyTurn(), 650);
   },
 
   _enemyTurn() {
     if (this.state === 'battle_won' || this.state === 'battle_lost') return;
     this.state = 'enemy_turn';
+    const activeSession = this.sessionId;
     const enemyData = this.enemyData;
     const isSpecial = enemyData.specialEvery > 0 &&
       this.round % enemyData.specialEvery === 0;
@@ -281,60 +288,73 @@ const Battle = {
       ? Math.floor(Math.max(0, rawDamage - damage) * 0.5)
       : 0;
     this.block = 0;
+
     this._showBattleMessage(isSpecial
-      ? `${enemyData.name} bersiap memakai ${enemyData.specialName}!`
-      : `${enemyData.name} bersiap menyerang!`);
-    this.enemy.targetX = GameData.ENEMY_ATTACK_X;
-    this.enemy.forcePlay('Walk');
-    setTimeout(() => {
-      Audio.sfx.enemyAttack();
-      this.enemy.forcePlay(enemyData.attackAnim, () => {
-        G.player.hp = Math.max(0, G.player.hp - damage);
-        if (counterDamage) {
-          enemyData.hp = Math.max(0, enemyData.hp - counterDamage);
-          this.enemy.blink();
-        }
-        this.player.blink();
-        Audio.sfx.hit();
-        this._spawnFloat(`-${damage}`, 'player');
-        if (counterDamage) this._spawnFloat(`-${counterDamage}`, 'enemy');
-        this._updateHpBars();
-        const counterText = counterDamage ? ` Serangan balik: -${counterDamage} HP.` : '';
-        this._showBattleMessage(isSpecial
-          ? `${enemyData.specialName}! Kamu kehilangan ${damage} HP.${counterText}`
-          : `${enemyData.name} menyerang: -${damage} HP.${counterText}`);
-        this.player.forcePlay('Hurt', () => {
-          this.enemy.targetX = GameData.ENEMY_BASE_X;
-          this.enemy.forcePlay('Walk');
-          if (G.player.hp <= 0) {
-            this.player.forcePlay('Death', () => this._onBattleLost());
-          } else if (enemyData.hp <= 0) {
-            this.enemy.forcePlay('Death', () => this._onBattleWon());
+      ? `${enemyData.name} menyiapkan ${enemyData.specialName}!`
+      : `${enemyData.name} membidik meriam!`);
+    Audio.sfx.enemyAttack();
+
+    const onEnemyImpact = () => {
+      if (activeSession !== this.sessionId) return;
+      G.player.hp = Math.max(0, G.player.hp - damage);
+      if (counterDamage) {
+        enemyData.hp = Math.max(0, enemyData.hp - counterDamage);
+      }
+      Audio.sfx.hit();
+      this._updateHpBars();
+      const counterText = counterDamage ? ` Gelombang balik: -${counterDamage} HP!` : '';
+      this._showBattleMessage(isSpecial
+        ? `${enemyData.specialName}! Kapalmu kehilangan ${damage} HP.${counterText}`
+        : `${enemyData.name} menembak: -${damage} HP.${counterText}`);
+
+      setTimeout(() => {
+        if (activeSession !== this.sessionId) return;
+        if (G.player.hp <= 0) {
+          if (window.Ocean3D && window.Ocean3D.unitDeath) {
+            window.Ocean3D.unitDeath('player', () => {
+              if (activeSession === this.sessionId) this._onBattleLost();
+            });
           } else {
-            this._returnToPlayerTurn();
+            this._onBattleLost();
           }
-        });
-      });
-    }, 400);
+        } else if (enemyData.hp <= 0) {
+          if (window.Ocean3D && window.Ocean3D.unitDeath) {
+            window.Ocean3D.unitDeath('enemy', () => {
+              if (activeSession === this.sessionId) this._onBattleWon();
+            });
+          } else {
+            this._onBattleWon();
+          }
+        } else {
+          this._returnToPlayerTurn();
+        }
+      }, 600);
+    };
+
+    if (window.Ocean3D && window.Ocean3D.enemyAttack) {
+      window.Ocean3D.enemyAttack(damage, isSpecial, counterDamage, onEnemyImpact);
+    } else {
+      setTimeout(onEnemyImpact, 500);
+    }
   },
 
   _returnToPlayerTurn() {
-    this.player.targetX = GameData.PLAYER_BASE_X;
-    this.enemy.targetX = GameData.ENEMY_BASE_X;
-    this.player.forcePlay('Walk');
-    this.enemy.forcePlay('Walk');
+    const activeSession = this.sessionId;
+    if (window.Ocean3D && window.Ocean3D.returnToBase) {
+      window.Ocean3D.returnToBase();
+    }
     setTimeout(() => {
-      this.player.forcePlay('Idle');
-      this.enemy.forcePlay('Idle');
+      if (activeSession !== this.sessionId) return;
       this.round++;
       this.state = 'idle';
       this._updateRound();
       this._showAttackButtons();
-      this._showBattleMessage('Giliranmu. Pilih tindakan, lalu jawab soal!');
-    }, 500);
+      this._showBattleMessage('Giliranmu! Pilih tindakan armada, lalu jawab soal.');
+    }, 450);
   },
 
   _onBattleWon() {
+    const activeSession = this.sessionId;
     this.state = 'battle_won';
     Audio.sfx.victory();
     Audio.stopBGM();
@@ -346,19 +366,23 @@ const Battle = {
     G.player.exp += reward;
     G.player.gold += goldReward;
     const leveledUp = this._checkLevelUp();
-    this._showBattleMessage(`🏆 Menang! +${reward} EXP, +${goldReward} koin.${leveledUp ? ' Pilih peningkatan level!' : ''}`);
+    this._showBattleMessage(`🏆 Menang! +${reward} EXP, +${goldReward} koin emas.${leveledUp ? ' Pilih peningkatan armada!' : ''}`);
     setTimeout(() => {
+      if (activeSession !== this.sessionId) return;
       if (G.player.pendingLevelUps > 0) Game.showLevelUp();
       else Game.advanceNode();
     }, 1400);
   },
 
   _onBattleLost() {
+    const activeSession = this.sessionId;
     this.state = 'battle_lost';
     Audio.sfx.gameOver();
     Audio.stopBGM();
-    this._showBattleMessage('💀 Petualangan berakhir. Coba lagi!');
-    setTimeout(() => Game.showGameOver(), 1600);
+    this._showBattleMessage('💀 Kapal karam di lautan. Coba berlayar lagi!');
+    setTimeout(() => {
+      if (activeSession === this.sessionId) Game.showGameOver();
+    }, 1600);
   },
 
   _checkLevelUp() {
@@ -384,23 +408,14 @@ const Battle = {
     document.getElementById('enemy-hp-bar').style.width = `${enemyPercent}%`;
     document.getElementById('enemy-hp-text').textContent =
       `${this.enemyData.hp}/${this.enemyData.maxHp}`;
-    this._updateFocusUI();
-  },
-
-  _updateFocusUI() {
-    const indicator = document.getElementById('battle-focus-text');
-    if (!indicator) return;
-    const limit = G.player && G.player.skills.focusMastery ? 3 : 2;
-    indicator.textContent = `Fokus ${this.focus}/${limit}`;
   },
 
   _updateRound() {
-    document.getElementById('battle-round-text').textContent = `Giliran ${this.round}`;
+    document.getElementById('battle-round-text').textContent = `Gelombang ${this.round}`;
   },
 
   _showAttackButtons() {
     document.getElementById('attack-buttons').classList.remove('hidden');
-    document.getElementById('power-action-button').disabled = this.focus < 2;
   },
 
   _hideAttackButtons() {
@@ -411,16 +426,5 @@ const Battle = {
     const element = document.getElementById('battle-message');
     element.textContent = message;
     element.classList.remove('hidden');
-  },
-
-  _spawnFloat(text, target) {
-    this.floats.push({
-      text,
-      x: target === 'enemy' ? GameData.ENEMY_BASE_X + 100 : GameData.PLAYER_BASE_X + 100,
-      y: GameData.CHARACTER_Y + 120,
-      alpha: 1.2,
-      color: target === 'enemy' ? '#fde047' : '#fca5a5',
-      size: 18,
-    });
   },
 };
