@@ -6,14 +6,26 @@ export interface WritingCharacter {
   strokePoints?: { x: number; y: number }[];
 }
 
+export interface ClassRoom {
+  id: string;
+  name: string;
+  description?: string;
+  isCombined?: boolean;
+}
+
 export interface Student {
   id: string;
   name: string;
   gender: 'L' | 'P';
+  classId?: string;
 }
 
+export type GuidedWritingPlayMode = 'individual' | 'multiplayer';
+
 export type GuidedWritingScreen =
+  | 'modeSelect'
   | 'menu'
+  | 'classPick'
   | 'studentPick'
   | 'studentList'
   | 'ready'
@@ -25,8 +37,12 @@ export type GuidedWritingMode = 'angka' | 'hijaiyah';
 
 export interface GuidedWritingResult {
   studentId: string;
-  mode: 'angka';
+  classId?: string;
+  playMode?: GuidedWritingPlayMode;
+  mode: GuidedWritingMode;
   itemKey: string;
+  questionIndex?: number;
+  totalQuestions?: number;
   completed: boolean;
   durationMs: number;
   strokeCount: number;
@@ -50,6 +66,7 @@ export interface NumberAssetEntry {
   jadi: string;
   arabName: string;
   arabLatin: string;
+  speechText?: string;
 }
 
 export interface NumberLayoutConfig {

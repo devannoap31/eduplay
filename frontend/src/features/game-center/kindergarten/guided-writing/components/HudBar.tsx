@@ -2,6 +2,7 @@ import React from 'react';
 import { GUIDED_WRITING_ASSETS } from '../assets';
 
 interface HudBarProps {
+  title: string;
   musicEnabled: boolean;
   onHomeClick: () => void;
   onBackClick: () => void;
@@ -11,6 +12,7 @@ interface HudBarProps {
 }
 
 export const HudBar: React.FC<HudBarProps> = ({
+  title,
   musicEnabled,
   onHomeClick,
   onBackClick,
@@ -53,22 +55,22 @@ export const HudBar: React.FC<HudBarProps> = ({
         </button>
       </div>
 
-      {/* Tengah Atas: Papan Judul tepat di tengah layar (sejajar vertikal dengan konten tengah) */}
-      <div className="relative flex h-[76px] w-[340px] items-center justify-center justify-self-center sm:w-[400px] lg:h-[92px] lg:w-[460px] xl:h-[104px] xl:w-[510px]">
+      {/* Tengah Atas: Papan Judul proporsional di tengah layar */}
+      <div className="relative flex h-[66px] w-[280px] items-center justify-center justify-self-center sm:w-[325px] lg:h-[78px] lg:w-[370px] xl:h-[88px] xl:w-[410px]">
         <img
           src={titleFrame}
           alt=""
           aria-hidden="true"
           draggable={false}
-          className="h-[195px] w-[340px] max-w-none shrink-0 object-contain drop-shadow-xl sm:h-[228px] sm:w-[400px] lg:h-[256px] lg:w-[460px] xl:h-[284px] xl:w-[510px]"
+          className="h-[160px] w-[280px] max-w-none shrink-0 object-contain drop-shadow-xl sm:h-[186px] sm:w-[325px] lg:h-[210px] lg:w-[370px] xl:h-[234px] xl:w-[410px]"
         />
         <h1
-          className="gw-font-latin pointer-events-none absolute inset-0 flex items-center justify-center px-6 text-center text-[22px] leading-none font-bold tracking-wide text-white sm:text-[26px] lg:text-[30px] xl:text-[34px]"
+          className="gw-font-latin pointer-events-none absolute inset-0 flex items-center justify-center px-5 text-center text-[19px] leading-none font-bold tracking-wide text-white sm:text-[22px] lg:text-[25px] xl:text-[28px]"
           style={{
             textShadow: '0 3px 0 #1e3a8a, 0 5px 12px rgba(15, 23, 42, 0.45)',
           }}
         >
-          Belajar Bahasa Arab
+          {title}
         </h1>
       </div>
 

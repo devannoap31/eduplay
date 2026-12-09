@@ -1,54 +1,31 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { GUIDED_WRITING_ASSETS } from '../assets';
-import { REWARD_CONFIG } from '../constants';
+import { Award, Sparkles } from 'lucide-react';
+import { GUIDED_WRITING_ASSETS, getStudentAvatarUrl } from '../assets';
+import { audioManager } from '../audio/AudioManager';
+import { FULL_STAR_ARC_LAYOUT, REWARD_CONFIG } from '../constants';
 import { Student } from '../types';
 
 interface RewardOverlayProps {
   student: Student;
-  number: number;
+  subtitle: string;
   onStarAppear?: (starIndex: number) => void;
   onNext: () => void;
 }
 
-const STAR_ARC_LAYOUT = [
-  {
-    sizeClass: 'h-[165px] w-[165px] lg:h-[215px] lg:w-[215px] xl:h-[250px] xl:w-[250px]',
-    translateY: 48,
-    rotateDeg: -16,
-  },
-  {
-    sizeClass: 'h-[195px] w-[195px] lg:h-[250px] lg:w-[250px] xl:h-[290px] xl:w-[290px]',
-    translateY: 14,
-    rotateDeg: -8,
-  },
-  {
-    sizeClass: 'h-[225px] w-[225px] lg:h-[285px] lg:w-[285px] xl:h-[330px] xl:w-[330px]',
-    translateY: -6,
-    rotateDeg: 0,
-  },
-  {
-    sizeClass: 'h-[195px] w-[195px] lg:h-[250px] lg:w-[250px] xl:h-[290px] xl:w-[290px]',
-    translateY: 14,
-    rotateDeg: 8,
-  },
-  {
-    sizeClass: 'h-[165px] w-[165px] lg:h-[215px] lg:w-[215px] xl:h-[250px] xl:w-[250px]',
-    translateY: 48,
-    rotateDeg: 16,
-  },
-] as const;
-
 export const RewardOverlay: React.FC<RewardOverlayProps> = ({
   student,
-  number,
+  subtitle,
   onStarAppear,
   onNext,
 }) => {
   const [visibleStars, setVisibleStars] = useState(0);
   const [showNextButton, setShowNextButton] = useState(false);
+  const avatarUrl = getStudentAvatarUrl(student.id, student.gender);
 
   useEffect(() => {
+    audioManager.playVictoryMusic();
+
     const timers: number[] = [];
 
     for (let i = 1; i <= REWARD_CONFIG.STAR_COUNT; i += 1) {
@@ -64,14 +41,14 @@ export const RewardOverlay: React.FC<RewardOverlayProps> = ({
         setShowNextButton(true);
       },
       REWARD_CONFIG.STAR_COUNT * REWARD_CONFIG.STAR_STAGGER_MS +
-        REWARD_CONFIG.NEXT_BUTTON_DELAY_AFTER_STARS_MS,
+      REWARD_CONFIG.NEXT_BUTTON_DELAY_AFTER_STARS_MS,
     );
     timers.push(nextTimer);
 
     return () => {
       timers.forEach((id) => window.clearTimeout(id));
     };
-  }, [number, student.id, onStarAppear]);
+  }, [subtitle, student.id, onStarAppear]);
 
   const backdropClasses = REWARD_CONFIG.USE_BACKDROP_BLUR
     ? `${REWARD_CONFIG.BACKDROP_DIM_CLASS} ${REWARD_CONFIG.BACKDROP_BLUR_CLASS}`
@@ -79,35 +56,67 @@ export const RewardOverlay: React.FC<RewardOverlayProps> = ({
 
   return createPortal(
     <div
-      className={`gw-font-latin fixed inset-0 z-50 flex flex-col items-center justify-center px-6 py-6 select-none ${backdropClasses}`}
+      className={`gw-font-latin gw-screen-enter fixed inset-0 z-50 flex flex-col items-center justify-center px-6 py-6 select-none ${backdropClasses}`}
       role="dialog"
       aria-modal="true"
       aria-label="Hadiah Bintang"
     >
-      <div className="flex flex-col items-center justify-center gap-4 lg:gap-6">
-        {/* Teks ucapan ringkas di atas bintang */}
-        <div className="gw-modal-pop text-center">
-          <span className="inline-block rounded-full bg-emerald-400/95 px-6 py-1.5 text-base font-bold text-emerald-950 shadow-lg lg:text-xl">
-            Hebat Sekali, {student.name}!
-          </span>
-          <h2
-            className="gw-font-latin mt-2 text-2xl font-bold text-white lg:text-3xl xl:text-4xl"
-            style={{
-              textShadow: '0 4px 0 #0c4a6e, 0 8px 18px rgba(15, 23, 42, 0.55)',
-            }}
-          >
-            Kamu Berhasil Menulis Angka {number}!
-          </h2>
+      <div
+        className="gw-modal-pop relative flex w-full max-w-[760px] flex-col items-center rounded-[44px] border-3 border-white/85 bg-gradient-to-b from-white/50 via-sky-100/28 to-cyan-200/38 px-7 py-6 backdrop-blur-md lg:px-12 lg:py-7"
+        style={{
+          boxShadow:
+            'inset 0 10px 26px rgba(255,255,255,0.85), inset 0 -10px 22px rgba(56,189,248,0.32), 0 22px 50px rgba(8,47,73,0.48)',
+        }}
+      >
+        {/* Kilau gelembung laut */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-4 left-8 h-5 w-20 -rotate-12 rounded-full bg-white/75 blur-[1.5px]"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-9 left-6 h-3 w-3 rounded-full bg-white/85"
+        />
+
+        {/* Pita Ucapan Hebat Sekali */}
+        <div className="relative z-10 inline-flex items-center gap-2 rounded-full border-3 border-white/95 bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 px-6 py-1.5 text-base font-bold text-amber-950 shadow-[0_8px_22px_rgba(245,158,11,0.45)] lg:px-7 lg:text-xl">
+          <Sparkles className="h-5 w-5 shrink-0 text-amber-800" />
+          <span>Hebat Sekali, {student.name}!</span>
         </div>
 
-        {/* 5 Bintang Besar Melengkung Cantik, Jarak Mepet */}
-        <div className="flex items-center justify-center pb-8 -space-x-14 lg:-space-x-18 xl:-space-x-20">
-          {STAR_ARC_LAYOUT.map((arc, idx) => {
+        {/* Kartu Profil Hasil Murid */}
+        <div className="relative z-10 mt-3.5 flex items-center gap-3.5 rounded-[28px] border-3 border-sky-200/95 bg-white/95 py-2 pr-6 pl-3 shadow-[0_12px_28px_rgba(8,47,73,0.28)]">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-gradient-to-b from-sky-100 to-cyan-200 shadow-inner lg:h-16 lg:w-16">
+            <img
+              src={avatarUrl}
+              alt={student.name}
+              draggable={false}
+              className="h-[72px] w-[72px] max-w-none shrink-0 translate-y-1 object-contain lg:h-[82px] lg:w-[82px]"
+            />
+          </div>
+          <div className="text-left leading-tight">
+            <div className="gw-font-latin text-lg font-bold text-indigo-950 lg:text-2xl">
+              {student.name}
+            </div>
+            <div className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-800 lg:text-sm">
+              <Award className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+              <span>{subtitle}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* 5 Bintang Melengkung dengan Sorot Cahaya Hangat */}
+        <div className="relative z-10 mt-2 flex items-center justify-center pb-3 -space-x-14 lg:-space-x-20 xl:-space-x-24">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute h-28 w-72 rounded-full bg-amber-300/30 blur-2xl lg:h-36 lg:w-96"
+          />
+          {FULL_STAR_ARC_LAYOUT.map((arc, idx) => {
             const isShown = idx < visibleStars;
             return (
               <div
                 key={idx}
-                className={`flex shrink-0 items-center justify-center ${arc.sizeClass}`}
+                className={`relative flex shrink-0 items-center justify-center ${arc.sizeClass}`}
                 style={{
                   transform: `translateY(${arc.translateY}px) rotate(${arc.rotateDeg}deg)`,
                 }}
@@ -125,21 +134,21 @@ export const RewardOverlay: React.FC<RewardOverlayProps> = ({
           })}
         </div>
 
-        {/* Tombol Selanjutnya memakai frame-next.svg ukuran proporsional */}
-        <div className="flex h-[84px] items-center justify-center lg:h-[96px]">
+        {/* Tombol Selanjutnya */}
+        <div className="relative z-10 flex h-[82px] items-center justify-center lg:h-[94px]">
           {showNextButton && (
             <button
               type="button"
               onClick={onNext}
               aria-label="Selanjutnya"
-              className="gw-modal-pop gw-next-pulse relative flex h-[78px] w-[235px] cursor-pointer items-center justify-center transition-transform active:scale-95 focus:outline-none lg:h-[92px] lg:w-[275px]"
+              className="gw-modal-pop gw-next-pulse relative flex h-[76px] w-[230px] cursor-pointer items-center justify-center transition-transform active:scale-95 focus:outline-none lg:h-[88px] lg:w-[270px]"
             >
               <img
                 src={GUIDED_WRITING_ASSETS.icons.frameNext}
                 alt=""
                 aria-hidden="true"
                 draggable={false}
-                className="h-[130px] w-[235px] max-w-none shrink-0 object-contain drop-shadow-2xl lg:h-[153px] lg:w-[275px]"
+                className="h-[126px] w-[230px] max-w-none shrink-0 object-contain drop-shadow-2xl lg:h-[146px] lg:w-[270px]"
               />
               <span
                 className="gw-font-latin pointer-events-none absolute inset-x-0 flex -translate-y-1/2 items-center justify-center text-2xl font-bold text-white lg:text-[28px]"

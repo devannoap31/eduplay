@@ -17,7 +17,7 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
 
   return createPortal(
     <div
-      className="gw-font-latin fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-6 backdrop-blur-xs select-none"
+      className="gw-font-latin fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-6 backdrop-blur-xs select-none"
       role="dialog"
       aria-modal="true"
       aria-label="Konfirmasi Keluar"

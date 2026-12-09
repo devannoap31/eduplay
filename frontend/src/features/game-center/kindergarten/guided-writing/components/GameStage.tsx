@@ -8,8 +8,7 @@ interface GameStageProps {
 export const GameStage: React.FC<GameStageProps> = ({ backgroundUrl, children }) => {
   return (
     <div
-      className="fixed inset-0 z-40 overflow-x-hidden overflow-y-auto bg-sky-500 select-none gw-font-latin"
-      style={{ touchAction: 'pan-y' }}
+      className="fixed inset-0 z-40 flex h-dvh w-screen flex-col overflow-hidden bg-sky-500 select-none gw-font-latin"
       onContextMenu={(e) => e.preventDefault()}
     >
       {/* Background tetap full layar mengikuti ukuran viewport/IFP tanpa bar hitam */}
@@ -23,8 +22,10 @@ export const GameStage: React.FC<GameStageProps> = ({ backgroundUrl, children })
         />
       )}
 
-      {/* Konten operasional full layar & responsif (bisa scroll jika konten memanjang) */}
-      <div className="relative z-10 flex min-h-full w-full flex-col">{children}</div>
+      {/* Konten operasional terkunci 1 layar agar navigasi atas selalu diam & tidak ikut ter-scroll */}
+      <div className="relative z-10 flex min-h-0 flex-1 w-full flex-col overflow-hidden">
+        {children}
+      </div>
     </div>
   );
 };

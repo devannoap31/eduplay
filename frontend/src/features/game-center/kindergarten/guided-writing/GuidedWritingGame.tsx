@@ -1,46 +1,58 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router-dom';
 import {
-  GuidedWritingProps,
+  ClassRoom,
+  GuidedWritingMode,
+  GuidedWritingPlayMode,
   GuidedWritingScreen,
   GuidedWritingSettings,
+  NumberAssetEntry,
   Student,
   TracingMetrics,
 } from './types';
 import {
   GUIDED_WRITING_ASSETS,
   getAllInitialAssetUrls,
-  getNumberAssetUrls,
+  getTracingAssetEntry,
+  getTracingAssetUrls,
   preloadImages,
 } from './assets';
-import { STORAGE_KEYS } from './constants';
+import { SCREEN_TITLES, STORAGE_KEYS } from './constants';
 import { audioManager } from './audio/AudioManager';
 import { studentService } from './services/studentService';
 import { guidedWritingService } from './services/guidedWritingService';
 import {
   createNumberBag,
-  drawNextNumber,
+  drawNumberSequence,
   loadFromStorage,
-  pickRandomRemainingStudent,
-  removeFromStorage,
+  pickRandomRemainingStudents,
   saveToStorage,
 } from './utils/shuffleBag';
 import { GameStage } from './components/GameStage';
 import { HudBar } from './components/HudBar';
 import { SettingsModal } from './components/SettingsModal';
 import { ExitConfirmModal } from './components/ExitConfirmModal';
+import { ModeSelectScreen } from './components/ModeSelectScreen';
 import { MenuScreen } from './components/MenuScreen';
+import { ClassPickScreen } from './components/ClassPickScreen';
 import { StudentPickScreen } from './components/StudentPickScreen';
 import { ReadyScreen } from './components/ReadyScreen';
 import { QuestionScreen } from './components/QuestionScreen';
+import {
+  MultiplayerPlayerSlot,
+  MultiplayerQuestionScreen,
+} from './components/MultiplayerQuestionScreen';
 import { RewardOverlay } from './components/RewardOverlay';
 import { AllDoneScreen } from './components/AllDoneScreen';
 import './guided-writing.css';
 
 interface PersistedSessionState {
-  completedStudentIds: string[];
+  completedByClass: Record<string, string[]>;
+  hijaiyahCompletedByClass?: Record<string, string[]>;
   numberBag: number[];
   lastNumber: number | null;
+  letterBag?: number[];
+  lastLetter?: number | null;
 }
 
 const DEFAULT_SETTINGS: GuidedWritingSettings = {
@@ -59,23 +71,35 @@ const RouterExitHelper: React.FC<{ onBindNavigate: (fn: () => void) => void }> =
   return null;
 };
 
-export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
+export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit }) => {
   const inRouter = useInRouterContext();
   const [routerFallbackExit, setRouterFallbackExit] = useState<(() => void) | null>(null);
 
-  const [screen, setScreen] = useState<GuidedWritingScreen>('menu');
+  const [screen, setScreen] = useState<GuidedWritingScreen>('modeSelect');
+  const [playMode, setPlayMode] = useState<GuidedWritingPlayMode>('individual');
+  const [writingMode, setWritingMode] = useState<GuidedWritingMode>('angka');
+  const [classPickPurpose, setClassPickPurpose] = useState<'play' | 'browse'>('play');
   const [screenBeforeStudentList, setScreenBeforeStudentList] =
-    useState<GuidedWritingScreen>('menu');
+    useState<GuidedWritingScreen>('modeSelect');
+
+  const [classes, setClasses] = useState<ClassRoom[]>([]);
+  const [classesLoading, setClassesLoading] = useState(true);
+  const [classesError, setClassesError] = useState<string | null>(null);
+  const [selectedClass, setSelectedClass] = useState<ClassRoom | null>(null);
+
   const [students, setStudents] = useState<Student[]>([]);
-  const [studentsLoading, setStudentsLoading] = useState(true);
+  const [studentsLoading, setStudentsLoading] = useState(false);
   const [studentsError, setStudentsError] = useState<string | null>(null);
 
-  const [completedStudentIds, setCompletedStudentIds] = useState<string[]>(() => {
+  const [completedMapByMode, setCompletedMapByMode] = useState<
+    Record<GuidedWritingMode, Record<string, string[]>>
+  >(() => {
     const saved = loadFromStorage<PersistedSessionState>(STORAGE_KEYS.SESSION_STATE);
-    return saved?.completedStudentIds ?? [];
+    return {
+      angka: saved?.completedByClass ?? {},
+      hijaiyah: saved?.hijaiyahCompletedByClass ?? {},
+    };
   });
-  const [currentStudent, setCurrentStudent] = useState<Student | null>(null);
-  const [currentNumber, setCurrentNumber] = useState<number>(1);
   const [numberBag, setNumberBag] = useState<number[]>(() => {
     const saved = loadFromStorage<PersistedSessionState>(STORAGE_KEYS.SESSION_STATE);
     return saved?.numberBag?.length ? saved.numberBag : createNumberBag(1, 10);
@@ -84,6 +108,22 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
     const saved = loadFromStorage<PersistedSessionState>(STORAGE_KEYS.SESSION_STATE);
     return saved?.lastNumber ?? null;
   });
+  const [letterBag, setLetterBag] = useState<number[]>(() => {
+    const saved = loadFromStorage<PersistedSessionState>(STORAGE_KEYS.SESSION_STATE);
+    return saved?.letterBag?.length ? saved.letterBag : createNumberBag(1, 30);
+  });
+  const [lastLetter, setLastLetter] = useState<number | null>(() => {
+    const saved = loadFromStorage<PersistedSessionState>(STORAGE_KEYS.SESSION_STATE);
+    return saved?.lastLetter ?? null;
+  });
+
+  const [activePlayers, setActivePlayers] = useState<Student[]>([]);
+  const [playerQuestionLists, setPlayerQuestionLists] = useState<number[][]>([]);
+  const [soloQuestionIdx, setSoloQuestionIdx] = useState<number>(0);
+  const [soloTotalDurationMs, setSoloTotalDurationMs] = useState<number>(0);
+  const [roundKey, setRoundKey] = useState<number>(0);
+  const [startedDirectFromPick, setStartedDirectFromPick] = useState(false);
+  const soloTurnStartRef = useRef<number>(0);
 
   const [settings, setSettings] = useState<GuidedWritingSettings>(() => {
     const saved = loadFromStorage<GuidedWritingSettings>(STORAGE_KEYS.SETTINGS);
@@ -93,24 +133,62 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
   const [isExitOpen, setIsExitOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
+  const completedByClass = completedMapByMode[writingMode];
+  const activeClassId = selectedClass?.id ?? '';
+  const completedStudentIds = activeClassId ? (completedByClass[activeClassId] ?? []) : [];
+
+  const loadClasses = useCallback(() => {
+    setClassesLoading(true);
+    setClassesError(null);
+    studentService
+      .getClasses()
+      .then((data) => {
+        setClasses(data);
+        setClassesError(null);
+      })
+      .catch(() => {
+        setClassesError('Gagal memuat daftar kelas. Silakan coba lagi.');
+      })
+      .finally(() => {
+        setClassesLoading(false);
+      });
+  }, []);
+
+  const fetchStudentsForClass = useCallback(async (classId: string): Promise<Student[] | null> => {
+    setStudentsLoading(true);
+    setStudentsError(null);
+    try {
+      const data = await studentService.getStudents(classId);
+      setStudents(data);
+      setStudentsError(null);
+      return data;
+    } catch {
+      setStudentsError('Gagal memuat daftar murid. Silakan coba lagi.');
+      return null;
+    } finally {
+      setStudentsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     void preloadImages(getAllInitialAssetUrls());
     let active = true;
     studentService
-      .getStudents('tk-default')
+      .getClasses()
       .then((data) => {
         if (!active) return;
-        setStudents(data);
-        setStudentsError(null);
+        setClasses(data);
+        setClassesError(null);
       })
       .catch(() => {
         if (!active) return;
-        setStudentsError('Gagal memuat daftar murid. Silakan coba lagi.');
+        setClassesError('Gagal memuat daftar kelas. Silakan coba lagi.');
       })
       .finally(() => {
         if (!active) return;
-        setStudentsLoading(false);
+        setClassesLoading(false);
       });
+
     return () => {
       active = false;
       audioManager.dispose();
@@ -128,14 +206,145 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
     setSettings((prev) => ({ ...prev, ...partial }));
   }, []);
 
+  const persistSession = useCallback(
+    (
+      nextMapByMode: Record<GuidedWritingMode, Record<string, string[]>>,
+      numBag: number[],
+      prevNum: number | null,
+      letBag: number[],
+      prevLet: number | null,
+    ) => {
+      saveToStorage<PersistedSessionState>(STORAGE_KEYS.SESSION_STATE, {
+        completedByClass: nextMapByMode.angka,
+        hijaiyahCompletedByClass: nextMapByMode.hijaiyah,
+        numberBag: numBag,
+        lastNumber: prevNum,
+        letterBag: letBag,
+        lastLetter: prevLet,
+      });
+    },
+    [],
+  );
+
+  const prepareRoundForPlayers = useCallback(
+    async (
+      chosenPlayers: Student[],
+      modeToRun: GuidedWritingPlayMode,
+      categoryMode: GuidedWritingMode,
+      nextMapByMode: Record<GuidedWritingMode, Record<string, string[]>>,
+      skipReadyScreen = false,
+      overrideBag?: number[],
+      overridePrev?: number | null,
+    ) => {
+      const isHijaiyah = categoryMode === 'hijaiyah';
+      const maxItem = isHijaiyah ? 30 : 10;
+      const bagToUse = overrideBag ?? (isHijaiyah ? letterBag : numberBag);
+      const prevNum = overridePrev !== undefined ? overridePrev : isHijaiyah ? lastLetter : lastNumber;
+
+      const questionsPerStudent = modeToRun === 'multiplayer' ? 2 : 1;
+      const totalNeeded = chosenPlayers.length * questionsPerStudent;
+      const drawn = drawNumberSequence(bagToUse, prevNum, totalNeeded, 1, maxItem);
+
+      const lists: number[][] = chosenPlayers.map((_, idx) =>
+        drawn.numbers.slice(idx * questionsPerStudent, (idx + 1) * questionsPerStudent),
+      );
+
+      const nextNumBag = isHijaiyah ? numberBag : drawn.remainingBag;
+      const nextLastNum = isHijaiyah ? lastNumber : drawn.lastNumber;
+      const nextLetBag = isHijaiyah ? drawn.remainingBag : letterBag;
+      const nextLastLet = isHijaiyah ? drawn.lastNumber : lastLetter;
+
+      // Pastikan seluruh aset soal didecode sebelum menampilkan layar soal langsung (skipReadyScreen)
+      const roundUrls = drawn.numbers.flatMap((n) => getTracingAssetUrls(categoryMode, n));
+      if (skipReadyScreen) {
+        await preloadImages(roundUrls);
+      } else {
+        void preloadImages(roundUrls);
+      }
+
+      setActivePlayers(chosenPlayers);
+      setPlayerQuestionLists(lists);
+      setSoloQuestionIdx(0);
+      setSoloTotalDurationMs(0);
+      setNumberBag(nextNumBag);
+      setLastNumber(nextLastNum);
+      setLetterBag(nextLetBag);
+      setLastLetter(nextLastLet);
+      setStartedDirectFromPick(skipReadyScreen);
+      setRoundKey((k) => k + 1);
+
+      persistSession(nextMapByMode, nextNumBag, nextLastNum, nextLetBag, nextLastLet);
+
+      // Pindah screen sinkron dalam batch yang sama dengan update roundKey agar papan soal baru tidak berkedip sesaat
+      if (skipReadyScreen) {
+        soloTurnStartRef.current = performance.now();
+        setScreen('question');
+      } else {
+        setScreen('ready');
+      }
+    },
+    [lastLetter, lastNumber, letterBag, numberBag, persistSession],
+  );
+
   const handleResetStudents = useCallback(() => {
-    setCompletedStudentIds([]);
-    setCurrentStudent(null);
-    setNumberBag(createNumberBag(1, 10));
-    setLastNumber(null);
-    removeFromStorage(STORAGE_KEYS.SESSION_STATE);
+    if (!activeClassId) return;
+    const isHijaiyah = writingMode === 'hijaiyah';
+    const nextMapByMode: Record<GuidedWritingMode, Record<string, string[]>> = {
+      ...completedMapByMode,
+      [writingMode]: {
+        ...completedMapByMode[writingMode],
+        [activeClassId]: [],
+      },
+    };
+    const freshBag = createNumberBag(1, isHijaiyah ? 30 : 10);
+    const nextNumBag = isHijaiyah ? numberBag : freshBag;
+    const nextLastNum = isHijaiyah ? lastNumber : null;
+    const nextLetBag = isHijaiyah ? freshBag : letterBag;
+    const nextLastLet = isHijaiyah ? null : lastLetter;
+
+    setCompletedMapByMode(nextMapByMode);
+    setActivePlayers([]);
+    setPlayerQuestionLists([]);
+    setSoloQuestionIdx(0);
+    setNumberBag(nextNumBag);
+    setLastNumber(nextLastNum);
+    setLetterBag(nextLetBag);
+    setLastLetter(nextLastLet);
+    persistSession(nextMapByMode, nextNumBag, nextLastNum, nextLetBag, nextLastLet);
+
+    if (selectedClass?.isCombined || selectedClass?.id === 'gabungan') {
+      const maxPick = playMode === 'multiplayer' ? 2 : 1;
+      const picked = pickRandomRemainingStudents(students, [], maxPick);
+      if (picked.length > 0) {
+        void prepareRoundForPlayers(
+          picked,
+          playMode,
+          writingMode,
+          nextMapByMode,
+          false,
+          freshBag,
+          null,
+        );
+        return;
+      }
+    }
+
     setScreen('studentPick');
-  }, []);
+  }, [
+    activeClassId,
+    completedMapByMode,
+    lastLetter,
+    lastNumber,
+    letterBag,
+    numberBag,
+    persistSession,
+    playMode,
+    prepareRoundForPlayers,
+    selectedClass?.id,
+    selectedClass?.isCombined,
+    students,
+    writingMode,
+  ]);
 
   const handleConfirmExit = useCallback(() => {
     setIsExitOpen(false);
@@ -146,90 +355,210 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
     }
   }, [onExit, routerFallbackExit]);
 
-  const handleRetryLoadStudents = useCallback(() => {
-    setStudentsLoading(true);
-    setStudentsError(null);
-    studentService
-      .getStudents('tk-default')
-      .then((data) => {
-        setStudents(data);
-        setStudentsError(null);
-      })
-      .catch(() => {
-        setStudentsError('Gagal memuat daftar murid. Silakan coba lagi.');
-      })
-      .finally(() => {
-        setStudentsLoading(false);
-      });
+  const handleSelectPlayMode = useCallback((mode: GuidedWritingPlayMode) => {
+    audioManager.playSfx('tap');
+    setPlayMode(mode);
+    setActivePlayers([]);
+    setPlayerQuestionLists([]);
+    setScreen('menu');
   }, []);
 
-  const prepareQuestionForStudent = useCallback(
-    async (
-      student: Student,
-      bagToUse: number[],
-      prevNum: number | null,
-      nextCompletedIds: string[],
-    ) => {
-      const drawn = drawNextNumber(bagToUse, prevNum);
-      setCurrentStudent(student);
-      setCurrentNumber(drawn.nextNumber);
-      setNumberBag(drawn.remainingBag);
-      setLastNumber(drawn.nextNumber);
-      saveToStorage<PersistedSessionState>(STORAGE_KEYS.SESSION_STATE, {
-        completedStudentIds: nextCompletedIds,
-        numberBag: drawn.remainingBag,
-        lastNumber: drawn.nextNumber,
-      });
-      await preloadImages(getNumberAssetUrls(drawn.nextNumber));
-      setScreen('ready');
-    },
-    [],
-  );
+  const handleSelectHijaiyah = useCallback(() => {
+    audioManager.playSfx('tap');
+    audioManager.startMusic();
+    setWritingMode('hijaiyah');
+    for (let n = 1; n <= 30; n += 1) {
+      void preloadImages(getTracingAssetUrls('hijaiyah', n));
+    }
+    setClassPickPurpose('play');
+    setScreen('classPick');
+  }, []);
 
   const handleSelectArabicNumbers = useCallback(() => {
     audioManager.playSfx('tap');
     audioManager.startMusic();
+    setWritingMode('angka');
     for (let n = 1; n <= 10; n += 1) {
-      void preloadImages(getNumberAssetUrls(n));
+      void preloadImages(getTracingAssetUrls('angka', n));
     }
-    if (students.length > 0 && completedStudentIds.length >= students.length) {
-      setScreen('allDone');
-      return;
-    }
-    setScreen('studentPick');
-  }, [completedStudentIds.length, students.length]);
+    setClassPickPurpose('play');
+    setScreen('classPick');
+  }, []);
 
-  const handleSelectInitialStudent = useCallback(
+  const handleSelectClass = useCallback(
+    async (cls: ClassRoom) => {
+      audioManager.playSfx('tap');
+      setSelectedClass(cls);
+      setActivePlayers([]);
+      setPlayerQuestionLists([]);
+
+      const loadedStudents = await fetchStudentsForClass(cls.id);
+      if (!loadedStudents) {
+        setScreen(classPickPurpose === 'browse' ? 'studentList' : 'studentPick');
+        return;
+      }
+
+      if (classPickPurpose === 'browse') {
+        setScreen('studentList');
+        return;
+      }
+
+      const classDoneIds = completedByClass[cls.id] ?? [];
+      if (loadedStudents.length > 0 && classDoneIds.length >= loadedStudents.length) {
+        setScreen('allDone');
+        return;
+      }
+
+      // Kelas Gabungan: langsung memanggil murid acak tanpa layar pemilihan daftar murid
+      if (cls.isCombined || cls.id === 'gabungan') {
+        const maxPick = playMode === 'multiplayer' ? 2 : 1;
+        const randomPicked = pickRandomRemainingStudents(loadedStudents, classDoneIds, maxPick);
+        if (randomPicked.length === 0) {
+          setScreen('allDone');
+          return;
+        }
+        await prepareRoundForPlayers(
+          randomPicked,
+          playMode,
+          writingMode,
+          completedMapByMode,
+          false,
+        );
+        return;
+      }
+
+      setScreen('studentPick');
+    },
+    [
+      classPickPurpose,
+      completedByClass,
+      completedMapByMode,
+      fetchStudentsForClass,
+      playMode,
+      prepareRoundForPlayers,
+      writingMode,
+    ],
+  );
+
+  const handleSelectIndividualStudent = useCallback(
     (student: Student) => {
       audioManager.playSfx('tap');
-      void prepareQuestionForStudent(student, numberBag, lastNumber, completedStudentIds);
+      // Dari halaman daftar murid awal sudah menekan "Mulai", langsung ke layar soal
+      void prepareRoundForPlayers(
+        [student],
+        playMode,
+        writingMode,
+        completedMapByMode,
+        true,
+      );
     },
-    [completedStudentIds, lastNumber, numberBag, prepareQuestionForStudent],
+    [completedMapByMode, playMode, prepareRoundForPlayers, writingMode],
+  );
+
+  const handleSelectPairStudents = useCallback(
+    (pair: Student[]) => {
+      if (pair.length < 2) return;
+      audioManager.playSfx('tap');
+      // Dari halaman pilih murid awal Multiplayer sudah menekan "Mulai", langsung masuk split screen
+      void prepareRoundForPlayers(
+        pair.slice(0, 2),
+        'multiplayer',
+        writingMode,
+        completedMapByMode,
+        true,
+      );
+    },
+    [completedMapByMode, prepareRoundForPlayers, writingMode],
   );
 
   const handleStartQuestion = useCallback(async () => {
     audioManager.playSfx('tap');
-    await preloadImages(getNumberAssetUrls(currentNumber));
+    const allItems = playerQuestionLists.flat();
+    await preloadImages(allItems.flatMap((n) => getTracingAssetUrls(writingMode, n)));
+    soloTurnStartRef.current = performance.now();
+    setSoloQuestionIdx(0);
+    setRoundKey((k) => k + 1);
     setScreen('question');
-  }, [currentNumber]);
+  }, [playerQuestionLists, writingMode]);
 
-  const handleQuestionComplete = useCallback(
+  const handleRevealComplete = useCallback(
+    (entry: NumberAssetEntry) => {
+      if (writingMode === 'hijaiyah') {
+        audioManager.speakHijaiyah(entry.number, entry.speechText ?? entry.arabLatin);
+      } else {
+        audioManager.speakNumber(entry.number, entry.speechText ?? entry.arabLatin);
+      }
+    },
+    [writingMode],
+  );
+
+  const handleSoloQuestionComplete = useCallback(
     (metrics: TracingMetrics) => {
-      if (!currentStudent) return;
+      const student = activePlayers[0];
+      const qList = playerQuestionLists[0];
+      if (!student || !qList) return;
+
+      const num = qList[soloQuestionIdx];
+      const totalQuestions = qList.length;
+
       audioManager.playSfx('complete');
       void guidedWritingService.submitResult({
-        studentId: currentStudent.id,
-        mode: 'angka',
-        itemKey: `angka-${currentNumber}`,
+        studentId: student.id,
+        classId: selectedClass?.id,
+        playMode,
+        mode: writingMode,
+        itemKey: `${writingMode}-${num}`,
+        questionIndex: soloQuestionIdx + 1,
+        totalQuestions,
         completed: true,
         durationMs: metrics.durationMs,
         strokeCount: metrics.strokeCount,
         coverage: metrics.coverage,
         finishedAt: new Date().toISOString(),
       });
+
+      if (soloQuestionIdx + 1 < totalQuestions) {
+        setSoloQuestionIdx(soloQuestionIdx + 1);
+        return;
+      }
+
+      const elapsed =
+        soloTurnStartRef.current > 0
+          ? Math.max(metrics.durationMs, Math.round(performance.now() - soloTurnStartRef.current))
+          : metrics.durationMs;
+      setSoloTotalDurationMs(elapsed);
       setScreen('reward');
     },
-    [currentNumber, currentStudent],
+    [activePlayers, playMode, playerQuestionLists, selectedClass?.id, soloQuestionIdx, writingMode],
+  );
+
+  const handleMultiplayerQuestionComplete = useCallback(
+    (
+      side: 0 | 1,
+      questionNumberIdx: 1 | 2,
+      numberValue: number,
+      metrics: TracingMetrics,
+    ) => {
+      const student = activePlayers[side];
+      if (!student) return;
+
+      audioManager.playSfx('complete');
+      void guidedWritingService.submitResult({
+        studentId: student.id,
+        classId: selectedClass?.id,
+        playMode: 'multiplayer',
+        mode: writingMode,
+        itemKey: `${writingMode}-${numberValue}`,
+        questionIndex: questionNumberIdx,
+        totalQuestions: 2,
+        completed: true,
+        durationMs: metrics.durationMs,
+        strokeCount: metrics.strokeCount,
+        coverage: metrics.coverage,
+        finishedAt: new Date().toISOString(),
+      });
+    },
+    [activePlayers, selectedClass?.id, writingMode],
   );
 
   const handleStarAppear = useCallback(() => {
@@ -240,135 +569,302 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
     audioManager.playSfx('tap');
   }, []);
 
-  const handleRewardNext = useCallback(() => {
-    if (!currentStudent) return;
+  const handleAdvanceNextStudents = useCallback(() => {
+    if (!activeClassId || activePlayers.length === 0) return;
     audioManager.playSfx('next');
 
-    const nextCompletedIds = completedStudentIds.includes(currentStudent.id)
-      ? completedStudentIds
-      : [...completedStudentIds, currentStudent.id];
+    const prevCompleted = completedMapByMode[writingMode][activeClassId] ?? [];
+    const nextCompletedForClass = Array.from(
+      new Set([...prevCompleted, ...activePlayers.map((s) => s.id)]),
+    );
+    const nextMapByMode: Record<GuidedWritingMode, Record<string, string[]>> = {
+      ...completedMapByMode,
+      [writingMode]: {
+        ...completedMapByMode[writingMode],
+        [activeClassId]: nextCompletedForClass,
+      },
+    };
+    setCompletedMapByMode(nextMapByMode);
 
-    setCompletedStudentIds(nextCompletedIds);
+    const maxPick = playMode === 'multiplayer' ? 2 : 1;
+    const nextPlayers = pickRandomRemainingStudents(students, nextCompletedForClass, maxPick);
 
-    const nextStudent = pickRandomRemainingStudent(students, nextCompletedIds);
-    if (!nextStudent) {
-      setCurrentStudent(null);
-      saveToStorage<PersistedSessionState>(STORAGE_KEYS.SESSION_STATE, {
-        completedStudentIds: nextCompletedIds,
-        numberBag,
-        lastNumber,
-      });
+    if (nextPlayers.length === 0) {
+      setActivePlayers([]);
+      setPlayerQuestionLists([]);
+      persistSession(nextMapByMode, numberBag, lastNumber, letterBag, lastLetter);
       setScreen('allDone');
       return;
     }
 
-    void prepareQuestionForStudent(nextStudent, numberBag, lastNumber, nextCompletedIds);
+    void prepareRoundForPlayers(nextPlayers, playMode, writingMode, nextMapByMode);
   }, [
-    completedStudentIds,
-    currentStudent,
+    activeClassId,
+    activePlayers,
+    completedMapByMode,
+    lastLetter,
     lastNumber,
+    letterBag,
     numberBag,
-    prepareQuestionForStudent,
+    persistSession,
+    playMode,
+    prepareRoundForPlayers,
     students,
+    writingMode,
   ]);
 
   const handleOpenStudentListPage = useCallback(() => {
     audioManager.playSfx('tap');
-    if (screen === 'studentList') {
+    if (screen === 'studentList' || (screen === 'classPick' && classPickPurpose === 'browse')) {
       setScreen(screenBeforeStudentList);
       return;
     }
     setScreenBeforeStudentList(screen);
-    setScreen('studentList');
-  }, [screen, screenBeforeStudentList]);
+    if (selectedClass) {
+      setScreen('studentList');
+    } else {
+      setClassPickPurpose('browse');
+      setScreen('classPick');
+    }
+  }, [classPickPurpose, screen, screenBeforeStudentList, selectedClass]);
+
+  const handleChangeClass = useCallback(() => {
+    audioManager.playSfx('tap');
+    setClassPickPurpose(screen === 'studentList' ? 'browse' : 'play');
+    setScreen('classPick');
+  }, [screen]);
 
   const handleBackClick = useCallback(() => {
     audioManager.playSfx('tap');
+    const isCombinedClass = Boolean(selectedClass?.isCombined || selectedClass?.id === 'gabungan');
     switch (screen) {
       case 'studentList':
-        setScreen(screenBeforeStudentList);
+        if (
+          activePlayers.length === 0 &&
+          (screenBeforeStudentList === 'question' ||
+            screenBeforeStudentList === 'ready' ||
+            screenBeforeStudentList === 'reward')
+        ) {
+          setClassPickPurpose('play');
+          setScreen('classPick');
+        } else {
+          setScreen(screenBeforeStudentList);
+        }
         break;
       case 'question':
       case 'reward':
-        setScreen(currentStudent ? 'ready' : 'studentPick');
+        if (startedDirectFromPick) {
+          setScreen('studentPick');
+        } else {
+          setScreen(activePlayers.length > 0 ? 'ready' : isCombinedClass ? 'classPick' : 'studentPick');
+        }
         break;
       case 'ready':
-        setScreen('studentPick');
+        if (isCombinedClass) {
+          setClassPickPurpose('play');
+          setScreen('classPick');
+        } else {
+          setScreen('studentPick');
+        }
         break;
       case 'studentPick':
       case 'allDone':
-        setScreen('menu');
+        setClassPickPurpose('play');
+        setScreen('classPick');
+        break;
+      case 'classPick':
+        if (classPickPurpose === 'browse') {
+          setScreen(screenBeforeStudentList);
+        } else {
+          setScreen('menu');
+        }
         break;
       case 'menu':
+        setScreen('modeSelect');
+        break;
+      case 'modeSelect':
         setIsExitOpen(true);
         break;
     }
-  }, [currentStudent, screen, screenBeforeStudentList]);
+  }, [
+    activePlayers.length,
+    classPickPurpose,
+    screen,
+    screenBeforeStudentList,
+    selectedClass?.id,
+    selectedClass?.isCombined,
+    startedDirectFromPick,
+  ]);
+
+  const handleSettingsReturnToMenu = useCallback(() => {
+    audioManager.playSfx('tap');
+    setIsSettingsOpen(false);
+    setActivePlayers([]);
+    setPlayerQuestionLists([]);
+    setSoloQuestionIdx(0);
+    setScreen('modeSelect');
+  }, []);
 
   const bindRouterExit = useCallback((fn: () => void) => {
     setRouterFallbackExit(() => fn);
   }, []);
+
+  const isSplitMultiplayerActive =
+    playMode === 'multiplayer' &&
+    activePlayers.length === 2 &&
+    (playerQuestionLists[0]?.length ?? 0) >= 2 &&
+    (playerQuestionLists[1]?.length ?? 0) >= 2;
+
+  const soloStudent = activePlayers[0] ?? null;
+  const soloQuestions = playerQuestionLists[0] ?? [];
+  const soloCurrentNumber = soloQuestions[soloQuestionIdx] ?? 1;
+  const soloCurrentEntry = getTracingAssetEntry(writingMode, soloCurrentNumber);
+
+  const leftSlot: MultiplayerPlayerSlot | null = isSplitMultiplayerActive
+    ? {
+      student: activePlayers[0],
+      numbers: [playerQuestionLists[0][0], playerQuestionLists[0][1]],
+    }
+    : null;
+  const rightSlot: MultiplayerPlayerSlot | null = isSplitMultiplayerActive
+    ? {
+      student: activePlayers[1],
+      numbers: [playerQuestionLists[1][0], playerQuestionLists[1][1]],
+    }
+    : null;
 
   return (
     <GameStage backgroundUrl={GUIDED_WRITING_ASSETS.background}>
       {inRouter && !onExit && <RouterExitHelper onBindNavigate={bindRouterExit} />}
 
       <HudBar
-        musicEnabled={settings.musicEnabled}
+        title={SCREEN_TITLES[screen]}
+        musicEnabled={settings.musicEnabled && settings.sfxEnabled}
         onHomeClick={() => setIsExitOpen(true)}
         onBackClick={handleBackClick}
-        onToggleMusic={() => handleUpdateSettings({ musicEnabled: !settings.musicEnabled })}
+        onToggleMusic={() => {
+          const nextEnabled = !(settings.musicEnabled && settings.sfxEnabled);
+          handleUpdateSettings({ musicEnabled: nextEnabled, sfxEnabled: nextEnabled });
+        }}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenStudentList={handleOpenStudentListPage}
       />
 
-      <main className="relative flex flex-1 w-full flex-col">
+      <main className="relative flex min-h-0 flex-1 w-full flex-col overflow-hidden">
+        {screen === 'modeSelect' && <ModeSelectScreen onSelectMode={handleSelectPlayMode} />}
+
         {screen === 'menu' && (
           <MenuScreen
+            onSelectHijaiyah={handleSelectHijaiyah}
             onSelectArabicNumbers={handleSelectArabicNumbers}
-            onComingSoonClick={() => audioManager.playSfx('comingSoon')}
+          />
+        )}
+
+        {screen === 'classPick' && (
+          <ClassPickScreen
+            classes={classes}
+            loading={classesLoading}
+            error={classesError}
+            onRetryLoad={loadClasses}
+            onSelectClass={(cls) => void handleSelectClass(cls)}
           />
         )}
 
         {(screen === 'studentPick' || screen === 'studentList') && (
           <StudentPickScreen
+            key={`${activeClassId}-${playMode}-${completedStudentIds.length}-${screen}`}
+            classRoom={selectedClass}
+            playMode={playMode}
             students={students}
             completedStudentIds={completedStudentIds}
-            currentStudentId={currentStudent?.id ?? null}
-            isInfoOnly={screen === 'studentList'}
+            currentStudentIds={activePlayers.map((s) => s.id)}
+            isInfoOnly={
+              screen === 'studentList' &&
+              activePlayers.length === 0 &&
+              screenBeforeStudentList !== 'question' &&
+              screenBeforeStudentList !== 'ready' &&
+              screenBeforeStudentList !== 'reward'
+            }
+            isSwitchMode={
+              screen === 'studentList' &&
+              (activePlayers.length > 0 ||
+                screenBeforeStudentList === 'question' ||
+                screenBeforeStudentList === 'ready' ||
+                screenBeforeStudentList === 'reward')
+            }
             loading={studentsLoading}
             error={studentsError}
-            onRetryLoad={handleRetryLoadStudents}
-            onSelectStudent={handleSelectInitialStudent}
+            onRetryLoad={() => {
+              if (activeClassId) void fetchStudentsForClass(activeClassId);
+            }}
+            onChangeClass={handleChangeClass}
+            onSelectIndividual={handleSelectIndividualStudent}
+            onSelectPair={handleSelectPairStudents}
             onResetStudents={handleResetStudents}
           />
         )}
 
-        {screen === 'ready' && currentStudent && (
-          <ReadyScreen student={currentStudent} onStart={() => void handleStartQuestion()} />
-        )}
-
-        {(screen === 'question' || screen === 'reward') && currentStudent && (
-          <QuestionScreen
-            student={currentStudent}
-            number={currentNumber}
-            isLocked={screen !== 'question'}
-            onComplete={handleQuestionComplete}
-            onValidStrokeStart={handleValidStrokeStart}
+        {screen === 'ready' && activePlayers.length > 0 && (
+          <ReadyScreen
+            students={activePlayers}
+            playMode={playMode}
+            totalQuestionsPerStudent={playMode === 'multiplayer' ? 2 : 1}
+            onStart={() => void handleStartQuestion()}
           />
         )}
 
-        {screen === 'reward' && currentStudent && (
-          <RewardOverlay
-            student={currentStudent}
-            number={currentNumber}
+        {screen === 'question' && isSplitMultiplayerActive && leftSlot && rightSlot && (
+          <MultiplayerQuestionScreen
+            key={roundKey}
+            mode={writingMode}
+            leftPlayer={leftSlot}
+            rightPlayer={rightSlot}
+            onQuestionComplete={handleMultiplayerQuestionComplete}
+            onRevealComplete={handleRevealComplete}
+            onValidStrokeStart={handleValidStrokeStart}
             onStarAppear={handleStarAppear}
-            onNext={handleRewardNext}
+            onNextPair={handleAdvanceNextStudents}
+          />
+        )}
+
+        {(screen === 'question' || screen === 'reward') &&
+          !isSplitMultiplayerActive &&
+          soloStudent && (
+            <QuestionScreen
+              mode={writingMode}
+              student={soloStudent}
+              number={soloCurrentNumber}
+              questionIndex={soloQuestionIdx + 1}
+              totalQuestions={soloQuestions.length || 1}
+              isLocked={screen !== 'question'}
+              onComplete={handleSoloQuestionComplete}
+              onRevealComplete={handleRevealComplete}
+              onValidStrokeStart={handleValidStrokeStart}
+            />
+          )}
+
+        {screen === 'reward' && !isSplitMultiplayerActive && soloStudent && (
+          <RewardOverlay
+            student={soloStudent}
+            subtitle={
+              soloQuestions.length > 1
+                ? `Selesai ${soloQuestions.length} Soal • ${(soloTotalDurationMs / 1000).toFixed(1)} dtk`
+                : writingMode === 'hijaiyah'
+                  ? `Kamu Berhasil Menulis Huruf ${soloCurrentEntry?.arabLatin ?? ''}!`
+                  : `Kamu Berhasil Menulis Angka ${soloCurrentNumber}!`
+            }
+            onStarAppear={handleStarAppear}
+            onNext={handleAdvanceNextStudents}
           />
         )}
 
         {screen === 'allDone' && (
-          <AllDoneScreen totalStudents={students.length} onReset={handleResetStudents} />
+          <AllDoneScreen
+            className={selectedClass?.name}
+            totalStudents={students.length}
+            onReset={handleResetStudents}
+            onChangeClass={handleChangeClass}
+          />
         )}
       </main>
 
@@ -382,6 +878,7 @@ export const GuidedWritingGame: React.FC<GuidedWritingProps> = ({ onExit }) => {
         isOpen={isSettingsOpen}
         settings={settings}
         onClose={() => setIsSettingsOpen(false)}
+        onGoToMenu={handleSettingsReturnToMenu}
         onUpdateSettings={handleUpdateSettings}
       />
     </GameStage>
