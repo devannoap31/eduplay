@@ -122,22 +122,19 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     >
       {inRouter && !onExit && <RouterExitHelper onBindNavigate={bindRouterExit} />}
 
-      <WorldBackground />
+      <WorldBackground calmMode={isGameplay} />
 
       <GameHeader
         gameState={gameState}
-        isPaused={isPaused}
         correctCount={correctCount}
         totalObjects={objects.length}
         levelTitle={currentLevel.title}
-        onTogglePause={togglePause}
-        onRepeatInstruction={repeatInstruction}
         onResetGame={resetGame}
         onBackHome={backToWelcome}
         onExitGame={hasExitHandler ? handleExitGame : undefined}
       />
 
-      <div className="relative flex-1 overflow-y-auto" data-tv-stage="true">
+      <div className="relative flex-1 overflow-x-hidden overflow-y-auto overscroll-none" data-tv-stage="true">
         {gameState === 'welcome' && (
           <WelcomeScreen
             currentLevelId={currentLevel.id}

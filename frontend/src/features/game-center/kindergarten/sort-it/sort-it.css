@@ -1,12 +1,42 @@
-﻿@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap');
 
-/* Gaya khusus game Sort It! â€” terisolasi di bawah .sort-it-root */
+/* Gaya khusus game Sort It! — terisolasi di bawah .sort-it-root */
 .sort-it-root {
   font-family: 'Fredoka', 'Nunito', ui-rounded, 'Comic Sans MS', system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
   user-select: none;
   touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+/* Penyesuaian proporsional khusus layar TV IFP (dari 720p scaled hingga 4K) */
+.ifp-object-bubble {
+  width: clamp(5.75rem, 12.8vh, 8.75rem);
+  height: clamp(5.75rem, 12.8vh, 8.75rem);
+}
+
+.ifp-object-inner {
+  width: clamp(3.9rem, 9.2vh, 6.25rem);
+  height: clamp(3.9rem, 9.2vh, 6.25rem);
+}
+
+.ifp-object-bubble--dense {
+  width: clamp(5.1rem, 11vh, 7.75rem);
+  height: clamp(5.1rem, 11vh, 7.75rem);
+}
+
+.ifp-object-inner--dense {
+  width: clamp(3.5rem, 8vh, 5.5rem);
+  height: clamp(3.5rem, 8vh, 5.5rem);
+}
+
+@media (max-height: 750px) {
+  .ifp-tutorial-stage {
+    transform: scale(0.86);
+    transform-origin: center top;
+    margin-bottom: -34px;
+  }
 }
 
 /* Indikator fokus terang untuk navigasi remote TV / keyboard */
@@ -246,15 +276,285 @@
 
 @keyframes fishSwim {
   0% {
-    transform: translateX(-12vw) translateY(0px);
+    transform: translateX(-14vw) translateY(0px);
+  }
+
+  25% {
+    transform: translateX(20vw) translateY(-10px);
   }
 
   50% {
-    transform: translateX(52vw) translateY(-10px);
+    transform: translateX(52vw) translateY(4px);
+  }
+
+  75% {
+    transform: translateX(84vw) translateY(-8px);
   }
 
   100% {
-    transform: translateX(116vw) translateY(4px);
+    transform: translateX(116vw) translateY(2px);
+  }
+}
+
+@keyframes fishSwimReverse {
+  0% {
+    transform: translateX(116vw) translateY(0px);
+  }
+
+  25% {
+    transform: translateX(84vw) translateY(-8px);
+  }
+
+  50% {
+    transform: translateX(52vw) translateY(6px);
+  }
+
+  75% {
+    transform: translateX(18vw) translateY(-9px);
+  }
+
+  100% {
+    transform: translateX(-16vw) translateY(2px);
+  }
+}
+
+@keyframes fishBob {
+
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+/* Gerakan bagian tubuh makhluk laut (ekor, sirip, capit, tentakel, semburan paus) */
+@keyframes partTailSwish {
+
+  0%,
+  100% {
+    transform: rotate(-13deg) scaleX(0.92);
+  }
+
+  50% {
+    transform: rotate(13deg) scaleX(1.03);
+  }
+}
+
+@keyframes partFinFlutter {
+
+  0%,
+  100% {
+    transform: rotate(-14deg) scaleY(0.9);
+  }
+
+  50% {
+    transform: rotate(18deg) scaleY(1.05);
+  }
+}
+
+@keyframes partFlipperRow {
+
+  0%,
+  100% {
+    transform: rotate(-20deg);
+  }
+
+  50% {
+    transform: rotate(18deg);
+  }
+}
+
+@keyframes partFlipperRowBack {
+
+  0%,
+  100% {
+    transform: rotate(14deg);
+  }
+
+  50% {
+    transform: rotate(-14deg);
+  }
+}
+
+@keyframes partWhaleSpout {
+
+  0%,
+  18% {
+    transform: translateY(10px) scaleY(0.15) scaleX(0.6);
+    opacity: 0;
+  }
+
+  32% {
+    transform: translateY(-3px) scaleY(1.08) scaleX(1.02);
+    opacity: 0.95;
+  }
+
+  55% {
+    transform: translateY(-8px) scaleY(1) scaleX(1.12);
+    opacity: 0.85;
+  }
+
+  76%,
+  100% {
+    transform: translateY(4px) scaleY(0.45) scaleX(1.22);
+    opacity: 0;
+  }
+}
+
+@keyframes partTentacleWave {
+
+  0%,
+  100% {
+    transform: rotate(-8deg) skewX(-4deg);
+  }
+
+  50% {
+    transform: rotate(8deg) skewX(4deg);
+  }
+}
+
+@keyframes partCrabClawL {
+
+  0%,
+  70%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  80% {
+    transform: rotate(-14deg);
+  }
+
+  90% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes partCrabClawR {
+
+  0%,
+  70%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  80% {
+    transform: rotate(14deg);
+  }
+
+  90% {
+    transform: rotate(-6deg);
+  }
+}
+
+@keyframes partCrabLeg {
+
+  0%,
+  100% {
+    transform: rotate(-9deg);
+  }
+
+  50% {
+    transform: rotate(9deg);
+  }
+}
+
+@keyframes partLeafWave {
+
+  0%,
+  100% {
+    transform: rotate(-5deg) skewX(-3deg);
+  }
+
+  50% {
+    transform: rotate(6deg) skewX(3deg);
+  }
+}
+
+@keyframes jellyRise {
+  0% {
+    transform: translateY(108vh) translateX(0px);
+    opacity: 0;
+  }
+
+  10% {
+    opacity: 0.85;
+  }
+
+  35% {
+    transform: translateY(68vh) translateX(34px);
+  }
+
+  65% {
+    transform: translateY(30vh) translateX(-28px);
+  }
+
+  90% {
+    opacity: 0.8;
+  }
+
+  100% {
+    transform: translateY(-20vh) translateX(18px);
+    opacity: 0;
+  }
+}
+
+@keyframes jellyPulse {
+
+  0%,
+  100% {
+    transform: scaleX(1.06) scaleY(0.92) rotate(-2deg);
+  }
+
+  42% {
+    transform: scaleX(0.9) scaleY(1.1) rotate(2deg);
+  }
+}
+
+@keyframes seahorseBob {
+
+  0%,
+  100% {
+    transform: translateY(4px) rotate(-6deg);
+  }
+
+  50% {
+    transform: translateY(-14px) rotate(5deg);
+  }
+}
+
+@keyframes seaweedSway {
+
+  0%,
+  100% {
+    transform: skewX(-6.5deg) rotate(-1.8deg);
+  }
+
+  50% {
+    transform: skewX(6.5deg) rotate(1.8deg);
+  }
+}
+
+@keyframes crabScuttle {
+
+  0%,
+  100% {
+    transform: translateX(0px) rotate(-3deg);
+  }
+
+  25% {
+    transform: translateX(48px) rotate(4deg);
+  }
+
+  50% {
+    transform: translateX(92px) rotate(-3deg);
+  }
+
+  75% {
+    transform: translateX(42px) rotate(4deg);
   }
 }
 
@@ -787,6 +1087,142 @@
   animation: fishSwim linear infinite;
 }
 
+.animate-fish-swim-reverse {
+  animation: fishSwimReverse linear infinite;
+}
+
+.animate-fish-bob {
+  animation: fishBob 2.8s ease-in-out infinite;
+}
+
+.animate-part-tail-r {
+  transform-box: view-box;
+  transform-origin: right center;
+  animation: partTailSwish 0.72s ease-in-out infinite;
+}
+
+.animate-part-tail-l {
+  transform-box: view-box;
+  transform-origin: left center;
+  animation: partTailSwish 0.72s ease-in-out infinite;
+}
+
+.animate-part-fin {
+  transform-box: view-box;
+  transform-origin: 28% 28%;
+  animation: partFinFlutter 0.85s ease-in-out infinite;
+}
+
+.animate-part-fin-fast {
+  transform-box: view-box;
+  transform-origin: 75% 45%;
+  animation: partFinFlutter 0.42s ease-in-out infinite;
+}
+
+.animate-part-flipper {
+  transform-box: view-box;
+  transform-origin: 65% 20%;
+  animation: partFlipperRow 1.5s ease-in-out infinite;
+}
+
+.animate-part-flipper-back {
+  transform-box: view-box;
+  transform-origin: 30% 25%;
+  animation: partFlipperRowBack 1.5s ease-in-out infinite;
+}
+
+.animate-part-spout {
+  transform-box: fill-box;
+  transform-origin: 50% 95%;
+  animation: partWhaleSpout 3.8s ease-out infinite;
+}
+
+.animate-part-tentacle {
+  transform-box: view-box;
+  transform-origin: top center;
+  animation: partTentacleWave 2.2s ease-in-out infinite;
+}
+
+.animate-part-claw-l {
+  transform-box: fill-box;
+  transform-origin: 75% 80%;
+  animation: partCrabClawL 3.2s ease-in-out infinite;
+}
+
+.animate-part-claw-r {
+  transform-box: fill-box;
+  transform-origin: 25% 80%;
+  animation: partCrabClawR 3.2s ease-in-out infinite;
+}
+
+.animate-part-leg {
+  transform-box: view-box;
+  transform-origin: top center;
+  animation: partCrabLeg 0.55s ease-in-out infinite;
+}
+
+.animate-part-leaf {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: partLeafWave 4.2s ease-in-out infinite;
+}
+
+.animate-jelly-rise {
+  animation: jellyRise linear infinite;
+}
+
+.animate-jelly-pulse {
+  animation: jellyPulse 2.1s ease-in-out infinite;
+}
+
+.animate-seahorse-bob {
+  animation: seahorseBob 2.4s ease-in-out infinite;
+}
+
+@keyframes oceanLobbyFadeIn {
+  0% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes crabWalkIn {
+  0% {
+    transform: translateX(-24vw);
+    opacity: 0;
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateX(0px);
+    opacity: 1;
+  }
+}
+
+.animate-ocean-enter {
+  animation: oceanLobbyFadeIn 1.8s ease-out both;
+}
+
+.animate-crab-enter {
+  animation: crabWalkIn 4.2s ease-out both;
+}
+
+.animate-seaweed-sway {
+  transform-origin: bottom center;
+  animation: seaweedSway 3.8s ease-in-out infinite;
+}
+
+.animate-crab-scuttle {
+  transform-origin: bottom center;
+  animation: crabScuttle 7.5s ease-in-out infinite;
+}
+
 .animate-confetti-fall {
   animation: confettiFall linear infinite;
 }
@@ -1015,6 +1451,27 @@
   .animate-bubble-rise,
   .animate-sun-ray,
   .animate-fish-swim,
+  .animate-fish-swim-reverse,
+  .animate-fish-bob,
+  .animate-part-tail-r,
+  .animate-part-tail-l,
+  .animate-part-fin,
+  .animate-part-fin-fast,
+  .animate-part-flipper,
+  .animate-part-flipper-back,
+  .animate-part-spout,
+  .animate-part-tentacle,
+  .animate-part-claw-l,
+  .animate-part-claw-r,
+  .animate-part-leg,
+  .animate-part-leaf,
+  .animate-jelly-rise,
+  .animate-jelly-pulse,
+  .animate-seahorse-bob,
+  .animate-seaweed-sway,
+  .animate-crab-scuttle,
+  .animate-ocean-enter,
+  .animate-crab-enter,
   .animate-bimo-bounce,
   .animate-bimo-wave,
   .animate-bimo-dance,

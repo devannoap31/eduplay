@@ -12,6 +12,7 @@ interface ShapeShadowSlotProps {
   isHinted?: boolean
   praiseText?: string
   hideLabel?: boolean
+  compact?: boolean
   onSelectBasket: (targetKey: string) => void
 }
 
@@ -81,6 +82,7 @@ export const ShapeShadowSlot = forwardRef<HTMLButtonElement, ShapeShadowSlotProp
       isHinted = false,
       praiseText = 'Hebat!',
       hideLabel = false,
+      compact = false,
       onSelectBasket,
     },
     ref
@@ -93,7 +95,11 @@ export const ShapeShadowSlot = forwardRef<HTMLButtonElement, ShapeShadowSlotProp
         ref={ref}
         type="button"
         aria-label={`Bayangan ${basket.label}`}
-        className={`relative flex min-h-[162px] w-full cursor-pointer touch-manipulation flex-col items-center justify-between rounded-[30px] border-4 px-2.5 pt-3 pb-3 transition-all duration-200 focus:outline-none active:scale-95 sm:min-h-[192px] sm:px-3 ${
+        className={`relative flex w-full cursor-pointer touch-manipulation flex-col items-center justify-between rounded-[30px] border-4 px-2.5 transition-all duration-200 focus:outline-none active:scale-95 sm:px-3 ${
+          compact
+            ? 'min-h-[112px] pt-2 pb-2 sm:min-h-[126px] xl:min-h-[146px]'
+            : 'min-h-[150px] pt-3 pb-3 sm:min-h-[178px] xl:min-h-[196px]'
+        } ${
           isHighlighted
             ? `scale-108 ring-8 ${basket.ringClass} shadow-2xl`
             : isHinted
@@ -126,14 +132,18 @@ export const ShapeShadowSlot = forwardRef<HTMLButtonElement, ShapeShadowSlotProp
               alt=""
               draggable={false}
               aria-hidden="true"
-              className={`pointer-events-none h-24 w-24 select-none object-contain transition-all duration-200 sm:h-28 sm:w-28 ${
+              className={`pointer-events-none select-none object-contain transition-all duration-200 ${
+                compact ? 'h-16 w-16 sm:h-20 sm:w-20 xl:h-24 xl:w-24' : 'h-22 w-22 sm:h-26 sm:w-26 xl:h-28 xl:w-28'
+              } ${
                 isInviting ? 'scale-105' : ''
               } ${latestItem ? 'opacity-20' : 'opacity-90 drop-shadow-xs'}`}
             />
           ) : (
             <svg
               viewBox="0 0 120 120"
-              className={`h-24 w-24 transition-transform duration-200 sm:h-28 sm:w-28 ${
+              className={`transition-transform duration-200 ${
+                compact ? 'h-16 w-16 sm:h-20 sm:w-20 xl:h-24 xl:w-24' : 'h-22 w-22 sm:h-26 sm:w-26 xl:h-28 xl:w-28'
+              } ${
                 isInviting ? 'scale-105' : ''
               } ${latestItem ? 'opacity-45' : 'opacity-100'}`}
               aria-hidden="true"
@@ -145,7 +155,11 @@ export const ShapeShadowSlot = forwardRef<HTMLButtonElement, ShapeShadowSlotProp
           {/* Gambar benda yang berhasil ditempel pas di tengah bayangan */}
           {latestItem && (
             <div className="absolute inset-0 flex items-center justify-center">
-              <div className="animate-speech-pop flex h-22 w-22 items-center justify-center rounded-full border-3 border-white bg-white/95 p-2 shadow-md sm:h-26 sm:w-26">
+              <div
+                className={`animate-speech-pop flex items-center justify-center rounded-full border-3 border-white bg-white/95 p-1.5 shadow-md ${
+                  compact ? 'h-16 w-16 sm:h-20 sm:w-20 xl:h-22 xl:w-22' : 'h-20 w-20 sm:h-24 sm:w-24 sm:p-2'
+                }`}
+              >
                 {latestItem.imageSrc ? (
                   <img
                     src={latestItem.imageSrc}
