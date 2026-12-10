@@ -1,3 +1,4 @@
+import appleRedImg from '../assets/fruits/apple-red.webp'
 import type {
   BasketConfig,
   ColorCountOption,
@@ -458,6 +459,19 @@ export const GAME_LEVELS: GameLevel[] = [
     drawCount: 9,
     baskets: HABITAT_BASKETS,
     itemPool: HABITAT_POOL,
+  },
+  {
+    id: 'fruit-addition',
+    mode: 'addition',
+    title: 'Tambah Buah',
+    subtitle: 'Hitung Buah 1–5 & 1–10!',
+    badge: 'Babak 5',
+    iconVariant: 'apple',
+    iconColor: 'red',
+    iconImageSrc: appleRedImg,
+    drawCount: 6,
+    baskets: [],
+    itemPool: [],
   },
 ]
 

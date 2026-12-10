@@ -8,9 +8,11 @@ export type GameState =
   | 'retry'
   | 'completed'
 
-export type GameMode = 'color' | 'shape' | 'shadow' | 'habitat'
+export type GameMode = 'color' | 'shape' | 'shadow' | 'habitat' | 'addition'
 
 export type ColorCountOption = 4 | 6
+
+export type AdditionRangeOption = '1-5' | '1-10'
 
 export type SortColor =
   | 'red'
@@ -140,6 +142,24 @@ export interface GameLevel {
   drawCount: number
   baskets: BasketConfig[]
   itemPool: Omit<GameObjectItem, 'sorted'>[]
+}
+
+export interface AdditionQuestion {
+  id: string
+  leftCount: number
+  rightCount: number
+  answer: number
+  choices: number[]
+  fruitName: string
+  fruitVariant: ObjectVariant
+  fruitColor: SortColor
+  fruitImageSrc: string
+  displaySentence: string
+  spokenQuestion: string
+  spokenCorrect: string
+  praiseLabel: string
+  hint: string
+  answered: boolean
 }
 
 export interface SessionSummary {

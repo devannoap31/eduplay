@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { useInRouterContext, useNavigate } from 'react-router-dom'
+import { BottomQuickMenu } from './components/BottomQuickMenu'
 import { GameFeedback } from './components/GameFeedback'
 import { GameHeader } from './components/GameHeader'
 import { WorldBackground } from './components/WorldBackground'
 import { useSortGame } from './hooks/useSortGame'
 import { useTvNavigation } from './hooks/useTvNavigation'
 import { ColorSortScreen } from './screens/ColorSortScreen'
+import { AdditionScreen } from './screens/AdditionScreen'
 import { LearningScreen } from './screens/LearningScreen'
 import { ResultScreen } from './screens/ResultScreen'
 import { TutorialScreen } from './screens/TutorialScreen'
@@ -36,7 +38,7 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
   }, [])
 
   const handleExitGame = useCallback(() => {
-    gameAudio.stopSpeech()
+    gameAudio.stopAll()
     if (onExit) {
       onExit()
     } else if (routerFallbackExit) {
@@ -50,17 +52,22 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     gameState,
     currentLevel,
     colorCount,
+    additionRange,
+    isEndlessAddition,
     remainingObjects,
+    activeAdditionQuestion,
+    additionIndex,
+    totalRoundItems,
     selectedObjectId,
     isPaused,
     isLocked,
     correctCount,
     currentStreak,
     hintBasketKey,
+    hintAdditionNumber,
     keywordHint,
     lastPraiseText,
     correctBannerText,
-    objects,
     sortedByBasket,
     sessionSummary,
     mascotMessage,
@@ -70,11 +77,15 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     lastRetryBasket,
     selectLevel,
     selectColorCount,
+    selectAdditionRange,
     startFromWelcome,
     goToLearning,
     startGame,
     selectObject,
     submitSort,
+    submitAdditionAnswer,
+    completeAdditionStep,
+    finishAdditionSession,
     completeSortAnimation,
     togglePause,
     repeatInstruction,
@@ -109,6 +120,8 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
 
   useTvNavigation(handleTvBack)
 
+  useEffect(() => () => gameAudio.stopAll(), [])
+
   const isGameplay =
     gameState === 'playing' ||
     gameState === 'checking' ||
@@ -127,14 +140,15 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
       <GameHeader
         gameState={gameState}
         correctCount={correctCount}
-        totalObjects={objects.length}
+        totalObjects={totalRoundItems}
+        isEndless={isEndlessAddition}
         levelTitle={currentLevel.title}
-        onResetGame={resetGame}
+        levelBadge={currentLevel.badge}
         onBackHome={backToWelcome}
         onExitGame={hasExitHandler ? handleExitGame : undefined}
       />
 
-      <div className="relative flex-1 overflow-x-hidden overflow-y-auto overscroll-none" data-tv-stage="true">
+      <div className="relative flex-1 overflow-x-hidden overflow-y-auto md:overflow-hidden overscroll-none" data-tv-stage="true">
         {gameState === 'welcome' && (
           <WelcomeScreen
             currentLevelId={currentLevel.id}
@@ -165,7 +179,30 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
           />
         )}
 
-        {isGameplay && (
+        {isGameplay && currentLevel.mode === 'addition' && (
+          <AdditionScreen
+            gameState={gameState}
+            question={activeAdditionQuestion}
+            questionIndex={additionIndex}
+            additionRange={additionRange}
+            isLocked={isLocked}
+            mascotMood={mascotMood}
+            mascotMessage={mascotMessage}
+            hintNumber={hintAdditionNumber}
+            keywordHint={keywordHint}
+            lastPraiseText={lastPraiseText}
+            correctBannerText={correctBannerText}
+            currentStreak={currentStreak}
+            onSelectAdditionRange={selectAdditionRange}
+            onRequestHint={requestHint}
+            onSubmitAnswer={submitAdditionAnswer}
+            onStepComplete={completeAdditionStep}
+            onFinishSession={finishAdditionSession}
+            onSpeak={repeatInstruction}
+          />
+        )}
+
+        {isGameplay && currentLevel.mode !== 'addition' && (
           <ColorSortScreen
             gameState={gameState}
             mode={currentLevel.mode}
@@ -204,6 +241,13 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
           />
         )}
       </div>
+
+      <BottomQuickMenu
+        gameState={gameState}
+        onResetGame={resetGame}
+        onBackHome={backToWelcome}
+        onExitGame={hasExitHandler ? handleExitGame : undefined}
+      />
 
       <GameFeedback
         gameState={gameState}

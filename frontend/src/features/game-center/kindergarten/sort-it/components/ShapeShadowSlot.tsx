@@ -97,8 +97,8 @@ export const ShapeShadowSlot = forwardRef<HTMLButtonElement, ShapeShadowSlotProp
         aria-label={`Bayangan ${basket.label}`}
         className={`relative flex w-full cursor-pointer touch-manipulation flex-col items-center justify-between rounded-[30px] border-4 px-2.5 transition-all duration-200 focus:outline-none active:scale-95 sm:px-3 ${
           compact
-            ? 'min-h-[112px] pt-2 pb-2 sm:min-h-[126px] xl:min-h-[146px]'
-            : 'min-h-[150px] pt-3 pb-3 sm:min-h-[178px] xl:min-h-[196px]'
+            ? 'min-h-[128px] pt-2 pb-2 sm:min-h-[148px] xl:min-h-[172px] 2xl:min-h-[190px]'
+            : 'min-h-[156px] pt-3 pb-3 sm:min-h-[184px] xl:min-h-[208px] 2xl:min-h-[224px]'
         } ${
           isHighlighted
             ? `scale-108 ring-8 ${basket.ringClass} shadow-2xl`
@@ -133,16 +133,20 @@ export const ShapeShadowSlot = forwardRef<HTMLButtonElement, ShapeShadowSlotProp
               draggable={false}
               aria-hidden="true"
               className={`pointer-events-none select-none object-contain transition-all duration-200 ${
-                compact ? 'h-16 w-16 sm:h-20 sm:w-20 xl:h-24 xl:w-24' : 'h-22 w-22 sm:h-26 sm:w-26 xl:h-28 xl:w-28'
+                compact
+                  ? 'h-20 w-20 sm:h-24 sm:w-24 xl:h-28 xl:w-28 2xl:h-32 2xl:w-32'
+                  : 'h-24 w-24 sm:h-28 sm:w-28 xl:h-32 xl:w-32 2xl:h-36 2xl:w-36'
               } ${
                 isInviting ? 'scale-105' : ''
-              } ${latestItem ? 'opacity-20' : 'opacity-90 drop-shadow-xs'}`}
+              } ${latestItem ? 'opacity-15' : 'opacity-90 drop-shadow-xs'}`}
             />
           ) : (
             <svg
               viewBox="0 0 120 120"
               className={`transition-transform duration-200 ${
-                compact ? 'h-16 w-16 sm:h-20 sm:w-20 xl:h-24 xl:w-24' : 'h-22 w-22 sm:h-26 sm:w-26 xl:h-28 xl:w-28'
+                compact
+                  ? 'h-20 w-20 sm:h-24 sm:w-24 xl:h-28 xl:w-28 2xl:h-32 2xl:w-32'
+                  : 'h-24 w-24 sm:h-28 sm:w-28 xl:h-32 xl:w-32 2xl:h-36 2xl:w-36'
               } ${
                 isInviting ? 'scale-105' : ''
               } ${latestItem ? 'opacity-45' : 'opacity-100'}`}
@@ -155,23 +159,33 @@ export const ShapeShadowSlot = forwardRef<HTMLButtonElement, ShapeShadowSlotProp
           {/* Gambar benda yang berhasil ditempel pas di tengah bayangan */}
           {latestItem && (
             <div className="absolute inset-0 flex items-center justify-center">
-              <div
-                className={`animate-speech-pop flex items-center justify-center rounded-full border-3 border-white bg-white/95 p-1.5 shadow-md ${
-                  compact ? 'h-16 w-16 sm:h-20 sm:w-20 xl:h-22 xl:w-22' : 'h-20 w-20 sm:h-24 sm:w-24 sm:p-2'
-                }`}
-              >
-                {latestItem.imageSrc ? (
+              {latestItem.imageSrc ? (
+                <div
+                  className={`animate-speech-pop flex items-center justify-center ${
+                    compact
+                      ? 'h-22 w-22 sm:h-26 sm:w-26 xl:h-30 xl:w-30 2xl:h-34 2xl:w-34'
+                      : 'h-24 w-24 sm:h-28 sm:w-28 xl:h-34 xl:w-34 2xl:h-38 2xl:w-38'
+                  }`}
+                >
                   <img
                     src={latestItem.imageSrc}
                     alt=""
                     draggable={false}
                     aria-hidden="true"
-                    className="pointer-events-none h-full w-full select-none object-contain"
+                    className="pointer-events-none h-full w-full select-none object-contain drop-shadow-[0_4px_10px_rgba(15,23,42,0.22)]"
                   />
-                ) : (
+                </div>
+              ) : (
+                <div
+                  className={`animate-speech-pop flex items-center justify-center rounded-full border-3 border-white bg-white/95 p-1.5 shadow-md ${
+                    compact
+                      ? 'h-20 w-20 sm:h-24 sm:w-24 xl:h-28 xl:w-28 2xl:h-32 2xl:w-32'
+                      : 'h-22 w-22 sm:h-26 sm:w-26 xl:h-30 xl:w-30 2xl:h-34 2xl:w-34'
+                  }`}
+                >
                   <ObjectIllustration variant={latestItem.variant} color={latestItem.color} />
-                )}
-              </div>
+                </div>
+              )}
               {sortedItems.length > 1 && (
                 <span className="absolute top-0 right-1 rounded-full border-2 border-white bg-amber-400 px-2 py-0.5 text-xs font-black text-white shadow-sm">
                   {sortedItems.length}x

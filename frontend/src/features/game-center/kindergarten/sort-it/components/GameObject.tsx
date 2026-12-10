@@ -1,5 +1,5 @@
-import React, { forwardRef, useMemo, useRef, useState } from 'react'
-import type { GameObjectItem } from '../types'
+import React, { forwardRef, useRef, useState } from 'react'
+import type { GameObjectItem, SortColor } from '../types'
 import { ObjectIllustration } from './ObjectIllustration'
 
 interface GameObjectProps {
@@ -16,6 +16,17 @@ interface GameObjectProps {
 }
 
 const TILTS = [-4, 3, -2, 4, -3, 2, -5, 3, -2]
+
+const TINT_RGB_BY_COLOR: Record<SortColor, { inner: string; mid: string; peak: number }> = {
+  red: { inner: '239, 68, 68', mid: '254, 165, 165', peak: 0.56 },
+  yellow: { inner: '250, 204, 21', mid: '254, 232, 110', peak: 0.6 },
+  blue: { inner: '59, 130, 246', mid: '147, 197, 253', peak: 0.56 },
+  green: { inner: '34, 197, 94', mid: '134, 239, 172', peak: 0.56 },
+  orange: { inner: '249, 115, 22', mid: '253, 186, 116', peak: 0.58 },
+  purple: { inner: '168, 85, 247', mid: '216, 180, 254', peak: 0.56 },
+  pink: { inner: '236, 72, 153', mid: '249, 168, 212', peak: 0.56 },
+  brown: { inner: '180, 83, 9', mid: '245, 196, 110', peak: 0.54 },
+}
 
 export const GameObject = forwardRef<HTMLDivElement, GameObjectProps>(
   (
@@ -42,26 +53,8 @@ export const GameObject = forwardRef<HTMLDivElement, GameObjectProps>(
 
     const playfulTilt = TILTS[floatIndex % TILTS.length]
 
-    const tintBackground = useMemo(() => {
-      switch (item.color) {
-        case 'red':
-          return 'radial-gradient(circle at 50% 54%, rgba(239, 68, 68, 0.36) 0%, rgba(254, 202, 202, 0.24) 68%, rgba(255, 255, 255, 0.08) 100%)'
-        case 'yellow':
-          return 'radial-gradient(circle at 50% 54%, rgba(250, 204, 21, 0.4) 0%, rgba(254, 240, 138, 0.24) 68%, rgba(255, 255, 255, 0.08) 100%)'
-        case 'blue':
-          return 'radial-gradient(circle at 50% 54%, rgba(59, 130, 246, 0.36) 0%, rgba(191, 219, 254, 0.24) 68%, rgba(255, 255, 255, 0.08) 100%)'
-        case 'green':
-          return 'radial-gradient(circle at 50% 54%, rgba(34, 197, 94, 0.36) 0%, rgba(187, 247, 208, 0.24) 68%, rgba(255, 255, 255, 0.08) 100%)'
-        case 'orange':
-          return 'radial-gradient(circle at 50% 54%, rgba(249, 115, 22, 0.38) 0%, rgba(254, 215, 170, 0.24) 68%, rgba(255, 255, 255, 0.08) 100%)'
-        case 'purple':
-          return 'radial-gradient(circle at 50% 54%, rgba(168, 85, 247, 0.36) 0%, rgba(233, 213, 255, 0.24) 68%, rgba(255, 255, 255, 0.08) 100%)'
-        case 'pink':
-          return 'radial-gradient(circle at 50% 54%, rgba(236, 72, 153, 0.36) 0%, rgba(251, 207, 232, 0.24) 68%, rgba(255, 255, 255, 0.08) 100%)'
-        case 'brown':
-          return 'radial-gradient(circle at 50% 54%, rgba(180, 83, 9, 0.34) 0%, rgba(253, 230, 138, 0.22) 68%, rgba(255, 255, 255, 0.08) 100%)'
-      }
-    }, [item.color])
+    const tint = TINT_RGB_BY_COLOR[item.color]
+    const tintBackground = `radial-gradient(circle at 50% 52%, rgba(${tint.inner}, ${tint.peak}) 0%, rgba(${tint.mid}, 0.4) 68%, rgba(255, 255, 255, 0.16) 100%)`
 
     const cardStyle: React.CSSProperties = isDragging
       ? {
@@ -193,7 +186,7 @@ export const GameObject = forwardRef<HTMLDivElement, GameObjectProps>(
           }`}
         >
           <div
-            className="pointer-events-none absolute inset-1.5 rounded-full"
+            className="pointer-events-none absolute inset-1 rounded-full"
             style={{ background: tintBackground }}
             aria-hidden="true"
           />

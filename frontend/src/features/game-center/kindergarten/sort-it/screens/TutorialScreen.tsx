@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react'
+import appleRedImg from '../assets/fruits/apple-red.webp'
 import { BubbleButton } from '../components/BubbleButton'
 import { GameMascot } from '../components/GameMascot'
 import { ObjectIllustration } from '../components/ObjectIllustration'
@@ -85,6 +86,22 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
         step2Label: '2. Geser ke bayangannya',
       }
     }
+    if (levelId === 'fruit-addition' || mode === 'addition') {
+      return {
+        targetName: '2',
+        targetVariant: 'apple',
+        targetColor: 'red',
+        targetImageSrc: appleRedImg,
+        otherName: '1',
+        otherVariant: 'apple',
+        otherColor: 'red',
+        otherImageSrc: appleRedImg,
+        otherBasket: BASIC_COLOR_BASKETS[0],
+        targetBasket: BASIC_COLOR_BASKETS[0],
+        step1Label: '1. Hitung jumlah buahnya',
+        step2Label: '2. Pilih atau geser angka hasil',
+      }
+    }
     if (levelId === 'habitat-sort' || mode === 'habitat') {
       return {
         targetName: 'Pesawat',
@@ -114,12 +131,12 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
   }, [levelId, mode])
 
   return (
-    <section className="animate-screen-enter relative z-10 mx-auto flex h-full w-full max-w-5xl flex-col items-center justify-center px-4 pt-4 pb-5 sm:px-8 sm:pt-6">
-      <div className="mb-3 w-full max-w-3xl pt-1">
+    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex h-full w-full max-w-5xl flex-col items-center justify-center px-4 pt-2 pb-3 sm:px-8 sm:pt-4 sm:pb-4">
+      <div className="mb-2 w-full max-w-3xl pt-0.5 sm:mb-3">
         <GameMascot mood="point" size="sm" message={mascotMessage} onSpeak={onSpeak} />
       </div>
 
-      <div className="ocean-panel w-full rounded-[36px] p-5 sm:p-7">
+      <div className="ocean-panel w-full rounded-[36px] p-4 sm:p-6">
         <div className="mb-3 flex flex-col items-center text-center">
           <h2 className="text-2xl font-black text-sky-950 sm:text-3xl">
             Cara Bermain {levelTitle}!
@@ -135,6 +152,80 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
         </div>
 
         {/* Panggung Animasi Contoh Cara Main (Video Panduan Interaktif dengan Arahan Tangan) */}
+        {mode === 'addition' ? (
+          <div
+            className="ifp-tutorial-stage relative mx-auto h-[246px] w-[330px] overflow-hidden rounded-[28px] border-3 border-white/90 bg-gradient-to-b from-sky-200/80 via-cyan-100/70 to-amber-100/80 shadow-inner [--demo-dx:112px] [--demo-dy:-164px] sm:h-[272px] sm:w-[440px] sm:[--demo-dx:132px] sm:[--demo-dy:-178px]"
+            aria-hidden="true"
+          >
+            {/* Persamaan contoh: 1 Apel + 1 Apel = [ ? ] */}
+            <div className="pointer-events-none absolute top-4 inset-x-3 flex items-center justify-center gap-2 sm:gap-3">
+              <div className="ocean-panel flex flex-col items-center rounded-2xl px-3 py-1.5">
+                <img src={appleRedImg} alt="" className="h-10 w-10 object-contain sm:h-12 sm:w-12" />
+                <span className="mt-0.5 rounded-full bg-sky-500 px-2 text-[11px] font-black text-white">
+                  1 Apel
+                </span>
+              </div>
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-400 text-xl font-black text-white shadow-xs">
+                +
+              </span>
+              <div className="ocean-panel flex flex-col items-center rounded-2xl px-3 py-1.5">
+                <img src={appleRedImg} alt="" className="h-10 w-10 object-contain sm:h-12 sm:w-12" />
+                <span className="mt-0.5 rounded-full bg-rose-500 px-2 text-[11px] font-black text-white">
+                  1 Apel
+                </span>
+              </div>
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-500 text-xl font-black text-white shadow-xs">
+                =
+              </span>
+              <div className="animate-demo-basket relative flex h-16 w-16 items-center justify-center rounded-2xl border-3 border-dashed border-amber-400 bg-white/90 text-3xl font-black text-amber-500 sm:h-18 sm:w-18">
+                ?
+                <div className="animate-demo-star absolute -top-8 left-1/2 z-30 flex items-center gap-1 rounded-full border-2 border-white bg-amber-400 px-3 py-0.5 text-sm font-black whitespace-nowrap text-white shadow-lg">
+                  <span>2!</span>
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-white">
+                    <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            {/* Pilihan angka di bawah */}
+            <div className="pointer-events-none absolute bottom-4 inset-x-0 flex items-center justify-center gap-5 sm:gap-7">
+              <span className="flex h-13 w-13 items-center justify-center rounded-full border-3 border-white bg-sky-500 text-2xl font-black text-white opacity-80 shadow-md">
+                1
+              </span>
+              <span className="flex h-13 w-13 items-center justify-center rounded-full border-3 border-white bg-emerald-500/40 text-2xl font-black text-white/60">
+                2
+              </span>
+              <span className="flex h-13 w-13 items-center justify-center rounded-full border-3 border-white bg-amber-400 text-2xl font-black text-white opacity-80 shadow-md">
+                3
+              </span>
+            </div>
+
+            {/* Gelembung angka [2] yang digeser ke kotak [?] */}
+            <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
+              <div className="animate-demo-object flex h-13 w-13 items-center justify-center rounded-full border-3 border-white bg-emerald-500 text-2xl font-black text-white ring-4 ring-amber-300 shadow-lg">
+                2
+              </div>
+            </div>
+
+            {/* Tangan penuntun */}
+            <div className="pointer-events-none absolute bottom-0 left-1/2 z-30 -translate-x-2">
+              <svg
+                viewBox="0 0 64 64"
+                className="animate-demo-hand h-12 w-12 drop-shadow-[0_4px_6px_rgba(15,23,42,0.4)] sm:h-14 sm:w-14"
+              >
+                <path
+                  d="M25 8 C22 8 20 10.5 20 13.5 L20 31 L16.5 28.5 C14 26.8 10.8 27.6 9.5 30.2 C8.3 32.5 9.2 35.4 11.4 36.8 L22 45.5 C24.5 47.6 27.8 49 31.5 49 L39 49 C45 49 49 44.5 49 38.5 L49 27 C49 24.5 47 22.8 44.8 22.8 C43.5 22.8 42.4 23.4 41.6 24.3 C41.2 22.1 39.4 20.6 37.2 20.6 C35.8 20.6 34.6 21.3 33.8 22.3 C33.3 20.2 31.6 18.8 29.5 18.8 L29.5 13.5 C29.5 10.5 27.8 8 25 8 Z"
+                  fill="#FFFFFF"
+                  stroke="#1E293B"
+                  strokeWidth="3.5"
+                  strokeLinejoin="round"
+                />
+                <circle cx="25" cy="13" r="3" fill="#FDE047" opacity="0.85" />
+              </svg>
+            </div>
+          </div>
+        ) : (
         <div
           className="ifp-tutorial-stage relative mx-auto h-[246px] w-[330px] overflow-hidden rounded-[28px] border-3 border-white/90 bg-gradient-to-b from-sky-200/80 via-cyan-100/70 to-amber-100/80 shadow-inner [--demo-dx:165px] [--demo-dy:124px] sm:h-[272px] sm:w-[440px] sm:[--demo-dx:220px] sm:[--demo-dy:136px]"
           aria-hidden="true"
@@ -279,9 +370,10 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
             </svg>
           </div>
         </div>
+        )}
 
         {/* Tombol Mulai */}
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-4">
+        <div className="mt-3.5 flex flex-wrap items-center justify-center gap-4 sm:mt-4">
           <BubbleButton
             variant="mint"
             size="lg"

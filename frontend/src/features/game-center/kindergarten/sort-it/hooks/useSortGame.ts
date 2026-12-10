@@ -1,5 +1,10 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import {
+  createNextAdditionQuestion,
+  getAdditionQuestionVoiceTexts,
+  getAdditionSignature,
+} from '../data/additionQuestions'
+import {
   GAME_LEVELS,
   createShadowRound,
   generateBalancedRandomizedItems,
@@ -7,6 +12,8 @@ import {
 } from '../data/gameLevels'
 import { gameAudio } from '../services/audio'
 import type {
+  AdditionQuestion,
+  AdditionRangeOption,
   BasketConfig,
   ColorCountOption,
   GameLevel,
@@ -53,6 +60,8 @@ function getIntroSpeechForMode(mode: GameLevel['mode']): string {
       return 'Yuk geser gambar ke bayangan yang cocok!'
     case 'habitat':
       return 'Yuk masukkan benda ke laut, darat, atau udara!'
+    case 'addition':
+      return 'Yuk hitung buahnya dan pilih atau geser angka yang tepat!'
     default:
       return 'Yuk masukkan benda ke keranjang warnanya!'
   }
@@ -62,8 +71,12 @@ export function useSortGame() {
   const [gameState, setGameState] = useState<GameState>('welcome')
   const [currentLevelId, setCurrentLevelId] = useState<string>(GAME_LEVELS[0].id)
   const [colorCount, setColorCount] = useState<ColorCountOption>(4)
+  const [additionRange, setAdditionRange] = useState<AdditionRangeOption>('1-5')
   const [shadowBaskets, setShadowBaskets] = useState<BasketConfig[]>(() => GAME_LEVELS[2].baskets)
   const [objects, setObjects] = useState<GameObjectItem[]>([])
+  const [activeAdditionQuestion, setActiveAdditionQuestion] = useState<AdditionQuestion | null>(null)
+  const [additionIndex, setAdditionIndex] = useState(0)
+  const [hintAdditionNumber, setHintAdditionNumber] = useState<number | null>(null)
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null)
   const [isPaused, setIsPaused] = useState(false)
   const [attemptCount, setAttemptCount] = useState(0)
@@ -83,6 +96,8 @@ export function useSortGame() {
   const activeAnimationRef = useRef<SortAnimationContext | null>(null)
   const consecutiveWrongRef = useRef(0)
   const sessionTokenRef = useRef(0)
+  const recentAdditionRef = useRef<string[]>([])
+  const lastAdditionFruitRef = useRef<string | undefined>(undefined)
 
   const currentLevelIndex = useMemo(() => {
     const idx = GAME_LEVELS.findIndex((level) => level.id === currentLevelId)
@@ -113,6 +128,10 @@ export function useSortGame() {
     [objects, selectedObjectId]
   )
 
+  const isEndlessAddition = currentLevel.mode === 'addition'
+
+  const totalRoundItems = isEndlessAddition ? 0 : objects.length
+
   const isLocked =
     isPaused ||
     gameState === 'checking' ||
@@ -141,13 +160,21 @@ export function useSortGame() {
       levelTitle: currentLevel.title,
       levelIndex: currentLevelIndex,
       totalLevels: GAME_LEVELS.length,
-      totalObjects: objects.length,
+      totalObjects: totalRoundItems,
       correctCount,
       attemptCount,
       bestStreak,
       status: gameState === 'completed' ? 'completed' : 'in_progress',
     }),
-    [currentLevel.title, currentLevelIndex, objects.length, correctCount, attemptCount, bestStreak, gameState]
+    [
+      currentLevel.title,
+      currentLevelIndex,
+      totalRoundItems,
+      correctCount,
+      attemptCount,
+      bestStreak,
+      gameState,
+    ]
   )
 
   const selectLevel = useCallback((levelRef: number | string) => {
@@ -208,15 +235,63 @@ export function useSortGame() {
     [currentLevelId, gameState]
   )
 
+  const selectAdditionRange = useCallback(
+    (range: AdditionRangeOption) => {
+      setAdditionRange(range)
+      gameAudio.unlock()
+      gameAudio.playPop()
+
+      if (
+        currentLevel.mode === 'addition' &&
+        (gameState === 'playing' ||
+          gameState === 'checking' ||
+          gameState === 'correct' ||
+          gameState === 'retry')
+      ) {
+        sessionTokenRef.current += 1
+        recentAdditionRef.current = []
+        lastAdditionFruitRef.current = undefined
+        const nextQuestion = createNextAdditionQuestion(range)
+        recentAdditionRef.current = [getAdditionSignature(nextQuestion)]
+        lastAdditionFruitRef.current = nextQuestion.fruitName
+        setActiveAdditionQuestion(nextQuestion)
+        setAdditionIndex(0)
+        gameAudio.preloadVoiceTexts([
+          `Sekarang hitung buah ${range === '1-5' ? '1 sampai 5' : '1 sampai 10'} ya!`,
+          ...getAdditionQuestionVoiceTexts(nextQuestion),
+        ])
+        setHintAdditionNumber(null)
+        setKeywordHint(null)
+        setCorrectBannerText('')
+        consecutiveWrongRef.current = 0
+        setAttemptCount(0)
+        setCorrectCount(0)
+        setCurrentStreak(0)
+        setBestStreak(0)
+        setIsPaused(false)
+        setMascotMood('point')
+        setMascotMessage(nextQuestion.spokenQuestion)
+        setGameState('playing')
+        gameAudio.speak(nextQuestion.spokenQuestion)
+        return
+      }
+
+      gameAudio.speak(range === '1-5' ? '1 sampai 5!' : '1 sampai 10!')
+    },
+    [currentLevel.mode, gameState]
+  )
+
   const startFromWelcome = useCallback(() => {
     gameAudio.unlock()
     gameAudio.playPop()
     setIsPaused(false)
     setMascotMood('point')
     const msg =
-      currentLevel.mode === 'shape' || currentLevel.mode === 'shadow'
-        ? 'Sentuh gambarnya, lalu tempelkan ke bayangan yang pas ya!'
-        : 'Sentuh bendanya, lalu masukkan ke keranjang yang pas ya!'
+      currentLevel.mode === 'addition'
+        ? 'Hitung jumlah buahnya, lalu pilih atau geser angka jawabannya ya!'
+        : currentLevel.mode === 'shape' || currentLevel.mode === 'shadow'
+          ? 'Sentuh gambarnya, lalu tempelkan ke bayangan yang pas ya!'
+          : 'Sentuh bendanya, lalu masukkan ke keranjang yang pas ya!'
     setMascotMessage(msg)
     setGameState('tutorial')
     gameAudio.speak(msg)
@@ -247,13 +322,50 @@ export function useSortGame() {
         }
       }
 
-      let roundItems: GameObjectItem[]
-      if (targetLevel.mode === 'shadow') {
+      let roundItems: GameObjectItem[] = []
+      if (targetLevel.mode === 'addition') {
+        recentAdditionRef.current = []
+        lastAdditionFruitRef.current = undefined
+        const firstQuestion = createNextAdditionQuestion(additionRange)
+        recentAdditionRef.current = [getAdditionSignature(firstQuestion)]
+        lastAdditionFruitRef.current = firstQuestion.fruitName
+        setActiveAdditionQuestion(firstQuestion)
+        setAdditionIndex(0)
+        setObjects([])
+        gameAudio.preloadVoiceTexts([
+          'Hore, hebat! Kamu sudah menjawab soal Tambah Buah!',
+          'Asyik! Yuk hitung soal berikutnya!',
+          ...getAdditionQuestionVoiceTexts(firstQuestion),
+        ])
+        setSelectedObjectId(null)
+        activeAnimationRef.current = null
+        setLastCorrectBasket(null)
+        setLastRetryObjectId(null)
+        setLastRetryBasket(null)
+        setHintBasketKey(null)
+        setHintAdditionNumber(null)
+        setKeywordHint(null)
+        setCorrectBannerText('')
+        consecutiveWrongRef.current = 0
+        setAttemptCount(0)
+        setCorrectCount(0)
+        setCurrentStreak(0)
+        setBestStreak(0)
+        setIsPaused(false)
+        setMascotMood('point')
+        const questionMsg = firstQuestion.spokenQuestion
+        setMascotMessage(questionMsg)
+        setGameState('playing')
+        gameAudio.speak(questionMsg)
+        return
+      } else if (targetLevel.mode === 'shadow') {
         const round = createShadowRound()
         setShadowBaskets(round.baskets)
         roundItems = round.items
+        setActiveAdditionQuestion(null)
       } else {
         roundItems = generateBalancedRandomizedItems(targetLevel)
+        setActiveAdditionQuestion(null)
       }
       setObjects(roundItems)
       const intro = getIntroSpeechForMode(targetLevel.mode)
@@ -268,6 +380,7 @@ export function useSortGame() {
       setLastRetryObjectId(null)
       setLastRetryBasket(null)
       setHintBasketKey(null)
+      setHintAdditionNumber(null)
       setKeywordHint(null)
       setCorrectBannerText('')
       consecutiveWrongRef.current = 0
@@ -282,7 +395,7 @@ export function useSortGame() {
       setGameState('playing')
       gameAudio.speak(intro)
     },
-    [colorCount, currentLevel]
+    [additionRange, colorCount, currentLevel]
   )
 
   const goToNextLevel = useCallback(() => {
@@ -313,6 +426,7 @@ export function useSortGame() {
       setSelectedObjectId(objectId)
       consecutiveWrongRef.current = 0
       setHintBasketKey(null)
+      setHintAdditionNumber(null)
       setKeywordHint(null)
       setMascotMood('point')
       const msg = `Ini ${target.name}! ${target.name} ${getQuestionSuffixForMode(currentLevel.mode)}`
@@ -509,6 +623,7 @@ export function useSortGame() {
     setLastRetryObjectId(null)
     setLastRetryBasket(null)
     setHintBasketKey(null)
+    setHintAdditionNumber(null)
     setKeywordHint(null)
     setCorrectBannerText('')
     setMascotMood('wave')
@@ -516,8 +631,120 @@ export function useSortGame() {
     setGameState('welcome')
   }, [])
 
+  const submitAdditionAnswer = useCallback(
+    (chosenNumber: number): boolean => {
+      if (gameState !== 'playing' || isLocked || !activeAdditionQuestion) return false
+
+      setAttemptCount((c) => c + 1)
+      setGameState('checking')
+
+      const isCorrect = chosenNumber === activeAdditionQuestion.answer
+      if (isCorrect) {
+        const nextStreak = currentStreak + 1
+        setGameState('correct')
+        setCurrentStreak(nextStreak)
+        setBestStreak((prev) => Math.max(prev, nextStreak))
+        consecutiveWrongRef.current = 0
+        setHintAdditionNumber(null)
+        setKeywordHint(null)
+
+        const shortPraise = PRAISE_SHORT[(correctCount + nextStreak) % PRAISE_SHORT.length]
+        setLastPraiseText(nextStreak >= 3 ? `${shortPraise} (${nextStreak}x!)` : shortPraise)
+        setCorrectBannerText(activeAdditionQuestion.displaySentence)
+        setMascotMood('happy')
+        setMascotMessage(activeAdditionQuestion.spokenCorrect)
+
+        gameAudio.playCorrect(nextStreak)
+        gameAudio.speak(activeAdditionQuestion.spokenCorrect)
+        return true
+      }
+
+      const nextWrongCount = consecutiveWrongRef.current + 1
+      consecutiveWrongRef.current = nextWrongCount
+      setGameState('retry')
+      setCurrentStreak(0)
+      setCorrectBannerText('')
+
+      if (nextWrongCount >= 2) {
+        setHintAdditionNumber(activeAdditionQuestion.answer)
+        setKeywordHint(activeAdditionQuestion.hint)
+        const msg = `Kata kunci: ${activeAdditionQuestion.hint}`
+        setMascotMessage(msg)
+        setMascotMood('encourage')
+        gameAudio.playHint()
+        gameAudio.speak(msg)
+      } else {
+        setMascotMessage(
+          `Ups, coba hitung ${activeAdditionQuestion.fruitName}-nya lagi pelan-pelan ya!`
+        )
+        setMascotMood('encourage')
+        gameAudio.playRetry()
+        gameAudio.speak('Ups, coba lagi ya!')
+      }
+      return false
+    },
+    [gameState, isLocked, activeAdditionQuestion, currentStreak, correctCount]
+  )
+
+  const completeAdditionStep = useCallback(
+    (wasCorrect: boolean) => {
+      if (wasCorrect) {
+        setCorrectCount((c) => c + 1)
+        setHintAdditionNumber(null)
+        setKeywordHint(null)
+
+        const nextQ = createNextAdditionQuestion(
+          additionRange,
+          recentAdditionRef.current,
+          lastAdditionFruitRef.current
+        )
+        recentAdditionRef.current = [
+          ...recentAdditionRef.current.slice(-13),
+          getAdditionSignature(nextQ),
+        ]
+        lastAdditionFruitRef.current = nextQ.fruitName
+        setActiveAdditionQuestion(nextQ)
+        setAdditionIndex((idx) => idx + 1)
+        gameAudio.preloadVoiceTexts(getAdditionQuestionVoiceTexts(nextQ))
+
+        setGameState('playing')
+        setMascotMood('point')
+        setMascotMessage(nextQ.spokenQuestion)
+        gameAudio.speak(nextQ.spokenQuestion)
+      } else {
+        setGameState('playing')
+        setMascotMood('encourage')
+      }
+    },
+    [additionRange]
+  )
+
+  const finishAdditionSession = useCallback(() => {
+    gameAudio.unlock()
+    setGameState((prev) => (prev === 'welcome' ? prev : 'completed'))
+    setMascotMood('dance')
+    const doneMsg = 'Hore, hebat! Kamu sudah menjawab soal Tambah Buah!'
+    setMascotMessage(doneMsg)
+    gameAudio.playCelebrate()
+    gameAudio.speak(doneMsg)
+  }, [])
+
   const requestHint = useCallback(() => {
     if (gameState !== 'playing' || isLocked) return
+
+    if (currentLevel.mode === 'addition') {
+      if (!activeAdditionQuestion) return
+      gameAudio.unlock()
+      gameAudio.playHint()
+      setHintAdditionNumber(activeAdditionQuestion.answer)
+      setKeywordHint(activeAdditionQuestion.hint)
+      setMascotMood('point')
+      const msg = `Kata kunci: ${activeAdditionQuestion.hint}`
+      setMascotMessage(msg)
+      gameAudio.speak(msg)
+      return
+    }
+
     const target = selectedObject ?? remainingObjects[0]
     if (!target) return
 
@@ -530,7 +757,14 @@ export function useSortGame() {
     const msg = `Kata kunci: ${target.hint}`
     setMascotMessage(msg)
     gameAudio.speak(msg)
-  }, [gameState, isLocked, selectedObject, remainingObjects])
+  }, [
+    gameState,
+    isLocked,
+    currentLevel.mode,
+    activeAdditionQuestion,
+    selectedObject,
+    remainingObjects,
+  ])
 
   const setMascotPrompt = useCallback((mood: MascotMood, message: string, shouldSpeak = false) => {
     setMascotMood(mood)
@@ -545,9 +779,14 @@ export function useSortGame() {
     currentLevelIndex,
     currentLevel,
     colorCount,
+    additionRange,
+    isEndlessAddition,
     hasNextLevel,
     nextLevel,
     objects,
+    activeAdditionQuestion,
+    additionIndex,
+    totalRoundItems,
     remainingObjects,
     selectedObjectId,
     selectedObject,
@@ -558,6 +797,7 @@ export function useSortGame() {
     currentStreak,
     bestStreak,
     hintBasketKey,
+    hintAdditionNumber,
     keywordHint,
     lastPraiseText,
     correctBannerText,
@@ -570,12 +810,16 @@ export function useSortGame() {
     lastRetryBasket,
     selectLevel,
     selectColorCount,
+    selectAdditionRange,
     startFromWelcome,
     goToLearning,
     startGame,
     goToNextLevel,
     selectObject,
     submitSort,
+    submitAdditionAnswer,
+    completeAdditionStep,
+    finishAdditionSession,
     completeSortAnimation,
     togglePause,
     repeatInstruction,

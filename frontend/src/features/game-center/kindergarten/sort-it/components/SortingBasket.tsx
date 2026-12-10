@@ -39,7 +39,9 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
         type="button"
         aria-label={`Keranjang ${basket.label}`}
         className={`relative flex w-full cursor-pointer touch-manipulation flex-col items-center justify-end rounded-[30px] border-4 px-2.5 pt-3 pb-3 transition-all duration-200 focus:outline-none active:scale-95 sm:px-3 ${
-          compact ? 'min-h-[122px] sm:min-h-[144px]' : 'min-h-[156px] sm:min-h-[188px]'
+          compact
+            ? 'min-h-[122px] sm:min-h-[144px] 2xl:min-h-[168px]'
+            : 'min-h-[156px] sm:min-h-[188px] 2xl:min-h-[214px]'
         } ${
           isHighlighted
             ? `scale-108 ring-8 ${basket.ringClass} shadow-2xl`
@@ -83,7 +85,7 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
             {sortedItems.map((item) => (
               <div
                 key={item.id}
-                className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-white/95 p-1 shadow-sm sm:h-11 sm:w-11"
+                className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-white/95 p-1 shadow-sm sm:h-13 sm:w-13 xl:h-14 xl:w-14"
               >
                 <ObjectIllustration variant={item.variant} color={item.color} />
               </div>
@@ -285,8 +287,8 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
         <span
           className={`mt-1 rounded-full font-black tracking-wide text-white shadow-sm ${
             compact
-              ? 'px-3 py-0.5 text-sm sm:px-4 sm:text-base'
-              : 'px-4 py-1 text-base sm:px-5 sm:text-lg'
+              ? 'px-3 py-0.5 text-sm sm:px-4 sm:text-base 2xl:text-lg'
+              : 'px-4 py-1 text-base sm:px-5 sm:text-lg 2xl:text-xl'
           } ${basket.badgeBgClass}`}
         >
           {basket.label}

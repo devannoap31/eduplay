@@ -327,63 +327,65 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   }, [gameState, lastCorrectBasket, selectedObjectId, lastRetryObjectId, baskets])
 
   return (
-    <section className="animate-screen-enter relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col justify-between gap-2 px-4 pt-3 pb-3 sm:px-8 sm:pt-5 sm:pb-5">
-      {/* Baris Atas: Maskot Bimo + Pilihan 4/6 Warna (saat mode Tebak Warna) + Badge Beruntun */}
-      <div className="relative flex flex-wrap items-center justify-center gap-3 pt-1">
+    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col justify-between gap-2 px-4 pt-2 pb-3 sm:px-8 sm:pt-3 sm:pb-4 2xl:max-w-[1400px]">
+      {/* Baris Atas: Maskot Bimo + Kontrol Samping (Pilihan 4/6 Warna + Kata Kunci + Beruntun tetap sejajar di samping) */}
+      <div className="relative flex flex-wrap items-center justify-center gap-2.5 pt-1 md:flex-nowrap md:gap-3">
         <GameMascot mood={mascotMood} size="sm" message={mascotMessage} onSpeak={onSpeak} />
 
-        {mode === 'color' && (
-          <div className="flex items-center gap-1.5 rounded-full border-2 border-white/90 bg-white/80 px-2.5 py-1 shadow-md backdrop-blur-xs">
-            {COLOR_COUNT_OPTIONS.map((option) => {
-              const isSelected = colorCount === option.count
-              return (
-                <button
-                  key={option.count}
-                  type="button"
-                  onClick={() => onSelectColorCount(option.count)}
-                  className={`flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-2.5 py-1 text-xs font-black transition active:scale-95 sm:text-sm ${
-                    isSelected
-                      ? 'border-sky-600 bg-sky-500 text-white shadow-sm'
-                      : 'border-sky-200 bg-white text-sky-900 hover:bg-sky-50'
-                  }`}
-                >
-                  <span className="flex items-center -space-x-1" aria-hidden="true">
-                    {option.swatches.map((hex) => (
-                      <span
-                        key={hex}
-                        className="inline-block h-2.5 w-2.5 rounded-full border border-white"
-                        style={{ backgroundColor: hex }}
-                      />
-                    ))}
-                  </span>
-                  <span>{option.label}</span>
-                </button>
-              )
-            })}
-          </div>
-        )}
+        <div className="flex shrink-0 flex-wrap items-center justify-center gap-2.5">
+          {mode === 'color' && (
+            <div className="flex items-center gap-1.5 rounded-full border-2 border-white/90 bg-white/85 px-3 py-1.5 shadow-md backdrop-blur-xs">
+              {COLOR_COUNT_OPTIONS.map((option) => {
+                const isSelected = colorCount === option.count
+                return (
+                  <button
+                    key={option.count}
+                    type="button"
+                    onClick={() => onSelectColorCount(option.count)}
+                    className={`flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 py-1 text-sm font-black transition active:scale-95 sm:text-base ${
+                      isSelected
+                        ? 'border-sky-600 bg-sky-500 text-white shadow-sm'
+                        : 'border-sky-200 bg-white text-sky-900 hover:bg-sky-50'
+                    }`}
+                  >
+                    <span className="flex items-center -space-x-1" aria-hidden="true">
+                      {option.swatches.map((hex) => (
+                        <span
+                          key={hex}
+                          className="inline-block h-3 w-3 rounded-full border border-white"
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </span>
+                    <span>{option.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
 
-        {gameState === 'playing' && (
-          <button
-            type="button"
-            onClick={onRequestHint}
-            className="flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-amber-200 bg-amber-400 px-3.5 py-1.5 text-xs font-black text-white shadow-[0_4px_0_#d97706] transition hover:brightness-105 active:translate-y-0.5 active:scale-95 sm:text-sm"
-          >
-            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white" aria-hidden="true">
-              <path d="M9 21h6v-1H9v1zm3-19C8.1 2 5 5.1 5 9c0 2.4 1.2 4.5 3 5.7V17c0 .6.4 1 1 1h6c.6 0 1-.4 1-1v-2.3c1.8-1.3 3-3.4 3-5.7 0-3.9-3.1-7-7-7z" />
-            </svg>
-            <span>Kata Kunci</span>
-          </button>
-        )}
+          {gameState === 'playing' && (
+            <button
+              type="button"
+              onClick={onRequestHint}
+              className="flex cursor-pointer items-center gap-2 rounded-full border-2 border-amber-200 bg-amber-400 px-4 py-2 text-sm font-black whitespace-nowrap text-white shadow-[0_4px_0_#d97706] transition hover:brightness-105 active:translate-y-0.5 active:scale-95 sm:px-5 sm:py-2.5 sm:text-base xl:text-lg"
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5 fill-white" aria-hidden="true">
+                <path d="M9 21h6v-1H9v1zm3-19C8.1 2 5 5.1 5 9c0 2.4 1.2 4.5 3 5.7V17c0 .6.4 1 1 1h6c.6 0 1-.4 1-1v-2.3c1.8-1.3 3-3.4 3-5.7 0-3.9-3.1-7-7-7z" />
+              </svg>
+              <span>Kata Kunci</span>
+            </button>
+          )}
 
-        {currentStreak >= 2 && (
-          <div className="animate-speech-pop bubble-btn bubble-btn--sun pointer-events-none inline-flex items-center gap-1.5 px-4 py-1.5 text-base font-black">
-            <svg viewBox="0 0 24 24" className="h-5 w-5 fill-white" aria-hidden="true">
-              <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
-            </svg>
-            <span>{currentStreak}x Beruntun!</span>
-          </div>
-        )}
+          {currentStreak >= 2 && (
+            <div className="animate-speech-pop bubble-btn bubble-btn--sun pointer-events-none inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-black whitespace-nowrap sm:text-base">
+              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white sm:h-5 sm:w-5" aria-hidden="true">
+                <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
+              </svg>
+              <span>{currentStreak}x Beruntun!</span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Banner Kata Kunci Otomatis atau Saat Diminta */}

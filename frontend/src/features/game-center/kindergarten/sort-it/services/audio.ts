@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { getVoiceClipUrl } from '../data/voiceManifest'
+import { getVoiceClipUrls } from '../data/voiceManifest'
+
+const BGM_FIXED_GAIN = 0.62
 
 export interface AudioCueSpec {
   id: string
@@ -30,6 +32,7 @@ class GameAudioService {
   private speechWatchdog: ReturnType<typeof setTimeout> | null = null
   private bgmTimer: ReturnType<typeof setInterval> | null = null
   private bgmStep = 0
+  private nextBgmTime = 0
   private bgmGain: GainNode | null = null
   private activeSpeechDone: Promise<void> = Promise.resolve()
   private resolveActiveSpeech: (() => void) | null = null
@@ -37,11 +40,19 @@ class GameAudioService {
   private activeUtterance: SpeechSynthesisUtterance | null = null
   private voiceBufferCache = new Map<string, AudioBuffer>()
   private inflightVoiceLoads = new Map<string, Promise<AudioBuffer | null>>()
-  private activeVoiceSource: AudioBufferSourceNode | null = null
+  private activeVoiceSources: AudioBufferSourceNode[] = []
   private coreVoicePreloaded = false
 
   constructor() {
     if (typeof window === 'undefined') return
+
+    // Hentikan loop audio lama saat hot-reload atau remount agar lagu tidak bertumpuk ganda
+    const audioHost = globalThis as { __sortItAudioStopPrevious?: () => void }
+    audioHost.__sortItAudioStopPrevious?.()
+    audioHost.__sortItAudioStopPrevious = () => {
+      this.stopBgmLoop()
+      this.stopSpeech()
+    }
 
     // Hangatkan AudioContext sejak pointerdown/keydown pertama sebelum event click berjalan
     const preUnlock = (): void => {
@@ -114,7 +125,7 @@ class GameAudioService {
   private initBgmChannel(ctx: AudioContext): void {
     try {
       const g = ctx.createGain()
-      g.gain.setValueAtTime(this.muted ? 0 : 0.24, ctx.currentTime)
+      g.gain.setValueAtTime(this.muted ? 0 : BGM_FIXED_GAIN, ctx.currentTime)
       g.connect(ctx.destination)
       this.bgmGain = g
     } catch {
@@ -122,12 +133,11 @@ class GameAudioService {
     }
   }
 
-  private duckBgm(ducked: boolean): void {
+  private duckBgm(_ducked: boolean): void {
+    // Jaga volume musik latar tetap konstan (tidak naik-turun selama bermain)
     if (!this.ctx || !this.bgmGain || this.muted) return
     try {
-      const now = this.ctx.currentTime
-      this.bgmGain.gain.cancelScheduledValues(now)
-      this.bgmGain.gain.setTargetAtTime(ducked ? 0.055 : 0.22, now, 0.08)
+      this.bgmGain.gain.setValueAtTime(BGM_FIXED_GAIN, this.ctx.currentTime)
     } catch {
       // Abaikan
     }
@@ -213,8 +223,9 @@ class GameAudioService {
 
   private startBgmLoop(): void {
     if (typeof window === 'undefined' || this.bgmTimer || this.muted) return
+    this.nextBgmTime = 0
 
-    // Lagu marimba anak-anak yang riang (~122 BPM, 32 langkah bernapas & memantul)
+    // Lagu marimba anak-anak yang riang (~122 BPM, 32 langkah presisi via look-ahead Web Audio)
     const melody = [
       523.25, 659.25, 783.99, 0, 880.0, 783.99, 659.25, 0,
       698.46, 880.0, 783.99, 659.25, 587.33, 659.25, 523.25, 0,
@@ -228,26 +239,40 @@ class GameAudioService {
       196.0, 0, 246.94, 0, 261.63, 0, 196.0, 0,
     ]
 
+    const stepDurationSec = 0.245
     this.bgmTimer = setInterval(() => {
-      if (this.muted || !this.unlocked || (typeof document !== 'undefined' && document.hidden)) return
+      if (this.muted || !this.unlocked || (typeof document !== 'undefined' && document.hidden)) {
+        this.nextBgmTime = 0
+        return
+      }
       const ctx = this.ensureContext()
       if (!ctx || ctx.state !== 'running' || !this.bgmGain) return
 
-      const step = this.bgmStep % melody.length
-      this.bgmStep += 1
+      const now = ctx.currentTime
+      if (this.nextBgmTime < now - 0.05) {
+        this.nextBgmTime = now + 0.04
+      }
 
-      const note = melody[step]
-      if (note > 0) {
-        this.playMarimba(ctx, this.bgmGain, note, 0, 0.085, 0.22)
+      while (this.nextBgmTime < now + 0.16) {
+        const delay = Math.max(0, this.nextBgmTime - now)
+        const step = this.bgmStep % melody.length
+        this.bgmStep += 1
+
+        const note = melody[step]
+        if (note > 0) {
+          this.playMarimba(ctx, this.bgmGain, note, delay, 0.13, 0.22)
+        }
+        const bassNote = bass[step]
+        if (bassNote > 0) {
+          this.playMarimba(ctx, this.bgmGain, bassNote, delay, 0.095, 0.26)
+        }
+        if (step % 2 === 1) {
+          this.playShaker(ctx, this.bgmGain, delay, 0.035)
+        }
+
+        this.nextBgmTime += stepDurationSec
       }
-      const bassNote = bass[step]
-      if (bassNote > 0) {
-        this.playMarimba(ctx, this.bgmGain, bassNote, 0, 0.06, 0.26)
-      }
-      if (step % 2 === 1) {
-        this.playShaker(ctx, this.bgmGain, 0, 0.024)
-      }
-    }, 245)
+    }, 60)
   }
 
   private stopBgmLoop(): void {
@@ -255,6 +280,12 @@ class GameAudioService {
       clearInterval(this.bgmTimer)
       this.bgmTimer = null
     }
+    this.nextBgmTime = 0
+  }
+
+  public stopAll(): void {
+    this.stopBgmLoop()
+    this.stopSpeech()
   }
 
   private warmSpeechEngine(): void {
@@ -369,23 +400,63 @@ class GameAudioService {
     const ctx = this.ensureContext()
     if (!ctx) return
     for (const raw of texts) {
-      const url = getVoiceClipUrl(raw)
-      if (url && !this.voiceBufferCache.has(url)) {
-        void this.loadVoiceBuffer(url)
+      const urls = getVoiceClipUrls(raw)
+      if (!urls) continue
+      for (const url of urls) {
+        if (!this.voiceBufferCache.has(url)) {
+          void this.loadVoiceBuffer(url)
+        }
       }
     }
   }
 
   private stopVoiceSource(): void {
-    if (!this.activeVoiceSource) return
-    try {
-      this.activeVoiceSource.onended = null
-      this.activeVoiceSource.stop()
-      this.activeVoiceSource.disconnect()
-    } catch {
-      // Abaikan jika source sudah berhenti
+    if (this.activeVoiceSources.length === 0) return
+    for (const src of this.activeVoiceSources) {
+      try {
+        src.onended = null
+        src.stop()
+        src.disconnect()
+      } catch {
+        // Abaikan jika source sudah berhenti
+      }
     }
-    this.activeVoiceSource = null
+    this.activeVoiceSources = []
+  }
+
+  private getTrimmedSpeechRange(buffer: AudioBuffer): { offsetSec: number; durationSec: number } {
+    const sampleRate = buffer.sampleRate
+    const length = buffer.length
+    const channelCount = buffer.numberOfChannels
+    if (length === 0 || channelCount === 0) {
+      return { offsetSec: 0, durationSec: buffer.duration }
+    }
+
+    const threshold = 0.014
+    let startSample = 0
+    let endSample = length - 1
+
+    outerStart: for (let i = 0; i < length; i += 16) {
+      for (let c = 0; c < channelCount; c += 1) {
+        if (Math.abs(buffer.getChannelData(c)[i]) > threshold) {
+          startSample = Math.max(0, i - Math.floor(sampleRate * 0.02))
+          break outerStart
+        }
+      }
+    }
+
+    outerEnd: for (let i = length - 1; i >= startSample; i -= 16) {
+      for (let c = 0; c < channelCount; c += 1) {
+        if (Math.abs(buffer.getChannelData(c)[i]) > threshold) {
+          endSample = Math.min(length - 1, i + Math.floor(sampleRate * 0.03))
+          break outerEnd
+        }
+      }
+    }
+
+    const offsetSec = startSample / sampleRate
+    const durationSec = Math.max(0.08, (endSample - startSample) / sampleRate)
+    return { offsetSec, durationSec }
   }
 
   public toggleMute(): boolean {
@@ -399,7 +470,7 @@ class GameAudioService {
       }
     } else {
       if (this.ctx && this.bgmGain) {
-        this.bgmGain.gain.setValueAtTime(0.24, this.ctx.currentTime)
+        this.bgmGain.gain.setValueAtTime(BGM_FIXED_GAIN, this.ctx.currentTime)
       }
       this.startBgmLoop()
     }
@@ -488,8 +559,8 @@ class GameAudioService {
     }
 
     // Prioritaskan klip suara MP3 ter-decode di Web Audio agar langsung bunyi (0 ms delay!)
-    const clipUrl = getVoiceClipUrl(text)
-    if (clipUrl) {
+    const clipUrls = getVoiceClipUrls(text)
+    if (clipUrls && clipUrls.length > 0) {
       const ctx = this.ensureContext()
       if (ctx) {
         if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -498,8 +569,8 @@ class GameAudioService {
           }
         }
 
-        const playDecoded = (buffer: AudioBuffer): void => {
-          if (currentSeq !== this.speechSequence || this.muted) {
+        const playDecodedList = (buffers: AudioBuffer[]): void => {
+          if (currentSeq !== this.speechSequence || this.muted || buffers.length === 0) {
             finishIfCurrent()
             return
           }
@@ -509,22 +580,48 @@ class GameAudioService {
               return
             }
             this.duckBgm(true)
-            const source = ctx.createBufferSource()
-            const voiceGain = ctx.createGain()
-            source.buffer = buffer
-            source.playbackRate.value = 1.14
-            voiceGain.gain.setValueAtTime(1.24, ctx.currentTime)
-            source.connect(voiceGain)
-            voiceGain.connect(ctx.destination)
-            this.activeVoiceSource = source
-            this.speechWatchdog = setTimeout(finishIfCurrent, Math.ceil(buffer.duration * 1000) + 600)
-            source.onended = () => {
-              if (this.activeVoiceSource === source) {
-                this.activeVoiceSource = null
+            const playbackRate = 1.14
+            const gapSec = 0.075
+            let cursorTime = ctx.currentTime
+            let totalDurationSec = 0
+            const sources: AudioBufferSourceNode[] = []
+
+            buffers.forEach((buffer, idx) => {
+              const trim =
+                buffers.length > 1
+                  ? this.getTrimmedSpeechRange(buffer)
+                  : { offsetSec: 0, durationSec: buffer.duration }
+              const source = ctx.createBufferSource()
+              const voiceGain = ctx.createGain()
+              source.buffer = buffer
+              source.playbackRate.value = playbackRate
+              voiceGain.gain.setValueAtTime(1.24, cursorTime)
+              source.connect(voiceGain)
+              voiceGain.connect(ctx.destination)
+
+              const scaledDuration = trim.durationSec / playbackRate
+              source.start(cursorTime, trim.offsetSec, trim.durationSec)
+              sources.push(source)
+
+              if (idx === buffers.length - 1) {
+                source.onended = () => {
+                  if (this.activeVoiceSources[this.activeVoiceSources.length - 1] === source) {
+                    this.activeVoiceSources = []
+                  }
+                  finishIfCurrent()
+                }
               }
-              finishIfCurrent()
-            }
-            source.start(0)
+
+              const advance = scaledDuration + (idx < buffers.length - 1 ? gapSec : 0)
+              cursorTime += advance
+              totalDurationSec += advance
+            })
+
+            this.activeVoiceSources = sources
+            this.speechWatchdog = setTimeout(
+              finishIfCurrent,
+              Math.ceil(totalDurationSec * 1000) + 600
+            )
           }
 
           if (ctx.state === 'suspended') {
@@ -534,17 +631,21 @@ class GameAudioService {
           }
         }
 
-        const cached = this.voiceBufferCache.get(clipUrl)
-        if (cached) {
-          playDecoded(cached)
+        const cachedBuffers = clipUrls.map((url) => this.voiceBufferCache.get(url))
+        if (cachedBuffers.every((b): b is AudioBuffer => Boolean(b))) {
+          playDecodedList(cachedBuffers)
         } else {
-          this.speechWatchdog = setTimeout(finishIfCurrent, 6500)
-          void this.loadVoiceBuffer(clipUrl).then((buffer) => {
-            if (currentSeq !== this.speechSequence || this.muted || !buffer) {
+          this.speechWatchdog = setTimeout(finishIfCurrent, 7500)
+          void Promise.all(clipUrls.map((url) => this.loadVoiceBuffer(url))).then((loaded) => {
+            if (currentSeq !== this.speechSequence || this.muted) {
               finishIfCurrent()
               return
             }
-            playDecoded(buffer)
+            if (loaded.some((b) => !b)) {
+              finishIfCurrent()
+              return
+            }
+            playDecodedList(loaded as AudioBuffer[])
           })
         }
         return
@@ -702,18 +803,16 @@ class GameAudioService {
     })
   }
 
-  public playCorrect(streak = 1): void {
+  public playCorrect(_streak = 1): void {
     this.unlock()
-    const semitoneBoost = Math.min(streak - 1, 4)
-    const ratio = Math.pow(1.059463, semitoneBoost)
-    // Efek kemenangan ceria ala game anak: ketukan marimba naik + akord lonceng bintang berkilau
+    // Nada dan volume efek kemenangan selalu konsisten (tidak makin tinggi/nyaring saat beruntun)
     this.withReadyAudio((ctx) => {
-      this.playMarimba(ctx, ctx.destination, 523.25 * ratio, 0, 0.16, 0.16)
-      this.playMarimba(ctx, ctx.destination, 659.25 * ratio, 0.05, 0.16, 0.16)
-      this.playMarimba(ctx, ctx.destination, 783.99 * ratio, 0.1, 0.17, 0.18)
-      this.playBell(ctx, ctx.destination, 1046.5 * ratio, 0.14, 0.19, 0.42)
-      this.playBell(ctx, ctx.destination, 1318.51 * ratio, 0.16, 0.12, 0.4)
-      this.playBell(ctx, ctx.destination, 1567.98 * ratio, 0.18, 0.1, 0.38)
+      this.playMarimba(ctx, ctx.destination, 523.25, 0, 0.16, 0.16)
+      this.playMarimba(ctx, ctx.destination, 659.25, 0.05, 0.16, 0.16)
+      this.playMarimba(ctx, ctx.destination, 783.99, 0.1, 0.17, 0.18)
+      this.playBell(ctx, ctx.destination, 1046.5, 0.14, 0.19, 0.42)
+      this.playBell(ctx, ctx.destination, 1318.51, 0.16, 0.12, 0.4)
+      this.playBell(ctx, ctx.destination, 1567.98, 0.18, 0.1, 0.38)
       this.playShaker(ctx, ctx.destination, 0.14, 0.05)
     })
   }

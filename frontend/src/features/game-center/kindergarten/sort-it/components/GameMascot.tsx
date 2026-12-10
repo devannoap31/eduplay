@@ -24,10 +24,10 @@ export const GameMascot: React.FC<GameMascotProps> = ({
 
   const sizeClass =
     size === 'sm'
-      ? 'h-28 w-28 sm:h-34 sm:w-34'
+      ? 'h-32 w-32 sm:h-38 sm:w-38 xl:h-42 xl:w-42'
       : size === 'lg'
-        ? 'h-48 w-48 sm:h-58 sm:w-58'
-        : 'h-38 w-38 sm:h-44 sm:w-44'
+        ? 'h-52 w-52 sm:h-62 sm:w-62'
+        : 'h-42 w-42 sm:h-48 sm:w-48 xl:h-52 xl:w-52'
 
   // 5 gaya selebrasi ceria (selalu menghadap depan):
   // 0 = Lompat tinggi, 1 = Putar 360° tampak depan, 2 = Condong kanan-kiri + lompat,
@@ -284,7 +284,7 @@ export const GameMascot: React.FC<GameMascotProps> = ({
   )
 
   return (
-    <div className="flex items-center gap-3 pt-2.5 sm:gap-4 sm:pt-3">
+    <div className="flex min-w-0 items-center gap-3 pt-2.5 sm:gap-4 sm:pt-3">
       <button
         type="button"
         className={`bimo-3d-viewport relative shrink-0 cursor-pointer rounded-full focus:outline-none active:scale-95 ${sizeClass}`}
@@ -305,10 +305,14 @@ export const GameMascot: React.FC<GameMascotProps> = ({
       {showBubble && message && (
         <div
           key={message}
-          className="animate-speech-pop ocean-panel relative max-w-xl rounded-[28px] px-5 py-3"
+          className="animate-speech-pop ocean-panel relative min-w-0 max-w-xl rounded-[28px] px-4 py-2.5 sm:px-5 sm:py-3"
         >
-          <div className="flex items-center gap-3">
-            <p className="text-lg leading-snug font-extrabold text-sky-950 sm:text-xl lg:text-2xl">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <p
+              className={`leading-snug font-extrabold text-sky-950 ${
+                size === 'sm' ? 'text-base sm:text-xl' : 'text-lg sm:text-xl lg:text-2xl'
+              }`}
+            >
               {message}
             </p>
             <BubbleButton

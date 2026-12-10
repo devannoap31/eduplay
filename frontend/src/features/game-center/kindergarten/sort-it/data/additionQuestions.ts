@@ -1,0 +1,155 @@
+import appleGreenImg from '../assets/fruits/apple-green.webp'
+import appleRedImg from '../assets/fruits/apple-red.webp'
+import avocadoImg from '../assets/fruits/avocado.webp'
+import bananaImg from '../assets/fruits/banana.webp'
+import cherryImg from '../assets/fruits/cherry.webp'
+import grapePurpleImg from '../assets/fruits/grape-purple.webp'
+import mangoImg from '../assets/fruits/mango.webp'
+import orangeImg from '../assets/fruits/orange.webp'
+import pineappleImg from '../assets/fruits/pineapple.webp'
+import strawberryImg from '../assets/fruits/strawberry.webp'
+import type { AdditionQuestion, AdditionRangeOption, ObjectVariant, SortColor } from '../types'
+import { shuffleArray } from './gameLevels'
+
+export interface AdditionRangeConfig {
+  range: AdditionRangeOption
+  label: string
+  shortLabel: string
+  maxSum: number
+}
+
+export const ADDITION_RANGE_OPTIONS: AdditionRangeConfig[] = [
+  { range: '1-5', label: 'Angka 1–5', shortLabel: '1–5', maxSum: 5 },
+  { range: '1-10', label: 'Angka 1–10', shortLabel: '1–10', maxSum: 10 },
+]
+
+interface AdditionFruitMeta {
+  name: string
+  variant: ObjectVariant
+  color: SortColor
+  imageSrc: string
+}
+
+const ADDITION_FRUITS: AdditionFruitMeta[] = [
+  { name: 'Apel', variant: 'apple', color: 'red', imageSrc: appleRedImg },
+  { name: 'Apel Hijau', variant: 'apple', color: 'green', imageSrc: appleGreenImg },
+  { name: 'Pisang', variant: 'banana', color: 'yellow', imageSrc: bananaImg },
+  { name: 'Jeruk', variant: 'orange', color: 'orange', imageSrc: orangeImg },
+  { name: 'Stroberi', variant: 'strawberry', color: 'red', imageSrc: strawberryImg },
+  { name: 'Mangga', variant: 'mango', color: 'orange', imageSrc: mangoImg },
+  { name: 'Ceri', variant: 'cherry', color: 'red', imageSrc: cherryImg },
+  { name: 'Anggur', variant: 'grape', color: 'purple', imageSrc: grapePurpleImg },
+  { name: 'Nanas', variant: 'pineapple', color: 'yellow', imageSrc: pineappleImg },
+  { name: 'Alpukat', variant: 'avocado', color: 'green', imageSrc: avocadoImg },
+]
+
+const PRAISE_WORDS = ['Hore', 'Hebat', 'Pintar', 'Asyik', 'Keren']
+
+interface NumberPair {
+  leftCount: number
+  rightCount: number
+  answer: number
+}
+
+function getPairsForRange(range: AdditionRangeOption): NumberPair[] {
+  const maxSum = range === '1-5' ? 5 : 10
+  const pairs: NumberPair[] = []
+  for (let leftCount = 1; leftCount < maxSum; leftCount += 1) {
+    for (let rightCount = 1; rightCount <= maxSum - leftCount; rightCount += 1) {
+      pairs.push({
+        leftCount,
+        rightCount,
+        answer: leftCount + rightCount,
+      })
+    }
+  }
+  return pairs
+}
+
+function buildAnswerChoices(answer: number, range: AdditionRangeOption): number[] {
+  const maxNum = range === '1-5' ? 5 : 10
+  const chosen = new Set<number>([answer])
+  const nearbyOffsets = shuffleArray([-2, -1, 1, 2, -3, 3])
+  for (const offset of nearbyOffsets) {
+    if (chosen.size >= 4) break
+    const candidate = answer + offset
+    if (candidate >= 1 && candidate <= maxNum) {
+      chosen.add(candidate)
+    }
+  }
+  const allNumbers = Array.from({ length: maxNum }, (_, idx) => idx + 1)
+  for (const num of shuffleArray(allNumbers)) {
+    if (chosen.size >= 4) break
+    chosen.add(num)
+  }
+  return shuffleArray(Array.from(chosen))
+}
+
+export function getAdditionSignature(question: Pick<AdditionQuestion, 'fruitName' | 'leftCount' | 'rightCount'>): string {
+  return `${question.fruitName}:${question.leftCount}+${question.rightCount}`
+}
+
+export function createNextAdditionQuestion(
+  range: AdditionRangeOption,
+  recentSignatures: readonly string[] = [],
+  lastFruitName?: string
+): AdditionQuestion {
+  const allPairs = getPairsForRange(range)
+  const recentSet = new Set(recentSignatures)
+  const lastSignature = recentSignatures[recentSignatures.length - 1]
+  const lastPairToken = lastSignature ? lastSignature.split(':')[1] : undefined
+
+  // Acak pasangan angka dan buah secara merata tanpa mengulang soal/buah yang baru saja keluar
+  const candidateFruits = shuffleArray(
+    lastFruitName
+      ? ADDITION_FRUITS.filter((f) => f.name !== lastFruitName)
+      : ADDITION_FRUITS
+  )
+  const candidatePairs = shuffleArray(
+    allPairs.filter((p) => `${p.leftCount}+${p.rightCount}` !== lastPairToken)
+  )
+
+  let pickedFruit = candidateFruits[0] ?? ADDITION_FRUITS[0]
+  let pickedPair = candidatePairs[0] ?? allPairs[0]
+
+  outer: for (const pair of candidatePairs) {
+    for (const fruit of candidateFruits) {
+      const sig = `${fruit.name}:${pair.leftCount}+${pair.rightCount}`
+      if (!recentSet.has(sig)) {
+        pickedPair = pair
+        pickedFruit = fruit
+        break outer
+      }
+    }
+  }
+
+  const praise = PRAISE_WORDS[Math.floor(Math.random() * PRAISE_WORDS.length)]
+  const { leftCount, rightCount, answer } = pickedPair
+
+  return {
+    id: `add-${range}-${leftCount}-${rightCount}-${pickedFruit.variant}-${Math.random().toString(36).slice(2, 7)}`,
+    leftCount,
+    rightCount,
+    answer,
+    choices: buildAnswerChoices(answer, range),
+    fruitName: pickedFruit.name,
+    fruitVariant: pickedFruit.variant,
+    fruitColor: pickedFruit.color,
+    fruitImageSrc: pickedFruit.imageSrc,
+    displaySentence: `${leftCount} ${pickedFruit.name} + ${rightCount} ${pickedFruit.name} = ${answer}!`,
+    spokenQuestion: `Ayo hitung ${pickedFruit.name}! Berapa ${leftCount} ditambah ${rightCount}?`,
+    spokenCorrect: `${praise}! ${leftCount} ditambah ${rightCount} sama dengan ${answer}!`,
+    praiseLabel: `${praise}!`,
+    hint: `Hitung semua ${pickedFruit.name}! ${leftCount} ditambah ${rightCount} sama dengan ${answer}!`,
+    answered: false,
+  }
+}
+
+export function getAdditionQuestionVoiceTexts(question: AdditionQuestion): string[] {
+  return [
+    question.spokenQuestion,
+    question.spokenCorrect,
+    `Kata kunci: ${question.hint}`,
+    `Ups, coba hitung ${question.fruitName}-nya lagi pelan-pelan ya!`,
+  ]
+}
