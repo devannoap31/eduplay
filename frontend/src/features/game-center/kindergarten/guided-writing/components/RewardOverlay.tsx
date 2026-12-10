@@ -5,6 +5,7 @@ import { GUIDED_WRITING_ASSETS, getStudentAvatarUrl } from '../assets';
 import { audioManager } from '../audio/AudioManager';
 import { FULL_STAR_ARC_LAYOUT, REWARD_CONFIG } from '../constants';
 import { Student } from '../types';
+import { useStagePortalContainer } from '../utils/stagePortalContext';
 
 interface RewardOverlayProps {
   student: Student;
@@ -21,6 +22,7 @@ export const RewardOverlay: React.FC<RewardOverlayProps> = ({
 }) => {
   const [visibleStars, setVisibleStars] = useState(0);
   const [showNextButton, setShowNextButton] = useState(false);
+  const portalTarget = useStagePortalContainer();
   const avatarUrl = getStudentAvatarUrl(student.id, student.gender);
 
   useEffect(() => {
@@ -164,6 +166,6 @@ export const RewardOverlay: React.FC<RewardOverlayProps> = ({
         </div>
       </div>
     </div>,
-    document.body,
+    portalTarget,
   );
 };

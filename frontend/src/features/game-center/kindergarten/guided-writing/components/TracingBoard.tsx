@@ -740,8 +740,12 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
         onContextMenu={(e) => e.preventDefault()}
         className="relative select-none"
         style={{
-          width: compact ? 'clamp(270px, min(42vw, 58vh), 545px)' : 'clamp(420px, 70vh, 700px)',
-          height: compact ? 'clamp(270px, min(42vw, 58vh), 545px)' : 'clamp(420px, 70vh, 700px)',
+          width: compact
+            ? 'clamp(270px, min(calc(var(--gw-stage-w, 100vw) * 0.42), calc(var(--gw-stage-h, 100vh) * 0.58)), 545px)'
+            : 'clamp(420px, calc(var(--gw-stage-h, 100vh) * 0.70), 700px)',
+          height: compact
+            ? 'clamp(270px, min(calc(var(--gw-stage-w, 100vw) * 0.42), calc(var(--gw-stage-h, 100vh) * 0.58)), 545px)'
+            : 'clamp(420px, calc(var(--gw-stage-h, 100vh) * 0.70), 700px)',
           touchAction: 'none',
           userSelect: 'none',
         }}

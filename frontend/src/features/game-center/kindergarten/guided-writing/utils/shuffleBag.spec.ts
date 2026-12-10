@@ -24,6 +24,7 @@ import {
   stampSmoothJellyBrush,
 } from './guidedTracingEngine';
 import { studentService } from '../services/studentService';
+import { DESIGN_MIN_HEIGHT, DESIGN_MIN_WIDTH, computeStageMetrics } from './stagePortalContext';
 import { Student } from '../types';
 
 describe('GuidedWriting shuffleBag & assets', () => {
@@ -352,5 +353,27 @@ describe('GuidedWriting shuffleBag & assets', () => {
     expect(dhad.strokes[0].points[1].x).toBeGreaterThan(dhad.strokes[0].points[0].x);
     expect(dhad.strokes[0].points[1].y).toBeGreaterThan(dhad.strokes[0].points[0].y);
     expect(dhad.dots).toHaveLength(1);
+  });
+
+  it('scales GameStage proportionally on compact IFP/browser screens so nothing clips', () => {
+    const fhd = computeStageMetrics(1920, 1080);
+    expect(fhd.scale).toBe(1);
+    expect(fhd.width).toBe(1920);
+    expect(fhd.height).toBe(1080);
+
+    const compactIfp = computeStageMetrics(1024, 490);
+    expect(compactIfp.scale).toBeLessThan(1);
+    expect(compactIfp.width).toBeGreaterThanOrEqual(DESIGN_MIN_WIDTH);
+    expect(compactIfp.height).toBeGreaterThanOrEqual(DESIGN_MIN_HEIGHT);
+
+    const hdLaptop = computeStageMetrics(1280, 720);
+    expect(hdLaptop.scale).toBeCloseTo(720 / DESIGN_MIN_HEIGHT, 4);
+    expect(hdLaptop.width).toBeGreaterThanOrEqual(DESIGN_MIN_WIDTH);
+    expect(hdLaptop.height).toBeGreaterThanOrEqual(DESIGN_MIN_HEIGHT);
+
+    const portraitTablet = computeStageMetrics(768, 1024);
+    expect(portraitTablet.scale).toBeCloseTo(768 / DESIGN_MIN_WIDTH, 4);
+    expect(portraitTablet.width).toBeGreaterThanOrEqual(DESIGN_MIN_WIDTH);
+    expect(portraitTablet.height).toBeGreaterThanOrEqual(DESIGN_MIN_HEIGHT);
   });
 });

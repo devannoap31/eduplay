@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { GUIDED_WRITING_ASSETS } from '../assets';
 import { GuidedWritingSettings } from '../types';
+import { useStagePortalContainer } from '../utils/stagePortalContext';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -18,6 +19,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onGoToMenu,
   onUpdateSettings,
 }) => {
+  const portalTarget = useStagePortalContainer();
+
   if (!isOpen) return null;
 
   const { close, btnMusic, btnPlay } = GUIDED_WRITING_ASSETS.icons;
@@ -102,6 +105,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </button>
       </div>
     </div>,
-    document.body,
+    portalTarget,
   );
 };

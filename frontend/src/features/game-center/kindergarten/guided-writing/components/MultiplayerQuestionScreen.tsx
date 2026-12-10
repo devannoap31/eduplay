@@ -5,6 +5,7 @@ import { GUIDED_WRITING_ASSETS, getStudentAvatarUrl, getTracingAssetEntry } from
 import { audioManager } from '../audio/AudioManager';
 import { FULL_STAR_ARC_LAYOUT, HALF_STAR_ARC_LAYOUT, REWARD_CONFIG } from '../constants';
 import { GuidedWritingMode, NumberAssetEntry, Student, TracingMetrics } from '../types';
+import { useStagePortalContainer } from '../utils/stagePortalContext';
 import { TracingBoard } from './TracingBoard';
 
 export interface MultiplayerPlayerSlot {
@@ -343,6 +344,7 @@ export const MultiplayerQuestionScreen: React.FC<MultiplayerQuestionScreenProps>
   const [visibleStars, setVisibleStars] = useState<[number, number]>([0, 0]);
   const [bothVisibleStars, setBothVisibleStars] = useState(0);
   const [showCenterNext, setShowCenterNext] = useState(false);
+  const portalTarget = useStagePortalContainer();
 
   const leftDone = finishedSides[0];
   const rightDone = finishedSides[1];
@@ -601,7 +603,7 @@ export const MultiplayerQuestionScreen: React.FC<MultiplayerQuestionScreenProps>
               </div>
             </div>
           </div>,
-          document.body,
+          portalTarget,
         )}
     </div>
   );

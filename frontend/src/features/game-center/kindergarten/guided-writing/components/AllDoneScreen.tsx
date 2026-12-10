@@ -36,9 +36,9 @@ export const AllDoneScreen: React.FC<AllDoneScreenProps> = ({
   }, []);
 
   return (
-    <div className="gw-screen-enter flex min-h-0 flex-1 w-full flex-col items-center justify-center px-6 py-6">
+    <div className="gw-screen-enter flex min-h-0 flex-1 w-full flex-col items-center justify-center px-6 py-4">
       <div
-        className="gw-modal-pop relative flex w-full max-w-[780px] flex-col items-center rounded-[46px] border-3 border-white/85 bg-gradient-to-b from-white/52 via-sky-100/28 to-cyan-200/38 px-8 py-7 text-center backdrop-blur-md lg:px-14 lg:py-9"
+        className="gw-modal-pop relative flex w-full max-w-[760px] flex-col items-center rounded-[44px] border-3 border-white/85 bg-gradient-to-b from-white/52 via-sky-100/28 to-cyan-200/38 px-8 py-5 text-center backdrop-blur-md lg:px-12 lg:py-6"
         style={{
           boxShadow:
             'inset 0 12px 28px rgba(255,255,255,0.88), inset 0 -10px 24px rgba(56,189,248,0.34), 0 24px 52px rgba(8,47,73,0.34)',
@@ -65,7 +65,7 @@ export const AllDoneScreen: React.FC<AllDoneScreenProps> = ({
         </div>
 
         {/* 5 Bintang Kemenangan Melengkung dengan Sorot Cahaya Emas */}
-        <div className="relative z-10 mt-1 mb-3 flex items-center justify-center pb-3 -space-x-10 lg:-space-x-14 xl:-space-x-16">
+        <div className="relative z-10 mt-1 mb-2 flex items-center justify-center pb-2 -space-x-10 lg:-space-x-14 xl:-space-x-16">
           <span
             aria-hidden="true"
             className="pointer-events-none absolute h-24 w-64 rounded-full bg-amber-300/35 blur-2xl lg:h-32 lg:w-88"
@@ -102,7 +102,7 @@ export const AllDoneScreen: React.FC<AllDoneScreenProps> = ({
           Semua murid sudah maju!
         </h2>
 
-        <div className="relative z-10 mb-6 inline-flex items-center gap-2 rounded-full border-2 border-white/90 bg-white/94 px-6 py-2 text-base font-bold text-indigo-950 shadow-md lg:text-xl">
+        <div className="relative z-10 mb-4 inline-flex items-center gap-2 rounded-full border-2 border-white/90 bg-white/94 px-6 py-2 text-base font-bold text-indigo-950 shadow-md lg:text-xl">
           <Sparkles className="h-5 w-5 shrink-0 text-amber-500" />
           <span>
             Hebat! Seluruh {totalStudents} murid{className ? ` di ${className}` : ''} telah
