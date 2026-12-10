@@ -84,7 +84,7 @@ function measureLocalHalfWidth(
       minHalfDiameter = halfDiameter;
     }
   }
-  return Math.max(36, Math.min(maxSearchPx, Math.round(minHalfDiameter + 12)));
+  return Math.max(30, Math.min(maxSearchPx, Math.round(minHalfDiameter + 8)));
 }
 
 export function densifyPolyline(points: readonly PathPoint[], boardSize: number): {
@@ -540,9 +540,10 @@ export function stampSmoothJellyBrush(
     const smp = samples[i];
     const localR = Math.min(brushRadiusPx, smp.halfWidthPx ?? brushRadiusPx);
     const rSq = localR * localR;
-    const coreCrossingRSq = localR * 0.65 * (localR * 0.65);
+    const coreCrossingRSq = localR * 0.42 * (localR * 0.42);
     const junctionRSq = localR * 0.72 * (localR * 0.72);
     const innerCoreR = Math.max(1, localR - featherPx);
+    const forwardTAllowance = Math.min(0.06, (localR * 0.45) / Math.max(1, step.totalLengthPx));
 
     const minX = Math.max(0, Math.floor(smp.x - localR));
     const maxX = Math.min(boardSize - 1, Math.ceil(smp.x + localR));
@@ -569,7 +570,9 @@ export function stampSmoothJellyBrush(
         if (owner === stepIdx) {
           // Cegah kebocoran ke segmen garis jauh di depan (seperti Mim bawah atau Shad atas),
           // namun biarkan inti pusat sentuhan (coreCrossingRSq) mulus di persilangan sendiri dan ujung lingkaran tetap bulat
-          if (compiled.pixelOwnerT[pixelIdx] > smp.t + 0.12 && dSq > coreCrossingRSq) continue;
+          if (compiled.pixelOwnerT[pixelIdx] > smp.t + forwardTAllowance && dSq > coreCrossingRSq) {
+            continue;
+          }
         } else if (dSq > junctionRSq) {
           continue;
         }

@@ -77,32 +77,29 @@
 
 @keyframes gw-final-zoom-pulse {
   0% {
-    opacity: 0.96;
-    transform: scale(1.04);
+    opacity: 0.98;
+    transform: scale(1.02);
   }
 
-  18% {
+  22% {
     opacity: 1;
-    transform: scale(1.16);
+    transform: scale(1.055);
   }
 
-  36% {
+  46% {
     opacity: 1;
-    transform: scale(1.09);
+    transform: scale(1.025);
   }
 
-  56% {
+  70% {
     opacity: 1;
-    transform: scale(1.15);
+    transform: scale(1.05);
   }
 
-  78% {
-    opacity: 1;
-    transform: scale(1.1);
-  }
+
   100% {
     opacity: 1;
-    transform: scale(1.13);
+    transform: scale(1.03);
   }
 }
 

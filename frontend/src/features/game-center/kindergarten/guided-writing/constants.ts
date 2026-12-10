@@ -166,5 +166,5 @@ export const NUMBER_LAYOUT: Record<number, NumberLayoutConfig> = {
  * Huruf 2-30 sejajar 1:1 dengan kerang, sedangkan Alif (#1) dikalibrasi presisi ke jalur jejaknya.
  */
 export const HIJAIYAH_LAYOUT: Record<number, NumberLayoutConfig> = {
-  1: { x: 0.026, y: 0.083, w: 0.949 },
+  1: { x: 0.008, y: 0.066, w: 0.98 },
 };

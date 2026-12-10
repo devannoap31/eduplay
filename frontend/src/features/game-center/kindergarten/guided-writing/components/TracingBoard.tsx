@@ -32,6 +32,8 @@ interface CachedNumberMask {
   jadiRgba: Uint8ClampedArray;
   guided: CompiledGuidedPath;
   totalPixels: number;
+  originXPct: number;
+  originYPct: number;
 }
 
 interface SparkleItem {
@@ -81,10 +83,28 @@ function getOrBuildNumberMask(
     const imageData = ctx.getImageData(0, 0, size, size);
     const jadiRgba = new Uint8ClampedArray(imageData.data);
     const alphaMask = new Uint8Array(size * size);
+    let minPxX: number = size;
+    let maxPxX = -1;
+    let minPxY: number = size;
+    let maxPxY = -1;
 
     for (let i = 0; i < size * size; i += 1) {
-      alphaMask[i] = jadiRgba[i * 4 + 3] >= cfg.ALPHA_THRESHOLD ? 1 : 0;
+      const isOpaque = jadiRgba[i * 4 + 3] >= cfg.ALPHA_THRESHOLD ? 1 : 0;
+      alphaMask[i] = isOpaque;
+      if (isOpaque === 1) {
+        const px = i % size;
+        const py = (i - px) / size;
+        if (px < minPxX) minPxX = px;
+        if (px > maxPxX) maxPxX = px;
+        if (py < minPxY) minPxY = py;
+        if (py > maxPxY) maxPxY = py;
+      }
     }
+
+    const glyphCenterX = maxPxX >= minPxX ? (minPxX + maxPxX) / 2 : size / 2;
+    const glyphCenterY = maxPxY >= minPxY ? (minPxY + maxPxY) / 2 : size / 2;
+    const originXPct = ((glyphCenterX - layout.x * size) / Math.max(1, drawSize)) * 100;
+    const originYPct = ((glyphCenterY - layout.y * size) / Math.max(1, drawSize)) * 100;
 
     const guided = compileGuidedPath(spec, alphaMask, size);
     let totalPixels = 0;
@@ -104,6 +124,8 @@ function getOrBuildNumberMask(
       jadiRgba,
       guided,
       totalPixels: Math.max(1, totalPixels),
+      originXPct,
+      originYPct,
     };
   })();
 
@@ -159,6 +181,7 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
   const [frontierIdxState, setFrontierIdxState] = useState(0);
   const [frontierT, setFrontierT] = useState(0);
   const [nudgeTick, setNudgeTick] = useState(0);
+  const [originCenter, setOriginCenter] = useState<{ x: number; y: number }>({ x: 50, y: 50 });
 
   const isDebug = useMemo(() => {
     if (typeof window === 'undefined') return false;
@@ -225,6 +248,7 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
         unlockedBucketRef.current = mask.guided.steps.map(() => -1);
         setMarkers(mask.guided.markers);
         setCompiledSteps(mask.guided.steps);
+        setOriginCenter({ x: mask.originXPct, y: mask.originYPct });
         setActiveStepIdx(0);
         setFrontierIdxState(0);
         setFrontierT(0);
@@ -833,7 +857,7 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
           </div>
         )}
 
-        {/* Layer 4: Gambar jadi penuh menimpa kerang saat selesai + sedikit zoom & kedut smooth ~2.5 detik */}
+        {/* Layer 4: Gambar jadi penuh menimpa kerang saat selesai + sedikit zoom konsentris ~2.5 detik tanpa menggeser siluet */}
         {isCompleted && (
           <img
             src={entry.jadi}
@@ -846,7 +870,8 @@ export const TracingBoard: React.FC<TracingBoardProps> = ({
               top: `${layout.y * 100}%`,
               width: `${layout.w * 100}%`,
               height: `${layout.w * 100}%`,
-              transform: isPopPhase ? undefined : 'scale(1.05)',
+              transformOrigin: `${originCenter.x}% ${originCenter.y}%`,
+              transform: isPopPhase ? undefined : 'scale(1.02)',
             }}
           />
         )}

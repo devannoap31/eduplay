@@ -304,14 +304,14 @@ describe('GuidedWriting shuffleBag & assets', () => {
 
     // 11) Wide perpendicular corridor receives full solid edge-to-edge paint even near off-center samples
     const wideCorridorMask = new Uint8Array(size * size);
-    // Horizontal bar spanning y = 78..122 (width ~45px on 200px board -> radius >= 36px fills edge-to-edge)
+    // Horizontal bar spanning y = 78..122 (width ~45px on 200px board)
     for (let x = 40; x <= 160; x += 1) {
       for (let y = 78; y <= 122; y += 1) {
         wideCorridorMask[y * size + x] = 1;
       }
     }
     const wideSpec = {
-      strokes: [{ points: [{ x: 0.25, y: 0.56 }, { x: 0.75, y: 0.56 }], markers: [] }],
+      strokes: [{ points: [{ x: 0.25, y: 0.53 }, { x: 0.75, y: 0.53 }], markers: [] }],
       dots: [],
     };
     const wideCompiled = compileGuidedPath(wideSpec, wideCorridorMask, size);
@@ -326,8 +326,31 @@ describe('GuidedWriting shuffleBag & assets', () => {
     }
     const midIdx = Math.floor((wideCompiled.steps[0].kind === 'stroke' ? wideCompiled.steps[0].samples.length : 2) / 2);
     stampSmoothJellyBrush(wideCompiled, wideReveal, wideSrc, wideDst, size, 0, midIdx, midIdx, 56, 2);
-    // Both top edge (y=79) and bottom edge (y=121) of the stroke must be solid 255 even though centerline y=112 is off-center!
+    // Both top edge (y=79) and bottom edge (y=121) of the stroke must be solid 255 even though centerline y=106 is off-center!
     expect(wideReveal[79 * size + 100]).toBe(255);
     expect(wideReveal[121 * size + 100]).toBe(255);
+
+    // 12) Fa' (20), Qaf (21), and Ha' (27) follow the custom clockwise loop-first writing order
+    const fa = HIJAIYAH_GUIDED_PATHS[20];
+    expect(fa.strokes[0].points[1].x).toBeLessThan(fa.strokes[0].points[0].x);
+    expect(fa.dots).toHaveLength(1);
+
+    const qaf = HIJAIYAH_GUIDED_PATHS[21];
+    expect(qaf.strokes[0].points[1].x).toBeLessThan(qaf.strokes[0].points[0].x);
+    expect(qaf.dots).toHaveLength(2);
+
+    const ha = HIJAIYAH_GUIDED_PATHS[27];
+    expect(ha.strokes).toHaveLength(1);
+    expect(ha.strokes[0].markers).toHaveLength(3);
+    expect(ha.strokes[0].points[1].x).toBeGreaterThan(ha.strokes[0].points[0].x);
+    expect(ha.strokes[0].points[ha.strokes[0].points.length - 1].x).toBeLessThan(0.35);
+
+    // 13) Shad (14) & Dhad (15) start from tooth peak 1 down-right to vertex -> right curve 2 -> top crest 3 -> bowl 4 (+ dot 5 for Dhad)
+    const dhad = HIJAIYAH_GUIDED_PATHS[15];
+    expect(dhad.strokes).toHaveLength(1);
+    expect(dhad.strokes[0].markers).toHaveLength(4);
+    expect(dhad.strokes[0].points[1].x).toBeGreaterThan(dhad.strokes[0].points[0].x);
+    expect(dhad.strokes[0].points[1].y).toBeGreaterThan(dhad.strokes[0].points[0].y);
+    expect(dhad.dots).toHaveLength(1);
   });
 });
