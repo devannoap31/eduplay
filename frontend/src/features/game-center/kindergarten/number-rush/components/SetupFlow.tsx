@@ -10,6 +10,7 @@ import { FramedActionButton, IconBubbleButton } from './UiIconButton';
 interface SetupFlowProps {
   step: SetupStep;
   playerMode: PlayerMode;
+  students?: Student[];
   selectedStudents: Student[];
   mathMode: MathMode;
   soundEnabled: boolean;
@@ -43,6 +44,7 @@ const STEP_META: Record<SetupStep, { index: number; title: string; subtitle: str
 export const SetupFlow: React.FC<SetupFlowProps> = ({
   step,
   playerMode,
+  students = MOCK_STUDENTS,
   selectedStudents,
   mathMode,
   soundEnabled,
@@ -339,7 +341,7 @@ export const SetupFlow: React.FC<SetupFlowProps> = ({
               {/* 20 Student Touch Grid */}
               <div className="flex-1 min-h-0 overflow-y-auto md:overflow-visible pr-1 md:pr-0">
                 <div className="grid h-full grid-cols-2 sm:grid-cols-4 md:grid-cols-5 md:grid-rows-4 gap-2 md:gap-3 2xl:gap-5">
-                  {MOCK_STUDENTS.map((student, idx) => {
+                  {students.map((student, idx) => {
                     const selectedIdx = selectedStudents.findIndex(
                       (s) => s.id === student.id,
                     );

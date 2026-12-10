@@ -1,18 +1,47 @@
-import { Suspense, lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { RootLayout } from '../layouts/RootLayout';
-import { DashboardLayout } from '../layouts/DashboardLayout';
 import { GameLayout } from '../layouts/GameLayout';
+import { DashboardLayout } from '../layouts/DashboardLayout';
+import { ProtectedRoute } from '../../features/authentication/ProtectedRoute';
 
-// Lazy-loaded pages
+// Lazy loaded feature pages
 const LandingPage = lazy(() =>
   import('../../features/landing/LandingPage').then((m) => ({ default: m.LandingPage })),
 );
 const LoginPage = lazy(() =>
   import('../../features/authentication/LoginPage').then((m) => ({ default: m.LoginPage })),
 );
+const ParentRegisterPage = lazy(() =>
+  import('../../features/parents/ParentRegisterPage').then((m) => ({
+    default: m.ParentRegisterPage,
+  })),
+);
+const ParentPortalPage = lazy(() =>
+  import('../../features/parents/ParentPortalPage').then((m) => ({ default: m.ParentPortalPage })),
+);
+const StudentPortalPage = lazy(() =>
+  import('../../features/students/StudentPortalPage').then((m) => ({
+    default: m.StudentPortalPage,
+  })),
+);
 const DashboardPage = lazy(() =>
   import('../../features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
+const ClassesStudentsPage = lazy(() =>
+  import('../../features/dashboard/ClassesStudentsPage').then((m) => ({
+    default: m.ClassesStudentsPage,
+  })),
+);
+const KioskTokensPage = lazy(() =>
+  import('../../features/dashboard/KioskTokensPage').then((m) => ({
+    default: m.KioskTokensPage,
+  })),
+);
+const SchoolsModulesPage = lazy(() =>
+  import('../../features/dashboard/SchoolsModulesPage').then((m) => ({
+    default: m.SchoolsModulesPage,
+  })),
 );
 const GameCenterHome = lazy(() =>
   import('../../features/game-center/GameCenterHome').then((m) => ({ default: m.GameCenterHome })),
@@ -52,6 +81,14 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: 'parent/register',
+        element: (
+          <Suspense fallback={<LoadingFallback />}>
+            <ParentRegisterPage />
+          </Suspense>
+        ),
+      },
+      {
         path: 'game-center',
         element: (
           <Suspense fallback={<LoadingFallback />}>
@@ -76,22 +113,73 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    path: '/dashboard',
-    element: <DashboardLayout />,
+    element: <ProtectedRoute allowedRoles={['ROOT', 'SCHOOL_ADMIN', 'TEACHER']} />,
     children: [
       {
-        index: true,
+        path: '/dashboard',
+        element: <DashboardLayout />,
+        children: [
+          {
+            index: true,
+            element: (
+              <Suspense fallback={<LoadingFallback />}>
+                <DashboardPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'schools',
+            element: (
+              <Suspense fallback={<LoadingFallback />}>
+                <SchoolsModulesPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'classes',
+            element: (
+              <Suspense fallback={<LoadingFallback />}>
+                <ClassesStudentsPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'kiosk',
+            element: (
+              <Suspense fallback={<LoadingFallback />}>
+                <KioskTokensPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: '*',
+            element: <Navigate to="/dashboard" replace />,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    element: <ProtectedRoute allowedRoles={['PARENT', 'ROOT']} />,
+    children: [
+      {
+        path: '/parent',
         element: (
           <Suspense fallback={<LoadingFallback />}>
-            <DashboardPage />
+            <ParentPortalPage />
           </Suspense>
         ),
       },
+    ],
+  },
+  {
+    element: <ProtectedRoute allowedRoles={['STUDENT', 'ROOT']} />,
+    children: [
       {
-        path: '*',
+        path: '/student',
         element: (
           <Suspense fallback={<LoadingFallback />}>
-            <DashboardPage />
+            <StudentPortalPage />
           </Suspense>
         ),
       },

@@ -5,6 +5,7 @@ import { getAssetUrl, getAudioAssetUrl, getGameAssetUrl } from '@/utils/asset.ut
 import { KindergartenCardArt } from './components/KindergartenCardArt';
 import { getAllRegisteredGames } from './game.registry';
 import { useGameSession } from './session-manager/useGameSession';
+import { captureKioskTokenFromUrl } from '../../services/kiosk.service';
 
 const OCEAN_THEME_ASSETS = {
   backdrop: getAssetUrl('backgrounds/games/bg-2.webp'),
@@ -92,7 +93,12 @@ export const GameCenterHome: React.FC = () => {
   const [volume, setVolume] = useState(0.65);
   const [isVolumeModalOpen, setIsVolumeModalOpen] = useState(false);
 
-  // Play EduPlay theme song cleanly on /game-center with browser autoplay fallback
+  // Capture kioskToken when IFP opens /game-center?kioskToken=...
+  useEffect(() => {
+    captureKioskTokenFromUrl();
+  }, []);
+
+  // Play TIRTANUSA theme song cleanly on /game-center with browser autoplay fallback
   useEffect(() => {
     if (!OCEAN_THEME_ASSETS.themeSong) return;
 

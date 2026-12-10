@@ -10,6 +10,7 @@ import { IconBubbleButton } from './components/UiIconButton';
 import { useGameAudioSettings } from '../../audio-settings.store';
 import { numberRushAudio, setNumberRushVolume } from './sound.util';
 import { MOCK_STUDENTS } from './students.mock';
+import { fetchKioskStudents, submitKioskGameResult } from '../../../../services/kiosk.service';
 import type {
   ArenaStats,
   GamePhase,
@@ -42,6 +43,7 @@ export const NumberRushGame: React.FC = () => {
   const [phase, setPhase] = useState<GamePhase>('setup');
   const [setupStep, setSetupStep] = useState<SetupStep>('player-mode');
   const [playerMode, setPlayerMode] = useState<PlayerMode>('individual');
+  const [availableStudents, setAvailableStudents] = useState<Student[]>(MOCK_STUDENTS);
   const [selectedStudents, setSelectedStudents] = useState<Student[]>([
     MOCK_STUDENTS[0],
   ]);
@@ -64,6 +66,27 @@ export const NumberRushGame: React.FC = () => {
   useEffect(() => {
     setNumberRushVolume(soundEnabled ? audioVolume : 0);
   }, [audioVolume, soundEnabled]);
+
+  useEffect(() => {
+    let active = true;
+    fetchKioskStudents().then((kioskList) => {
+      if (!active || !kioskList || kioskList.length === 0) return;
+      const mapped: Student[] = kioskList.map((item, idx) => ({
+        id: item.id,
+        name: item.nickname || `Siswa ${idx + 1}`,
+        avatar: '🐠',
+      }));
+      setAvailableStudents(mapped);
+      setSelectedStudents((prev) =>
+        playerMode === 'multiplayer' && mapped.length >= 2
+          ? mapped.slice(0, 2)
+          : [mapped[0] ?? prev[0]],
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, [playerMode]);
 
   const handleSelectPlayerMode = useCallback((mode: PlayerMode) => {
     setPlayerMode(mode);
@@ -164,6 +187,18 @@ export const NumberRushGame: React.FC = () => {
       players: snapshot,
     });
     setPhase('finished');
+
+    void submitKioskGameResult({
+      gameSlug: 'number-rush',
+      mode: playerMode === 'multiplayer' ? 'TEAM_BATTLE' : 'INDIVIDUAL',
+      durationSeconds: GAME_DURATION_SECONDS,
+      players: snapshot.map((p) => ({
+        studentId: p.playerId,
+        score: p.score,
+        correctCount: p.correctCount,
+        missCount: p.missCount,
+      })),
+    });
   }, [mathMode, phase, playerMode, soundEnabled, timeLeft]);
 
   const handleBackToMenu = useCallback(() => {
@@ -195,6 +230,7 @@ export const NumberRushGame: React.FC = () => {
         <SetupFlow
           step={setupStep}
           playerMode={playerMode}
+          students={availableStudents}
           selectedStudents={selectedStudents}
           mathMode={mathMode}
           soundEnabled={soundEnabled}

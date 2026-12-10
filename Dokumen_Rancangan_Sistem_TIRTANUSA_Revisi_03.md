@@ -256,7 +256,7 @@ Nama, ejaan, dan peran sama dengan sampul Revisi 02. Pembagian paket kerja ada d
 | Diagram | Gambar | 18 flowchart **Mermaid** | Keputusan 14 |
 | UI/UX | Role Root/Admin/Guru/Siswa/IFP | Halaman 5 role + kiosk; wireframe teks | Keputusan 15 |
 | MVP | Satu daftar | Tiga tahap (MVP / Lanjutan / Di luar PBL) | Keputusan 16 |
-| Tetap | NestJS, Vue, Tailwind, MySQL, Socket.IO, Modular Monolith, GitHub, deployment | **Tidak diubah** | Keputusan 17 |
+| Tetap | NestJS, React, Tailwind, MySQL, Socket.IO, Modular Monolith, GitHub, deployment | **Tidak diubah (frontend disesuaikan ke React 19)** | Keputusan 17 |
 
 ## 1.5 Konflik Revisi 02 yang ditemukan dan diperbaiki
 
@@ -310,7 +310,7 @@ TIRTANUSA adalah platform pembelajaran interaktif multi-sekolah (multi-tenant) u
 | Dashboard | Guru dan wali murid **mobile-first**; guru 5 menu, wali 5 menu; IFP punya UI khusus |
 | Mata pelajaran awal | Matematika, Bahasa Inggris, IPAS — **dinamis** (bukan hardcode) |
 | Komersialisasi | Multi-tenant SaaS: status sekolah, lisensi, paket, aktivasi modul oleh Root |
-| Arsitektur | Vue SPA + Tailwind CSS, NestJS **Modular Monolith (13 modul)**, MySQL, Socket.IO, object storage + CDN, ArenHost (belum diverifikasi) |
+| Arsitektur | React SPA + Tailwind CSS, NestJS **Modular Monolith (13 modul)**, MySQL, Socket.IO, object storage + CDN, ArenHost (belum diverifikasi) |
 | Multi-tenant | Satu DB, `school_id`; `TenantScope` (tenant / platform) + scope khusus siswa, wali, kiosk |
 
 > **Prioritas awal:** verifikasi hosting (Node.js App, WebSocket, RAM) di Minggu 1–2; observasi TK Al Kautsar; kunci kontrak API/WS; selesaikan Open Decisions yang menghambat desain (bagian 31).
@@ -397,7 +397,7 @@ flowchart TB
     IFP["IFP: mode guru-login<br/>dan TK Kiosk tanpa login"]
   end
   CDNLIB["CDN library: font, ikon"]
-  FE["Frontend Vue SPA + Tailwind<br/>statis: /root /admin /teacher /student /parent /ifp /tk"]
+  FE["Frontend React SPA + Tailwind<br/>statis: /root /admin /teacher /student /parent /ifp /tk"]
   subgraph BE["Backend NestJS Modular Monolith"]
     REST["REST API + guard<br/>JWT: platform, tenant, student, parent, kiosk"]
     WS["Socket.IO Gateway<br/>Live Session SD/SMP"]
@@ -425,7 +425,7 @@ flowchart TB
 
 | Komponen | Fungsi | Dipakai oleh |
 |---|---|---|
-| Frontend Vue SPA | Satu aplikasi, rute per konteks: `/root`, `/admin`, `/teacher`, `/student`, `/parent`, `/ifp`, `/tk` | Semua |
+| Frontend React SPA | Satu aplikasi, rute per konteks: `/root`, `/admin`, `/teacher`, `/student`, `/parent`, `/ifp`, `/tk` | Semua |
 | Backend NestJS | REST + WebSocket; aturan bisnis, keamanan, skor, lisensi | Frontend |
 | MySQL | Data utama; hanya diakses backend | Backend |
 | Object Storage + CDN | Gambar, audio, video | Backend (upload), klien (unduh) |
@@ -1134,7 +1134,7 @@ Semua aturan di bawah **bersifat final** (keputusan tim/dosen) kecuali yang meru
 | Lapisan | Teknologi | Tanggung jawab | Tidak dilakukan |
 |---|---|---|---|
 | Klien | Browser HP, laptop, perangkat siswa, IFP | Menampilkan UI, mengirim aksi | Menghitung skor, menentukan hak akses/lisensi |
-| Frontend | Vue 3 + Vite + TypeScript, Vue Router, Pinia, **Tailwind CSS** | Rute per konteks, state UI, REST + Socket.IO | Menyimpan secret; akses DB/storage dengan kunci |
+| Frontend | React 19 + Vite + TypeScript, React Router, Zustand, **Tailwind CSS** | Rute per konteks, state UI, REST + Socket.IO | Menyimpan secret; akses DB/storage dengan kunci |
 | API | NestJS controller + guard + pipe | Validasi, autentikasi, otorisasi, scope, modul/lisensi | Logika bisnis berat di controller |
 | Domain | NestJS service per modul (13 modul) | Aturan bisnis, skor, penilaian, siklus sesi | Menulis tabel modul lain |
 | Data | TypeORM + MySQL | Persistensi, migrasi, transaksi | Dipakai langsung dari frontend |
@@ -2930,7 +2930,7 @@ Prioritas: **P1** wajib MVP, **P2** MVP tahap akhir, **P3** lanjutan.
 
 ```text
 TIRTANUSA_Interactive-Learning-Platform/
-├── frontend/                 # Vue 3 + Vite + TypeScript + Tailwind
+├── frontend/                 # React 19 + Vite + TypeScript + Tailwind
 ├── backend/                  # NestJS (modular monolith)
 ├── docs/                     # dokumen, kontrak API/WS, ERD, panduan
 ├── .github/                  # workflows, pull_request_template.md, CODEOWNERS
@@ -3158,7 +3158,7 @@ Aturan: tidak ada push langsung ke `main` atau `development`; semua lewat Pull R
 
 | Bagian | Pilihan | Fungsi & alasan | Kelebihan | Keterbatasan |
 |---|---|---|---|---|
-| Frontend | Vue.js 3 (Composition API) + **TypeScript**, Vue Router, Pinia | UI reaktif; mudah dipelajari mahasiswa; cocok untuk banyak halaman role | Ekosistem rapi, dokumentasi bagus | Perlu disiplin struktur agar tak berantakan |
+| Frontend | React 19 + **TypeScript**, React Router, Zustand | UI reaktif; ekosistem luas; cocok untuk banyak halaman role | Ekosistem rapi, dokumentasi bagus | Perlu disiplin struktur agar tak berantakan |
 | Build | Vite | Build cepat, hasil file statis untuk hosting biasa | Dev server cepat; output statis | Perlu konfigurasi base path/subdomain |
 | Styling | **Tailwind CSS** (utility-first), dikompilasi lewat Vite | Dipilih untuk konsistensi desain berbasis token, cepat membangun UI custom (IFP/anak), dan CSS tidak bentrok antar anggota (rincian 23.2) | Bundle CSS kecil, desain konsisten, mudah disesuaikan | Class panjang → wajib komponen reusable; tidak ada komponen siap pakai (dibuat bersama A7) |
 | Backend | NestJS (TypeScript) | Struktur modular bawaan sesuai Modular Monolith; guard/pipe/interceptor untuk keamanan | Terstruktur, mudah diuji | Kurva belajar; butuh Node.js yang kompatibel di hosting |
@@ -3186,17 +3186,17 @@ Keputusan: styling frontend TIRTANUSA memakai **Tailwind CSS** sebagai satu-satu
 
 ### Alasan pemilihan
 
-- **Utility-first**: UI dibangun dari kelas utilitas langsung di template Vue, sehingga tidak perlu menulis dan menamai banyak CSS kustom.
+- **Utility-first**: UI dibangun dari kelas utilitas langsung di komponen React (JSX/TSX), sehingga tidak perlu menulis dan menamai banyak CSS kustom.
 - **Konsistensi lewat token**: warna, spasi, tipografi, dan radius didefinisikan sekali (tema) dan dipakai semua anggota, sehingga tampilan Root, Guru, Siswa, dan IFP seragam.
 - **Cocok untuk UI kustom**: desain ramah anak dan layar besar IFP tidak terikat gaya komponen bawaan framework lain.
 - **Hasil build kecil**: hanya kelas yang dipakai yang masuk ke CSS akhir.
 - **Kerja paralel aman**: styling lokal di komponen mengurangi konflik CSS global dan konflik Git antar 7 anggota.
 - **Keterbatasan** yang dikelola: kelas panjang (diatasi komponen reusable dan formatter), tidak ada komponen siap pakai (dibuat bersama A7), dan kurva belajar singkat bagi anggota baru.
 
-### Integrasi dengan Vue 3 dan Vite
+### Integrasi dengan React 19 dan Vite
 
 1. Instal di `frontend/`: `npm i tailwindcss @tailwindcss/vite` (versi dipin di `package.json`; jika tim memilih Tailwind v3, integrasi memakai PostCSS dengan `tailwind.config.ts`).
-2. Daftarkan plugin di `vite.config.ts` bersama plugin Vue.
+2. Daftarkan plugin di `vite.config.ts` bersama plugin React.
 3. Buat `src/styles/main.css` berisi `@import "tailwindcss";` dan blok `@theme { ... }` untuk token TIRTANUSA.
 4. Impor `main.css` di `src/main.ts`.
 5. Pasang formatter kelas (mis. prettier-plugin-tailwindcss) dan lint di CI agar urutan kelas seragam.
@@ -3225,7 +3225,7 @@ Keputusan: styling frontend TIRTANUSA memakai **Tailwind CSS** sebagai satu-satu
 
 ### Utility-first, komponen reusable, dan konsistensi
 
-- Gaya dasar ditulis sebagai kelas utilitas di template; pola yang berulang **dibungkus menjadi komponen Vue** (bukan disalin), dengan prop `variant` dan `size` yang memetakan ke kumpulan kelas.
+- Gaya dasar ditulis sebagai kelas utilitas di JSX; pola yang berulang **dibungkus menjadi komponen React** (bukan disalin), dengan prop `variant` dan `size` yang memetakan ke kumpulan kelas.
 - `@apply` dipakai hemat (mis. gaya elemen dasar); nilai sembarang (arbitrary value) dihindari kecuali ada alasan, agar semua nilai berasal dari token.
 - Warna, tipografi, jarak, dan komponen hanya diambil dari token/komponen design system; perubahan token dilakukan lewat PR yang direview A7 dan A5/A6.
 - Sketsa dan mockup A7 memakai nama token yang sama dengan `@theme` agar desain dan kode selaras.
@@ -3286,7 +3286,7 @@ Munculnya menu Setup Node.js App **tidak menjamin** NestJS dapat berjalan. Setia
 flowchart TB
   U["Pengguna: HP guru/wali, laptop, perangkat siswa, IFP"] --> DNS["DNS trpl24ab.com<br/>TIRTANUSA. dan api-TIRTANUSA.<br/>SSL: verifikasi di hosting"]
   subgraph HOST["ArenHost - 1 akun cPanel bersama seluruh kelas"]
-    FE["Subdomain TIRTANUSA<br/>docroot khusus TIRTANUSA<br/>build Vue statis + rute /tk"]
+    FE["Subdomain TIRTANUSA<br/>docroot khusus TIRTANUSA<br/>build React statis + rute /tk"]
     BE["Subdomain api-TIRTANUSA<br/>Node.js App - NestJS<br/>di luar public_html"]
     DB[("MySQL: TIRTANUSA_db<br/>user DB khusus TIRTANUSA")]
     OTH["Folder/DB/subdomain kelompok lain<br/>DILARANG disentuh"]
@@ -3310,7 +3310,7 @@ flowchart TB
 
 | Komponen | Rancangan |
 |---|---|
-| Frontend | Vue + Vite → build statis → document root `TIRTANUSA.trpl24ab.com`; aturan fallback SPA (`.htaccess` rewrite ke `index.html`) |
+| Frontend | React + Vite → build statis → document root `TIRTANUSA.trpl24ab.com`; aturan fallback SPA (`.htaccess` rewrite ke `index.html`) |
 | Backend | NestJS sebagai Node.js App di `api-TIRTANUSA.trpl24ab.com` (jika terverifikasi); kode di luar direktori publik (mis. `~/TIRTANUSA/api`); env lewat pengaturan app |
 | Database | MySQL khusus: `TIRTANUSA_db`, user `TIRTANUSA_user` dengan hak hanya pada DB itu; hanya backend yang terhubung |
 | Media | Storage eksternal + CDN; tidak memakai disk hosting untuk video/gambar besar |
@@ -3754,7 +3754,7 @@ Checklist sebelum coding (centang saat selesai).
 | Kelompok | Checklist | PJ |
 |---|---|---|
 | A. Tim | • Nama dan kontak anggota tercatat<br>• Pembagian tanggung jawab disepakati (bagian 21)<br>• Akun GitHub semua anggota, repository dibuat, branch protection aktif<br>• Aturan komunikasi (grup, waktu respons) dan jadwal rapat mingguan<br>• Papan GitHub Projects dan milestone MS1–MS5 | A1 |
-| B. Teknis | • Node.js (versi sama dengan hasil verifikasi hosting), npm, Git, VS Code<br>• Vue, NestJS CLI, MySQL lokal, Postman/alat API<br>• Browser modern + akses IFP untuk pengujian<br>• ESLint/Prettier, `.editorconfig`, `.env.example` | A1, semua |
+| B. Teknis | • Node.js (versi sama dengan hasil verifikasi hosting), npm, Git, VS Code<br>• React + Vite, NestJS CLI, MySQL lokal, Postman/alat API<br>• Browser modern + akses IFP untuk pengujian<br>• ESLint/Prettier, `.editorconfig`, `.env.example` | A1, semua |
 | C. Hosting | • Akses cPanel (kredensial hanya diketahui yang perlu) dan SSH<br>• Rencana seeding akun Root (kredensial dari secret, bukan repo)<br>• Subdomain TIRTANUSA dan api-TIRTANUSA; SSL aktif<br>• Database dan user MySQL khusus TIRTANUSA<br>• Checklist 24.2 selesai; Node.js App diuji<br>• Akun CDN + storage eksternal; backup DB terjadwal | A1, A4 |
 | D. Mitra | • Data sekolah, jenjang, struktur kelas, mata pelajaran<br>• Kebutuhan guru dan siswa; observasi TK Al Kautsar<br>• Daftar anak TK (nama panggilan; izin penggunaan data anak), jumlah anak per kelas, jumlah IFP per kelas<br>• Kategori kompetensi TK dan jumlah soal per permainan<br>• Perangkat IFP (model, OS, browser) dan koneksi internet<br>• Konten pembelajaran yang akan dipakai<br>• Izin penggunaan data dan media | A1, A7 |
 | E. Konten | • Materi contoh, gambar, audio, video<br>• Aset game TK (gambar hewan/buah/warna/angka), audio instruksi dan pujian<br>• Soal dan jawaban untuk Quiz Battle/Match It!<br>• Template game awal, ilustrasi dan ikon<br>• Daftar aset beserta lisensi | A7 |
