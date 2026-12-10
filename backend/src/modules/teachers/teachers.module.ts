@@ -1,24 +1,6 @@
-import { Module, Injectable, Controller, Get } from '@nestjs/common';
-import { PrismaService } from '../../database/prisma.service.js';
-
-@Injectable()
-export class TeachersService {
-  constructor(private readonly prisma: PrismaService) {}
-
-  async findAll() {
-    return { message: 'Teachers module active.' };
-  }
-}
-
-@Controller('teachers')
-export class TeachersController {
-  constructor(private readonly teachersService: TeachersService) {}
-
-  @Get()
-  async findAll() {
-    return this.teachersService.findAll();
-  }
-}
+import { Module } from '@nestjs/common';
+import { TeachersController } from './teachers.controller.js';
+import { TeachersService } from './teachers.service.js';
 
 @Module({
   controllers: [TeachersController],

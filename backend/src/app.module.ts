@@ -22,6 +22,8 @@ import { GameParticipantsModule } from './modules/game-participants/game-partici
 import { ScoringModule } from './modules/scoring/scoring.module.js';
 import { ProgressModule } from './modules/progress/progress.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
+import { PlatformAdminModule } from './modules/platform-admin/platform-admin.module.js';
+import { KioskModule } from './modules/kiosk/kiosk.module.js';
 
 @Module({
   imports: [
@@ -48,6 +50,8 @@ import { ReportsModule } from './modules/reports/reports.module.js';
     ScoringModule,
     ProgressModule,
     ReportsModule,
+    PlatformAdminModule,
+    KioskModule,
   ],
 })
 export class AppModule {}

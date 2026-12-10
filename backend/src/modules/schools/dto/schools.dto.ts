@@ -1,0 +1,63 @@
+import {
+  IsEmail,
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
+import { ActiveStatus, EducationStage } from '@prisma/client';
+
+export class CreateSchoolDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Kode sekolah wajib diisi' })
+  @MaxLength(40)
+  code!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Nama sekolah wajib diisi' })
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsOptional()
+  @IsEmail({}, { message: 'Format email sekolah tidak valid' })
+  email?: string;
+
+  @IsOptional()
+  @IsEnum(EducationStage)
+  stage?: EducationStage;
+}
+
+export class UpdateSchoolDto {
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsOptional()
+  @IsEmail({}, { message: 'Format email sekolah tidak valid' })
+  email?: string;
+
+  @IsOptional()
+  @IsEnum(EducationStage)
+  stage?: EducationStage;
+}
+
+export class UpdateSchoolStatusDto {
+  @IsEnum(ActiveStatus)
+  status!: ActiveStatus;
+}
