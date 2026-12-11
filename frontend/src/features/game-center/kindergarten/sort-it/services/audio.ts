@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { getVoiceClipUrls } from '../data/voiceManifest'
 
-const BGM_FIXED_GAIN = 0.62
+const BGM_FIXED_GAIN = 0.85
 
 export interface AudioCueSpec {
   id: string
@@ -42,6 +42,13 @@ class GameAudioService {
   private inflightVoiceLoads = new Map<string, Promise<AudioBuffer | null>>()
   private activeVoiceSources: AudioBufferSourceNode[] = []
   private coreVoicePreloaded = false
+  private preUnlockBound = false
+  private readonly handlePreUnlock = (): void => {
+    this.unlock()
+    if (this.ctx?.state === 'running') {
+      this.detachPreUnlockListeners()
+    }
+  }
 
   constructor() {
     if (typeof window === 'undefined') return
@@ -54,16 +61,8 @@ class GameAudioService {
       this.stopSpeech()
     }
 
-    // Hangatkan AudioContext sejak pointerdown/keydown pertama sebelum event click berjalan
-    const preUnlock = (): void => {
-      this.unlock()
-      window.removeEventListener('pointerdown', preUnlock, true)
-      window.removeEventListener('touchstart', preUnlock, true)
-      window.removeEventListener('keydown', preUnlock, true)
-    }
-    window.addEventListener('pointerdown', preUnlock, { capture: true, passive: true })
-    window.addEventListener('touchstart', preUnlock, { capture: true, passive: true })
-    window.addEventListener('keydown', preUnlock, { capture: true, passive: true })
+    // Hangatkan AudioContext sejak interaksi pertama sebelum event click berjalan
+    this.attachPreUnlockListeners()
 
     if ('speechSynthesis' in window) {
       this.refreshVoices()
@@ -101,6 +100,24 @@ class GameAudioService {
     this.cachedVoices = window.speechSynthesis.getVoices()
   }
 
+  private attachPreUnlockListeners(): void {
+    if (typeof window === 'undefined' || this.preUnlockBound) return
+    this.preUnlockBound = true
+    window.addEventListener('pointerdown', this.handlePreUnlock, { capture: true, passive: true })
+    window.addEventListener('touchstart', this.handlePreUnlock, { capture: true, passive: true })
+    window.addEventListener('keydown', this.handlePreUnlock, { capture: true, passive: true })
+    window.addEventListener('click', this.handlePreUnlock, { capture: true, passive: true })
+  }
+
+  private detachPreUnlockListeners(): void {
+    if (typeof window === 'undefined' || !this.preUnlockBound) return
+    this.preUnlockBound = false
+    window.removeEventListener('pointerdown', this.handlePreUnlock, true)
+    window.removeEventListener('touchstart', this.handlePreUnlock, true)
+    window.removeEventListener('keydown', this.handlePreUnlock, true)
+    window.removeEventListener('click', this.handlePreUnlock, true)
+  }
+
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null
     const AudioCtx =
@@ -109,9 +126,21 @@ class GameAudioService {
     if (!AudioCtx) return null
     if (!this.ctx) {
       this.ctx = new AudioCtx({ latencyHint: 'interactive' })
+      this.ctx.addEventListener?.('statechange', () => {
+        if (!this.ctx || this.ctx.state !== 'running') return
+        if (!this.isContextWarmed) {
+          this.warmContextBuffer(this.ctx)
+        }
+        if (!this.bgmGain) {
+          this.initBgmChannel(this.ctx)
+        }
+        this.detachPreUnlockListeners()
+      })
     }
     if (this.ctx.state === 'suspended') {
-      void this.ctx.resume()
+      void this.ctx.resume().catch(() => {
+        // Browser menahan resume sampai ada interaksi pengguna berikutnya
+      })
     }
     if (!this.isContextWarmed && this.ctx.state === 'running') {
       this.warmContextBuffer(this.ctx)
@@ -245,7 +274,7 @@ class GameAudioService {
         this.nextBgmTime = 0
         return
       }
-      const ctx = this.ensureContext()
+      const ctx = this.ctx
       if (!ctx || ctx.state !== 'running' || !this.bgmGain) return
 
       const now = ctx.currentTime
@@ -260,14 +289,14 @@ class GameAudioService {
 
         const note = melody[step]
         if (note > 0) {
-          this.playMarimba(ctx, this.bgmGain, note, delay, 0.13, 0.22)
+          this.playMarimba(ctx, this.bgmGain, note, delay, 0.26, 0.22)
         }
         const bassNote = bass[step]
         if (bassNote > 0) {
-          this.playMarimba(ctx, this.bgmGain, bassNote, delay, 0.095, 0.26)
+          this.playMarimba(ctx, this.bgmGain, bassNote, delay, 0.19, 0.26)
         }
         if (step % 2 === 1) {
-          this.playShaker(ctx, this.bgmGain, delay, 0.035)
+          this.playShaker(ctx, this.bgmGain, delay, 0.065)
         }
 
         this.nextBgmTime += stepDurationSec
@@ -325,19 +354,32 @@ class GameAudioService {
     this.unlocked = true
     const ctx = this.ensureContext()
     if (ctx && ctx.state === 'suspended') {
-      void ctx.resume().then(() => {
-        if (!this.isContextWarmed) {
-          this.warmContextBuffer(ctx)
-        }
-        if (!this.bgmGain) {
-          this.initBgmChannel(ctx)
-        }
-      })
+      this.attachPreUnlockListeners()
+      void ctx
+        .resume()
+        .then(() => {
+          if (!this.isContextWarmed) {
+            this.warmContextBuffer(ctx)
+          }
+          if (!this.bgmGain) {
+            this.initBgmChannel(ctx)
+          }
+          if (ctx.state === 'running') {
+            this.detachPreUnlockListeners()
+          }
+        })
+        .catch(() => {
+          // Menunggu interaksi pengguna berikutnya
+        })
+    } else if (ctx && ctx.state === 'running') {
+      this.detachPreUnlockListeners()
     }
     if (this.cachedVoices.length === 0) {
       this.refreshVoices()
     }
-    this.warmSpeechEngine()
+    if (ctx?.state === 'running') {
+      this.warmSpeechEngine()
+    }
     if (!this.coreVoicePreloaded) {
       this.coreVoicePreloaded = true
       this.preloadVoiceTexts([

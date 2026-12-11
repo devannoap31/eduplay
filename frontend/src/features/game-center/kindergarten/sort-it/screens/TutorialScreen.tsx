@@ -131,14 +131,14 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
   }, [levelId, mode])
 
   return (
-    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex h-full w-full max-w-5xl flex-col items-center justify-center px-4 pt-2 pb-3 sm:px-8 sm:pt-4 sm:pb-4">
-      <div className="mb-2 w-full max-w-3xl pt-0.5 sm:mb-3">
+    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex h-full w-full max-w-4xl flex-col items-center justify-center px-4 pt-1 pb-3 sm:px-8 sm:pt-2 sm:pb-4">
+      <div className="mb-2 w-full max-w-2xl pt-0.5 sm:mb-2.5">
         <GameMascot mood="point" size="sm" message={mascotMessage} onSpeak={onSpeak} />
       </div>
 
-      <div className="ocean-panel w-full rounded-[36px] p-4 sm:p-6">
-        <div className="mb-3 flex flex-col items-center text-center">
-          <h2 className="text-2xl font-black text-sky-950 sm:text-3xl">
+      <div className="ocean-panel w-full rounded-[30px] p-3.5 sm:p-5">
+        <div className="mb-2.5 flex flex-col items-center text-center">
+          <h2 className="text-xl font-black text-sky-950 sm:text-2xl">
             Cara Bermain {levelTitle}!
           </h2>
           <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
@@ -373,10 +373,10 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
         )}
 
         {/* Tombol Mulai */}
-        <div className="mt-3.5 flex flex-wrap items-center justify-center gap-4 sm:mt-4">
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-3 sm:mt-3.5">
           <BubbleButton
             variant="mint"
-            size="lg"
+            size="md"
             pill
             icon="play"
             label={mode === 'color' ? 'Ketuk & Warnai Dulu!' : 'Ayo Mulai Bermain!'}
@@ -385,7 +385,7 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
           {mode === 'color' && (
             <BubbleButton
               variant="aqua"
-              size="md"
+              size="sm"
               pill
               icon="next"
               label="Lewati ke Game"

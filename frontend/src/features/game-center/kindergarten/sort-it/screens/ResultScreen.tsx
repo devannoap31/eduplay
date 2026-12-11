@@ -19,16 +19,16 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   onSpeak,
 }) => {
   return (
-    <section className="animate-screen-enter ifp-compact-y relative z-30 mx-auto flex h-full w-full max-w-5xl flex-col items-center justify-center px-4 pb-4 sm:px-8">
-      <div className="animate-speech-pop ocean-panel flex w-full flex-col items-center rounded-[40px] p-5 text-center sm:p-7">
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full border-2 border-white bg-emerald-500 px-5 py-1.5 text-sm font-black text-white shadow-sm sm:text-base">
-          <svg viewBox="0 0 24 24" className="h-5 w-5 fill-amber-300" aria-hidden="true">
+    <section className="animate-screen-enter ifp-compact-y relative z-30 mx-auto flex h-full w-full max-w-4xl flex-col items-center justify-center px-4 pb-4 sm:px-8">
+      <div className="animate-speech-pop ocean-panel flex w-full flex-col items-center rounded-[32px] p-4 text-center sm:p-6">
+        <div className="mb-2 inline-flex items-center gap-2 rounded-full border-2 border-white bg-emerald-500 px-4 py-1 text-xs font-black text-white shadow-sm sm:text-sm">
+          <svg viewBox="0 0 24 24" className="h-4 w-4 fill-amber-300" aria-hidden="true">
             <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
           </svg>
           <span>Misi Selesai!</span>
         </div>
 
-        <h2 className="text-3xl font-black text-sky-950 sm:text-5xl">
+        <h2 className="text-2xl font-black text-sky-950 sm:text-4xl">
           Hore! {summary.levelTitle} Selesai!
         </h2>
 
@@ -67,10 +67,10 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-4 sm:mt-5">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-4">
           <BubbleButton
             variant="sun"
-            size="lg"
+            size="md"
             pill
             icon="replay"
             label="Main Lagi"
@@ -79,7 +79,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
 
           <BubbleButton
             variant="aqua"
-            size="lg"
+            size="md"
             pill
             icon="home"
             label="Pilih Game Lain"

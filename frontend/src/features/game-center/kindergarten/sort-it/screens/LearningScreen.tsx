@@ -177,7 +177,7 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
   }
 
   return (
-    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col justify-between px-4 pt-1 pb-3 sm:px-8 sm:pb-4 2xl:max-w-[1380px]">
+    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex h-full w-full max-w-5xl flex-col justify-between px-4 pt-1 pb-3 sm:px-8 sm:pb-4 2xl:max-w-[1200px]">
       <div className="flex flex-col items-center gap-3">
         <div
           className="ocean-card flex items-center gap-3 rounded-full px-5 py-2"
@@ -231,13 +231,13 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
       </div>
 
       <div className="my-auto flex flex-col items-center">
-        <div className="ocean-card mb-3 flex items-center gap-4 rounded-full px-5 py-2 sm:mb-4 sm:px-6 sm:py-2.5">
+        <div className="ocean-card mb-3 flex items-center gap-3 rounded-full px-4 py-1.5 sm:mb-4 sm:px-5 sm:py-2">
           <span
-            className="inline-block h-10 w-10 rounded-full border-3 border-white shadow-md sm:h-11 sm:w-11"
+            className="inline-block h-8 w-8 rounded-full border-3 border-white shadow-md sm:h-9 sm:w-9"
             style={{ backgroundColor: currentChallenge.accentHex }}
           />
           <h2
-            className="text-2xl font-black tracking-wide uppercase drop-shadow-[0_2px_0_rgba(255,255,255,0.9)] sm:text-3xl xl:text-4xl"
+            className="text-xl font-black tracking-wide uppercase drop-shadow-[0_2px_0_rgba(255,255,255,0.9)] sm:text-2xl xl:text-3xl"
             style={{ color: currentChallenge.accentHex }}
           >
             CARI WARNA {currentChallenge.targetLabel}!
@@ -292,19 +292,19 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
                 )}
 
                 <div
-                  className={`animate-object-float object-bubble flex h-30 w-30 items-center justify-center rounded-full p-3 transition-all sm:h-36 sm:w-36 sm:p-4 xl:h-42 xl:w-42 ${
+                  className={`animate-object-float object-bubble flex h-26 w-26 items-center justify-center rounded-full p-2.5 transition-all sm:h-32 sm:w-32 sm:p-3.5 xl:h-36 xl:w-36 ${
                     isAnsweredCorrect && isTarget
                       ? 'ring-8 ring-emerald-300 shadow-2xl'
                       : 'hover:scale-105 active:scale-95'
                   }`}
                   style={{ animationDelay: `${idx * 0.35}s` }}
                 >
-                  <div className="h-22 w-22 sm:h-26 sm:w-26 xl:h-30 xl:w-30">
+                  <div className="h-18 w-18 sm:h-22 sm:w-22 xl:h-26 xl:w-26">
                     <ObjectIllustration variant={choice.variant} color={choice.color} />
                   </div>
                 </div>
 
-                <span className="mt-2.5 rounded-full border-2 border-white bg-white/95 px-4 py-1 text-lg font-black text-sky-950 shadow-sm sm:text-xl">
+                <span className="mt-2 rounded-full border-2 border-white bg-white/95 px-3.5 py-0.5 text-base font-black text-sky-950 shadow-sm sm:text-lg">
                   {choice.name}
                 </span>
               </button>
@@ -316,7 +316,7 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
       <div className="relative flex items-center justify-center gap-4 pt-2">
         <BubbleButton
           variant="mint"
-          size="lg"
+          size="md"
           pill
           icon={isLastChallenge ? 'play' : 'next'}
           label={isLastChallenge ? 'Mulai Sort It!' : 'Lanjut'}

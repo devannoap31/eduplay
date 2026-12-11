@@ -117,7 +117,7 @@ const NumberBubble: React.FC<NumberBubbleProps> = ({
       role="button"
       tabIndex={0}
       aria-label={`Angka ${value}, sentuh atau geser ke kotak jawaban`}
-      className={`relative flex h-20 w-20 cursor-grab touch-none items-center justify-center rounded-full border-4 text-4xl font-black text-white select-none transition-transform active:scale-95 active:cursor-grabbing sm:h-24 sm:w-24 sm:text-5xl xl:h-28 xl:w-28 ${styleClass} ${
+      className={`relative flex h-16 w-16 cursor-grab touch-none items-center justify-center rounded-full border-4 text-3xl font-black text-white select-none transition-transform active:scale-95 active:cursor-grabbing sm:h-20 sm:w-20 sm:text-4xl xl:h-22 xl:w-22 ${styleClass} ${
         isHinted ? 'animate-bounce ring-6 ring-amber-300 shadow-[0_0_26px_rgba(253,224,71,0.85)]' : ''
       } ${isRetrying ? 'animate-gentle-wiggle' : ''} ${
         isLocked ? 'pointer-events-none opacity-80' : 'hover:-translate-y-1'
@@ -174,12 +174,12 @@ const FruitGroupBox: React.FC<FruitGroupBoxProps> = ({
 
   const iconSizeClass =
     count === 1
-      ? 'h-20 w-20 sm:h-26 sm:w-26 xl:h-32 xl:w-32'
+      ? 'h-16 w-16 sm:h-20 sm:w-20 xl:h-24 xl:w-24'
       : count <= 3
-        ? 'h-15 w-15 sm:h-19 sm:w-19 xl:h-22 xl:w-22'
+        ? 'h-12 w-12 sm:h-15 sm:w-15 xl:h-18 xl:w-18'
         : count <= 6
-          ? 'h-12 w-12 sm:h-16 sm:w-16 xl:h-18 xl:w-18'
-          : 'h-11 w-11 sm:h-13 sm:w-13 xl:h-15 xl:w-15'
+          ? 'h-10 w-10 sm:h-12 sm:w-12 xl:h-15 xl:w-15'
+          : 'h-9 w-9 sm:h-11 sm:w-11 xl:h-13 xl:w-13'
 
   const gridColsClass =
     count <= 3 ? 'flex flex-wrap items-center justify-center' : 'grid grid-cols-3 place-items-center'
@@ -192,12 +192,12 @@ const FruitGroupBox: React.FC<FruitGroupBoxProps> = ({
         setPulse(true)
         setTimeout(() => setPulse(false), 380)
       }}
-      className={`ocean-panel relative flex min-w-[140px] cursor-pointer flex-col items-center justify-between rounded-[32px] px-3.5 py-3 transition active:scale-95 md:min-w-[170px] md:px-5 md:py-4 xl:min-w-[235px] xl:px-6 xl:py-5 ${
+      className={`ocean-panel relative flex min-w-[124px] cursor-pointer flex-col items-center justify-between rounded-[26px] px-3 py-2.5 transition active:scale-95 md:min-w-[155px] md:px-4 md:py-3 xl:min-w-[195px] xl:px-5 xl:py-4 ${
         pulse ? 'animate-basket-jelly' : ''
       }`}
       aria-label={`${count} ${fruitName}`}
     >
-      <div className={`min-h-[90px] gap-1.5 sm:min-h-[118px] sm:gap-2 xl:min-h-[144px] ${gridColsClass} content-center`}>
+      <div className={`min-h-[78px] gap-1.5 sm:min-h-[98px] sm:gap-2 xl:min-h-[118px] ${gridColsClass} content-center`}>
         {Array.from({ length: count }, (_, idx) => (
           <img
             key={idx}
@@ -338,14 +338,14 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
   const isRetry = gameState === 'retry'
 
   return (
-    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col justify-between gap-2 px-4 pt-2 pb-3 sm:px-8 sm:pt-3 sm:pb-4 2xl:max-w-[1400px]">
+    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex h-full w-full max-w-5xl flex-col justify-between gap-2 px-4 pt-1.5 pb-3 sm:px-8 sm:pt-2.5 sm:pb-4 2xl:max-w-[1260px]">
       {/* Baris Atas: Maskot Bimo + Kontrol Samping (1–5 / 1–10 + Soal + Kata Kunci + Selesai + Streak tetap di samping) */}
-      <div className="relative flex flex-wrap items-center justify-center gap-2.5 pt-1 md:flex-nowrap md:gap-3">
+      <div className="relative flex flex-wrap items-center justify-center gap-2 pt-0.5 md:flex-nowrap md:gap-2.5">
         <GameMascot mood={mascotMood} size="sm" message={mascotMessage} onSpeak={onSpeak} />
 
-        <div className="flex shrink-0 flex-wrap items-center justify-center gap-2.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-center gap-2">
           <div
-            className="flex items-center gap-1.5 rounded-full border-2 border-white/90 bg-white/85 px-3 py-1.5 shadow-md backdrop-blur-xs"
+            className="flex items-center gap-1 rounded-full border-2 border-white/90 bg-white/85 px-2.5 py-1 shadow-md backdrop-blur-xs"
             role="group"
             aria-label="Pilihan rentang angka pertambahan"
           >
@@ -356,7 +356,7 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
                   key={option.range}
                   type="button"
                   onClick={() => onSelectAdditionRange(option.range)}
-                  className={`flex cursor-pointer items-center gap-1 rounded-full border-2 px-3 py-1 text-sm font-black transition active:scale-95 sm:text-base ${
+                  className={`flex cursor-pointer items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-black transition active:scale-95 sm:text-sm ${
                     isSelected
                       ? 'border-sky-600 bg-sky-500 text-white shadow-sm'
                       : 'border-sky-200 bg-white text-sky-900 hover:bg-sky-50'
@@ -368,7 +368,7 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
             })}
           </div>
 
-          <div className="rounded-full border-2 border-white/90 bg-white/85 px-4 py-2 text-sm font-black whitespace-nowrap text-sky-900 shadow-sm sm:text-base">
+          <div className="rounded-full border-2 border-white/90 bg-white/85 px-3 py-1.5 text-xs font-black whitespace-nowrap text-sky-900 shadow-sm sm:text-sm">
             Soal #{questionIndex + 1}
           </div>
 
@@ -376,9 +376,9 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
             <button
               type="button"
               onClick={onRequestHint}
-              className="flex cursor-pointer items-center gap-2 rounded-full border-2 border-amber-200 bg-amber-400 px-4 py-2 text-sm font-black whitespace-nowrap text-white shadow-[0_4px_0_#d97706] transition hover:brightness-105 active:translate-y-0.5 active:scale-95 sm:px-5 sm:py-2.5 sm:text-base xl:text-lg"
+              className="flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-amber-200 bg-amber-400 px-3.5 py-1.5 text-xs font-black whitespace-nowrap text-white shadow-[0_3px_0_#d97706] transition hover:brightness-105 active:translate-y-0.5 active:scale-95 sm:px-4 sm:py-1.5 sm:text-sm"
             >
-              <svg viewBox="0 0 24 24" className="h-5 w-5 fill-white" aria-hidden="true">
+              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white" aria-hidden="true">
                 <path d="M9 21h6v-1H9v1zm3-19C8.1 2 5 5.1 5 9c0 2.4 1.2 4.5 3 5.7V17c0 .6.4 1 1 1h6c.6 0 1-.4 1-1v-2.3c1.8-1.3 3-3.4 3-5.7 0-3.9-3.1-7-7-7z" />
               </svg>
               <span>Kata Kunci</span>
@@ -389,9 +389,9 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
             <button
               type="button"
               onClick={onFinishSession}
-              className="flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-emerald-200 bg-emerald-500 px-4 py-2 text-sm font-black whitespace-nowrap text-white shadow-[0_4px_0_#15803d] transition hover:brightness-105 active:translate-y-0.5 active:scale-95 sm:px-5 sm:py-2.5 sm:text-base"
+              className="flex cursor-pointer items-center gap-1 rounded-full border-2 border-emerald-200 bg-emerald-500 px-3.5 py-1.5 text-xs font-black whitespace-nowrap text-white shadow-[0_3px_0_#15803d] transition hover:brightness-105 active:translate-y-0.5 active:scale-95 sm:px-4 sm:py-1.5 sm:text-sm"
             >
-              <svg viewBox="0 0 24 24" className="h-5 w-5 fill-white" aria-hidden="true">
+              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white" aria-hidden="true">
                 <path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z" />
               </svg>
               <span>Selesai</span>
@@ -399,7 +399,7 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
           )}
 
           {currentStreak >= 2 && (
-            <div className="animate-speech-pop bubble-btn bubble-btn--sun pointer-events-none inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-black whitespace-nowrap sm:text-base">
+            <div className="animate-speech-pop bubble-btn bubble-btn--sun pointer-events-none inline-flex items-center gap-1.5 px-3 py-1 text-xs font-black whitespace-nowrap sm:text-sm">
               <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white sm:h-5 sm:w-5" aria-hidden="true">
                 <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
               </svg>
@@ -470,7 +470,7 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
         {/* Kotak Jawaban Target */}
         <div
           ref={dropZoneRef}
-          className={`flex h-28 w-28 shrink-0 flex-col items-center justify-center rounded-[32px] border-4 transition-all duration-200 sm:h-34 sm:w-34 xl:h-42 xl:w-42 ${
+          className={`flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-[26px] border-4 transition-all duration-200 sm:h-30 sm:w-30 xl:h-34 xl:w-34 ${
             isCorrect
               ? 'animate-basket-jelly border-emerald-400 bg-emerald-100/95 ring-6 ring-emerald-300 shadow-2xl'
               : isOverDropZone

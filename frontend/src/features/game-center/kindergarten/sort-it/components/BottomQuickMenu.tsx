@@ -116,69 +116,79 @@ export const BottomQuickMenu: React.FC<BottomQuickMenuProps> = ({
   ]
 
   return (
-    <div
-      ref={containerRef}
-      className="pointer-events-auto absolute right-[17px] bottom-[19px] z-40 flex flex-col items-end sm:right-[21px] sm:bottom-[23px]"
-    >
+    <>
       {isOpen && (
         <div
-          className="animate-quick-menu-up mb-3 flex max-h-[65dvh] flex-col items-end gap-2.5 overflow-y-auto overscroll-contain px-1.5 py-1"
-          role="menu"
-          aria-label="Menu cepat bawah kanan"
-        >
-          {actions.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              onClick={item.onSelect}
-              className="ocean-card group flex cursor-pointer items-center gap-3 rounded-full py-2 pr-2.5 pl-5 transition hover:scale-[1.03] active:scale-95"
-            >
-              <span className="text-base font-black whitespace-nowrap text-sky-950 sm:text-lg">
-                {item.label}
-              </span>
-              <span
-                className={`bubble-btn bubble-btn--${item.variant} pointer-events-none h-14 w-14 shrink-0 sm:h-15 sm:w-15`}
-                aria-hidden="true"
-              >
-                <QuickActionSvg icon={item.icon} />
-              </span>
-            </button>
-          ))}
-        </div>
+          className="fixed inset-0 z-[35] bg-sky-950/35 backdrop-blur-xs transition-opacity"
+          aria-hidden="true"
+          onClick={() => setIsOpen(false)}
+        />
       )}
 
-      <div className="relative">
-        <BubbleButton
-          variant={isOpen ? 'sun' : 'aqua'}
-          size="xl"
-          icon={isOpen ? 'close' : 'home'}
-          title={isOpen ? 'Tutup Menu Cepat' : 'Buka Menu Cepat'}
-          ariaLabel={isOpen ? 'Tutup Menu Cepat' : 'Buka Menu Cepat'}
-          onClick={() => {
-            gameAudio.playPop()
-            setIsOpen((prev) => !prev)
-          }}
-        />
-        {!isOpen && (
-          <span
-            className="pointer-events-none absolute -top-2 left-1/2 flex h-6 w-8 -translate-x-1/2 items-center justify-center rounded-full border-2 border-white bg-amber-400 shadow-sm"
-            aria-hidden="true"
+      <div
+        ref={containerRef}
+        className="pointer-events-auto absolute right-[17px] bottom-[19px] z-40 flex flex-col items-end sm:right-[21px] sm:bottom-[23px]"
+      >
+        {isOpen && (
+          <div
+            className="animate-quick-menu-up mb-2.5 flex max-h-[65dvh] flex-col items-end gap-2 overflow-y-auto overscroll-contain px-1.5 py-1"
+            role="menu"
+            aria-label="Menu cepat bawah kanan"
           >
-            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white">
-              <path d="M12 7.5 5.5 14l1.7 1.7L12 10.9l4.8 4.8L18.5 14z" />
-            </svg>
-          </span>
+            {actions.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="menuitem"
+                onClick={item.onSelect}
+                className="ocean-card group flex cursor-pointer items-center gap-2.5 rounded-full py-1.5 pr-2 pl-4 transition hover:scale-[1.03] active:scale-95"
+              >
+                <span className="text-sm font-black whitespace-nowrap text-sky-950 sm:text-base">
+                  {item.label}
+                </span>
+                <span
+                  className={`bubble-btn bubble-btn--${item.variant} pointer-events-none h-11 w-11 shrink-0 sm:h-12 sm:w-12`}
+                  aria-hidden="true"
+                >
+                  <QuickActionSvg icon={item.icon} />
+                </span>
+              </button>
+            ))}
+          </div>
         )}
+
+        <div className="relative">
+          <BubbleButton
+            variant={isOpen ? 'sun' : 'aqua'}
+            size="lg"
+            icon={isOpen ? 'close' : 'home'}
+            title={isOpen ? 'Tutup Menu Cepat' : 'Buka Menu Cepat'}
+            ariaLabel={isOpen ? 'Tutup Menu Cepat' : 'Buka Menu Cepat'}
+            onClick={() => {
+              gameAudio.playPop()
+              setIsOpen((prev) => !prev)
+            }}
+          />
+          {!isOpen && (
+            <span
+              className="pointer-events-none absolute -top-1.5 left-1/2 flex h-5 w-7 -translate-x-1/2 items-center justify-center rounded-full border-2 border-white bg-amber-400 shadow-sm"
+              aria-hidden="true"
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-white">
+                <path d="M12 7.5 5.5 14l1.7 1.7L12 10.9l4.8 4.8L18.5 14z" />
+              </svg>
+            </span>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   )
 }
 
 const QuickActionSvg: React.FC<{ icon: BubbleIconName }> = ({ icon }) => (
   <svg
     viewBox="0 0 24 24"
-    className="relative z-10 h-7 w-7 fill-current drop-shadow-[0_2px_2px_rgba(7,56,115,0.45)] sm:h-8 sm:w-8"
+    className="relative z-10 h-6 w-6 fill-current drop-shadow-[0_2px_2px_rgba(7,56,115,0.45)]"
     aria-hidden="true"
   >
     {icon === 'home' && <path d="M12 3.5 3.5 10.6h2.2V20h5.1v-5.6h2.4V20h5.1v-9.4h2.2L12 3.5z" />}

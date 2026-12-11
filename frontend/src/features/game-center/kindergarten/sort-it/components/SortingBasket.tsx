@@ -38,10 +38,10 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
         ref={ref}
         type="button"
         aria-label={`Keranjang ${basket.label}`}
-        className={`relative flex w-full cursor-pointer touch-manipulation flex-col items-center justify-end rounded-[30px] border-4 px-2.5 pt-3 pb-3 transition-all duration-200 focus:outline-none active:scale-95 sm:px-3 ${
+        className={`relative flex w-full cursor-pointer touch-manipulation flex-col items-center justify-end rounded-[22px] border-4 px-2 pt-2 pb-2 transition-all duration-200 focus:outline-none active:scale-95 sm:px-2.5 ${
           compact
-            ? 'min-h-[122px] sm:min-h-[144px] 2xl:min-h-[168px]'
-            : 'min-h-[156px] sm:min-h-[188px] 2xl:min-h-[214px]'
+            ? 'min-h-[90px] sm:min-h-[106px] xl:min-h-[118px]'
+            : 'min-h-[110px] sm:min-h-[128px] xl:min-h-[144px]'
         } ${
           isHighlighted
             ? `scale-108 ring-8 ${basket.ringClass} shadow-2xl`
@@ -81,11 +81,11 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
         )}
 
         {sortedItems.length > 0 && (
-          <div className="pointer-events-none mb-1.5 flex flex-wrap items-center justify-center gap-1">
+          <div className="pointer-events-none mb-1 flex flex-wrap items-center justify-center gap-1">
             {sortedItems.map((item) => (
               <div
                 key={item.id}
-                className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-white/95 p-1 shadow-sm sm:h-13 sm:w-13 xl:h-14 xl:w-14"
+                className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-white/95 p-0.5 shadow-sm sm:h-9 sm:w-9"
               >
                 <ObjectIllustration variant={item.variant} color={item.color} />
               </div>
@@ -95,7 +95,7 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
 
         <div
           className={`pointer-events-none relative ${
-            compact ? 'h-17 w-24 sm:h-20 sm:w-28' : 'h-22 w-30 sm:h-26 sm:w-36'
+            compact ? 'h-12 w-18 sm:h-14 sm:w-21' : 'h-15 w-21 sm:h-17 sm:w-24'
           }`}
         >
           <svg viewBox="0 0 160 114" className="h-full w-full drop-shadow-sm">
@@ -287,8 +287,8 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
         <span
           className={`mt-1 rounded-full font-black tracking-wide text-white shadow-sm ${
             compact
-              ? 'px-3 py-0.5 text-sm sm:px-4 sm:text-base 2xl:text-lg'
-              : 'px-4 py-1 text-base sm:px-5 sm:text-lg 2xl:text-xl'
+              ? 'px-2.5 py-0.5 text-xs sm:px-3 sm:text-sm'
+              : 'px-3 py-0.5 text-xs sm:px-3.5 sm:text-sm'
           } ${basket.badgeBgClass}`}
         >
           {basket.label}

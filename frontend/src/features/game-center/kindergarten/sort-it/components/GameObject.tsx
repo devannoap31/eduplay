@@ -175,7 +175,7 @@ export const GameObject = forwardRef<HTMLDivElement, GameObjectProps>(
         )}
 
         <div
-          className={`object-bubble relative flex items-center justify-center rounded-full p-2.5 transition-all sm:p-3.5 ${
+          className={`object-bubble relative flex items-center justify-center rounded-full p-1.5 transition-all sm:p-2 ${
             dense ? 'ifp-object-bubble--dense' : 'ifp-object-bubble'
           } ${
             isSelected
@@ -210,7 +210,7 @@ export const GameObject = forwardRef<HTMLDivElement, GameObjectProps>(
         </div>
 
         <span
-          className={`pointer-events-none -mt-3 z-10 rounded-full border-2 px-4 py-0.5 text-base font-black shadow-md sm:text-lg ${
+          className={`pointer-events-none -mt-2 z-10 rounded-full border-2 px-3 py-0.5 text-sm font-black shadow-md sm:px-3.5 sm:text-base ${
             isSelected ? 'border-white bg-amber-400 text-white' : 'border-white bg-white/95 text-sky-950'
           }`}
         >

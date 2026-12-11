@@ -24,10 +24,10 @@ export const GameMascot: React.FC<GameMascotProps> = ({
 
   const sizeClass =
     size === 'sm'
-      ? 'h-32 w-32 sm:h-38 sm:w-38 xl:h-42 xl:w-42'
+      ? 'h-24 w-24 sm:h-28 sm:w-28 xl:h-32 xl:w-32'
       : size === 'lg'
-        ? 'h-52 w-52 sm:h-62 sm:w-62'
-        : 'h-42 w-42 sm:h-48 sm:w-48 xl:h-52 xl:w-52'
+        ? 'h-40 w-40 sm:h-48 sm:w-48'
+        : 'h-30 w-30 sm:h-34 sm:w-34 xl:h-38 xl:w-38'
 
   // 5 gaya selebrasi ceria (selalu menghadap depan):
   // 0 = Lompat tinggi, 1 = Putar 360° tampak depan, 2 = Condong kanan-kiri + lompat,
@@ -305,12 +305,12 @@ export const GameMascot: React.FC<GameMascotProps> = ({
       {showBubble && message && (
         <div
           key={message}
-          className="animate-speech-pop ocean-panel relative min-w-0 max-w-xl rounded-[28px] px-4 py-2.5 sm:px-5 sm:py-3"
+          className="animate-speech-pop ocean-panel relative min-w-0 max-w-xl rounded-[24px] px-4 py-2 sm:px-5 sm:py-2.5"
         >
           <div className="flex items-center gap-2.5 sm:gap-3">
             <p
               className={`leading-snug font-extrabold text-sky-950 ${
-                size === 'sm' ? 'text-base sm:text-xl' : 'text-lg sm:text-xl lg:text-2xl'
+                size === 'sm' ? 'text-sm sm:text-base xl:text-lg' : 'text-base sm:text-lg xl:text-xl'
               }`}
             >
               {message}

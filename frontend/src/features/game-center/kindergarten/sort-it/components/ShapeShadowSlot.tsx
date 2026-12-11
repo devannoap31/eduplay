@@ -95,10 +95,10 @@ export const ShapeShadowSlot = forwardRef<HTMLButtonElement, ShapeShadowSlotProp
         ref={ref}
         type="button"
         aria-label={`Bayangan ${basket.label}`}
-        className={`relative flex w-full cursor-pointer touch-manipulation flex-col items-center justify-between rounded-[30px] border-4 px-2.5 transition-all duration-200 focus:outline-none active:scale-95 sm:px-3 ${
+        className={`relative flex w-full cursor-pointer touch-manipulation flex-col items-center justify-between rounded-[22px] border-4 px-2 transition-all duration-200 focus:outline-none active:scale-95 sm:px-2.5 ${
           compact
-            ? 'min-h-[128px] pt-2 pb-2 sm:min-h-[148px] xl:min-h-[172px] 2xl:min-h-[190px]'
-            : 'min-h-[156px] pt-3 pb-3 sm:min-h-[184px] xl:min-h-[208px] 2xl:min-h-[224px]'
+            ? 'min-h-[94px] pt-1.5 pb-1.5 sm:min-h-[110px] xl:min-h-[126px]'
+            : 'min-h-[114px] pt-2 pb-2 sm:min-h-[132px] xl:min-h-[148px]'
         } ${
           isHighlighted
             ? `scale-108 ring-8 ${basket.ringClass} shadow-2xl`
@@ -134,8 +134,8 @@ export const ShapeShadowSlot = forwardRef<HTMLButtonElement, ShapeShadowSlotProp
               aria-hidden="true"
               className={`pointer-events-none select-none object-contain transition-all duration-200 ${
                 compact
-                  ? 'h-20 w-20 sm:h-24 sm:w-24 xl:h-28 xl:w-28 2xl:h-32 2xl:w-32'
-                  : 'h-24 w-24 sm:h-28 sm:w-28 xl:h-32 xl:w-32 2xl:h-36 2xl:w-36'
+                  ? 'h-16 w-16 sm:h-20 sm:w-20 xl:h-24 xl:w-24'
+                  : 'h-20 w-20 sm:h-24 sm:w-24 xl:h-28 xl:w-28'
               } ${
                 isInviting ? 'scale-105' : ''
               } ${latestItem ? 'opacity-15' : 'opacity-90 drop-shadow-xs'}`}
@@ -145,8 +145,8 @@ export const ShapeShadowSlot = forwardRef<HTMLButtonElement, ShapeShadowSlotProp
               viewBox="0 0 120 120"
               className={`transition-transform duration-200 ${
                 compact
-                  ? 'h-20 w-20 sm:h-24 sm:w-24 xl:h-28 xl:w-28 2xl:h-32 2xl:w-32'
-                  : 'h-24 w-24 sm:h-28 sm:w-28 xl:h-32 xl:w-32 2xl:h-36 2xl:w-36'
+                  ? 'h-16 w-16 sm:h-20 sm:w-20 xl:h-24 xl:w-24'
+                  : 'h-20 w-20 sm:h-24 sm:w-24 xl:h-28 xl:w-28'
               } ${
                 isInviting ? 'scale-105' : ''
               } ${latestItem ? 'opacity-45' : 'opacity-100'}`}
@@ -163,8 +163,8 @@ export const ShapeShadowSlot = forwardRef<HTMLButtonElement, ShapeShadowSlotProp
                 <div
                   className={`animate-speech-pop flex items-center justify-center ${
                     compact
-                      ? 'h-22 w-22 sm:h-26 sm:w-26 xl:h-30 xl:w-30 2xl:h-34 2xl:w-34'
-                      : 'h-24 w-24 sm:h-28 sm:w-28 xl:h-34 xl:w-34 2xl:h-38 2xl:w-38'
+                      ? 'h-18 w-18 sm:h-22 sm:w-22 xl:h-26 xl:w-26'
+                      : 'h-20 w-20 sm:h-24 sm:w-24 xl:h-28 xl:w-28'
                   }`}
                 >
                   <img
@@ -179,8 +179,8 @@ export const ShapeShadowSlot = forwardRef<HTMLButtonElement, ShapeShadowSlotProp
                 <div
                   className={`animate-speech-pop flex items-center justify-center rounded-full border-3 border-white bg-white/95 p-1.5 shadow-md ${
                     compact
-                      ? 'h-20 w-20 sm:h-24 sm:w-24 xl:h-28 xl:w-28 2xl:h-32 2xl:w-32'
-                      : 'h-22 w-22 sm:h-26 sm:w-26 xl:h-30 xl:w-30 2xl:h-34 2xl:w-34'
+                      ? 'h-16 w-16 sm:h-20 sm:w-20 xl:h-24 xl:w-24'
+                      : 'h-18 w-18 sm:h-22 sm:w-22 xl:h-26 xl:w-26'
                   }`}
                 >
                   <ObjectIllustration variant={latestItem.variant} color={latestItem.color} />
@@ -196,7 +196,7 @@ export const ShapeShadowSlot = forwardRef<HTMLButtonElement, ShapeShadowSlotProp
         </div>
 
         <span
-          className={`mt-1 rounded-full px-4 py-1 text-base font-black tracking-wide text-white shadow-sm sm:px-5 sm:text-lg ${
+          className={`mt-1 rounded-full px-3.5 py-0.5 text-sm font-black tracking-wide text-white shadow-sm sm:px-4 sm:text-base ${
             hideLabel && !latestItem ? 'bg-slate-400' : basket.badgeBgClass
           }`}
         >

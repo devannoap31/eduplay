@@ -28,22 +28,22 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   }
 
   return (
-    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col items-center justify-evenly px-4 pt-1 pb-4 sm:px-8 sm:pb-6 2xl:max-w-[1380px]">
+    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex h-full w-full max-w-5xl flex-col items-center justify-evenly px-4 pt-1 pb-5 sm:px-8 sm:pb-6 2xl:max-w-[1200px]">
       <div className="text-center">
-        <h1 className="text-4xl font-black tracking-tight text-white drop-shadow-[0_5px_0_rgba(10,74,142,0.55)] sm:text-5xl xl:text-6xl 2xl:text-7xl">
+        <h1 className="text-3xl font-black tracking-tight text-white drop-shadow-[0_4px_0_rgba(10,74,142,0.55)] sm:text-5xl 2xl:text-6xl">
           Sort It!
         </h1>
-        <p className="mt-1 inline-block rounded-full border-2 border-white/80 bg-sky-900/30 px-4 py-0.5 text-sm font-extrabold tracking-wide text-cyan-50 backdrop-blur-xs sm:text-base xl:text-lg">
+        <p className="mt-1 inline-block rounded-full border-2 border-white/80 bg-sky-900/30 px-3.5 py-0.5 text-xs font-extrabold tracking-wide text-cyan-50 backdrop-blur-xs sm:text-sm xl:text-base">
           Petualangan Bawah Laut
         </p>
       </div>
 
-      <div className="flex w-full max-w-3xl flex-col items-center justify-center">
+      <div className="flex w-full max-w-2xl flex-col items-center justify-center">
         <GameMascot mood="wave" size="md" message={mascotMessage} onSpeak={onSpeak} />
       </div>
 
       {/* Pilihan 5 Mode Bermain (selalu sejajar 1 baris pada layar >= 768px agar tidak bergeser di IFP) */}
-      <div className="grid w-full grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5 md:gap-3.5 2xl:gap-5">
+      <div className="grid w-full grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5 md:gap-3 2xl:gap-4">
         {GAME_LEVELS.map((level, idx) => {
           const badgeColor =
             idx === 0
@@ -59,14 +59,14 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             <button
               key={level.id}
               type="button"
-              className={`flex min-h-[104px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[28px] p-3 text-center transition duration-200 hover:-translate-y-0.5 active:scale-95 sm:p-4 xl:min-h-[128px] 2xl:min-h-[146px] 2xl:p-5 ${currentLevelId === level.id
+              className={`flex min-h-[92px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[24px] p-2.5 text-center transition duration-200 hover:-translate-y-0.5 active:scale-95 sm:min-h-[104px] sm:p-3 xl:min-h-[114px] 2xl:min-h-[128px] 2xl:p-4 ${currentLevelId === level.id
                 ? 'ocean-card ocean-card--active scale-[1.04]'
                 : 'ocean-card opacity-90 hover:opacity-100'
                 }`}
               onClick={() => onSelectLevel(level.id)}
             >
-              <div className="flex items-center gap-2.5">
-                <div className="object-bubble flex h-13 w-13 shrink-0 items-center justify-center rounded-full p-1.5 sm:h-15 sm:w-15 2xl:h-18 2xl:w-18">
+              <div className="flex items-center gap-2">
+                <div className="object-bubble flex h-11 w-11 shrink-0 items-center justify-center rounded-full p-1.5 sm:h-12 sm:w-12 2xl:h-14 2xl:w-14">
                   {level.iconImageSrc ? (
                     <img
                       src={level.iconImageSrc}
@@ -80,14 +80,14 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
                   )}
                 </div>
                 <span
-                  className={`rounded-full border-2 border-white/85 px-3 py-0.5 text-xs font-black text-white shadow-sm sm:text-sm ${badgeColor}`}
+                  className={`rounded-full border-2 border-white/85 px-2.5 py-0.5 text-[11px] font-black text-white shadow-sm sm:text-xs ${badgeColor}`}
                 >
                   {level.badge}
                 </span>
               </div>
               <div>
-                <p className="text-base font-black text-sky-950 sm:text-lg 2xl:text-xl">{level.title}</p>
-                <p className="text-xs font-bold text-sky-800/85 sm:text-sm">
+                <p className="text-sm font-black text-sky-950 sm:text-base xl:text-lg">{level.title}</p>
+                <p className="text-[11px] font-bold text-sky-800/85 sm:text-xs">
                   {level.id === 'color-basic' ? '4 & 6 Warna Seru!' : level.subtitle}
                 </p>
               </div>
@@ -96,10 +96,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-4">
+      <div className="flex flex-wrap items-center justify-center gap-3.5">
         <BubbleButton
           variant="sun"
-          size="xl"
+          size="lg"
           pill
           icon="play"
           label="Ayo Bermain!"
@@ -108,7 +108,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 
         <BubbleButton
           variant="aqua"
-          size="lg"
+          size="md"
           pill
           icon="next"
           label="Langsung Main"

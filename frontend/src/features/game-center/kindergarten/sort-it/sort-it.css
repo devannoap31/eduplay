@@ -12,23 +12,23 @@
 
 /* Penyesuaian proporsional khusus layar TV IFP (dari 720p scaled hingga 4K) */
 .ifp-object-bubble {
-  width: clamp(6.25rem, 14vh, 9.5rem);
-  height: clamp(6.25rem, 14vh, 9.5rem);
+  width: clamp(6rem, 13.5vh, 8.75rem);
+  height: clamp(6rem, 13.5vh, 8.75rem);
 }
 
 .ifp-object-inner {
-  width: clamp(4.4rem, 10.6vh, 7.2rem);
-  height: clamp(4.4rem, 10.6vh, 7.2rem);
+  width: clamp(4.9rem, 11.2vh, 7.3rem);
+  height: clamp(4.9rem, 11.2vh, 7.3rem);
 }
 
 .ifp-object-bubble--dense {
-  width: clamp(5.65rem, 12.5vh, 8.5rem);
-  height: clamp(5.65rem, 12.5vh, 8.5rem);
+  width: clamp(5.5rem, 12.2vh, 8rem);
+  height: clamp(5.5rem, 12.2vh, 8rem);
 }
 
 .ifp-object-inner--dense {
-  width: clamp(4rem, 9.3vh, 6.4rem);
-  height: clamp(4rem, 9.3vh, 6.4rem);
+  width: clamp(4.5rem, 10.2vh, 6.7rem);
+  height: clamp(4.5rem, 10.2vh, 6.7rem);
 }
 
 @media (max-height: 790px) {

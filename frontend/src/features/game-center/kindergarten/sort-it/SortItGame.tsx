@@ -120,7 +120,10 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
 
   useTvNavigation(handleTvBack)
 
-  useEffect(() => () => gameAudio.stopAll(), [])
+  useEffect(() => {
+    gameAudio.unlock()
+    return () => gameAudio.stopAll()
+  }, [])
 
   const isGameplay =
     gameState === 'playing' ||

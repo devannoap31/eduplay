@@ -30,23 +30,23 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
     gameState === 'retry'
 
   return (
-    <header className="relative z-30 flex flex-wrap items-center justify-between gap-2 px-4 py-2 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-3">
+    <header className="relative z-30 flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-2">
       {/* Kiri: Identitas Game */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5">
         <button
           type="button"
-          className="ocean-card flex min-h-[58px] cursor-pointer items-center gap-3 rounded-full px-4 py-2 transition hover:scale-[1.03] active:scale-95 sm:min-h-[64px] xl:min-h-[68px] xl:px-5"
+          className="ocean-card flex min-h-[46px] min-w-[185px] cursor-pointer items-center gap-3 rounded-full px-5 py-1.5 transition hover:scale-[1.03] active:scale-95 sm:min-h-[50px] sm:min-w-[210px] sm:px-6 xl:min-h-[54px] xl:min-w-[230px] xl:px-7"
           onClick={gameState === 'welcome' && onExitGame ? onExitGame : onBackHome}
         >
           <span
-            className="bubble-btn bubble-btn--sun pointer-events-none h-10 w-10 text-xl font-black sm:h-11 sm:w-11 xl:h-12 xl:w-12 xl:text-2xl"
+            className="bubble-btn bubble-btn--sun pointer-events-none h-8 w-8 shrink-0 text-base font-black sm:h-9 sm:w-9 sm:text-lg xl:h-10 xl:w-10 xl:text-xl"
             aria-hidden="true"
           >
             S
           </span>
-          <div className="pr-1.5 text-left leading-tight">
-            <p className="text-lg font-black text-sky-950 sm:text-xl xl:text-2xl">Sort It!</p>
-            <p className="text-xs font-extrabold text-sky-700 sm:text-sm xl:text-base">
+          <div className="pr-2 text-left leading-tight">
+            <p className="text-base font-black text-sky-950 sm:text-lg xl:text-xl">Sort It!</p>
+            <p className="text-[11px] font-extrabold text-sky-700 sm:text-xs xl:text-sm">
               {levelTitle}
             </p>
           </div>
@@ -54,33 +54,33 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
       </div>
 
       {/* Kanan: Progres Mutiara & Lencana Babak Aktif */}
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2">
         {isInGameplay ? (
-          <div className="ocean-card flex min-h-[58px] items-center gap-3 rounded-full px-4 py-2 sm:min-h-[64px] sm:px-5 xl:min-h-[68px] xl:px-6">
+          <div className="ocean-card flex min-h-[46px] items-center gap-2.5 rounded-full px-3.5 py-1.5 sm:min-h-[50px] sm:px-4 xl:min-h-[54px] xl:px-5">
             {levelBadge && (
-              <span className="rounded-full border-2 border-white bg-sky-500 px-3.5 py-1 text-sm font-black text-white shadow-xs sm:text-base xl:text-lg">
+              <span className="rounded-full border-2 border-white bg-sky-500 px-2.5 py-0.5 text-xs font-black text-white shadow-xs sm:text-sm">
                 {levelBadge}
               </span>
             )}
             {isEndless || totalObjects <= 0 ? (
-              <div className="flex items-center gap-2">
-                <svg viewBox="0 0 24 24" className="h-6 w-6 fill-amber-400" aria-hidden="true">
+              <div className="flex items-center gap-1.5">
+                <svg viewBox="0 0 24 24" className="h-5 w-5 fill-amber-400" aria-hidden="true">
                   <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
                 </svg>
-                <span className="text-base font-black text-sky-950 sm:text-lg xl:text-xl">
+                <span className="text-sm font-black text-sky-950 sm:text-base xl:text-lg">
                   {correctCount} Benar
                 </span>
               </div>
             ) : (
               <>
-                <div className="flex items-center gap-1.5 sm:gap-2">
+                <div className="flex items-center gap-1 sm:gap-1.5">
                   {Array.from({ length: totalObjects }, (_, idx) => {
                     const n = idx + 1
                     const isDone = n <= correctCount
                     return (
                       <span
                         key={n}
-                        className={`inline-block h-4 w-4 rounded-full border-2 transition-all duration-300 sm:h-4.5 sm:w-4.5 xl:h-5 xl:w-5 ${
+                        className={`inline-block h-3 w-3 rounded-full border-2 transition-all duration-300 sm:h-3.5 sm:w-3.5 xl:h-4 xl:w-4 ${
                           isDone
                             ? 'scale-115 border-white bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.85)]'
                             : 'border-white/80 bg-sky-200/70'
@@ -89,23 +89,23 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
                     )
                   })}
                 </div>
-                <span className="text-base font-black text-sky-950 sm:text-lg xl:text-xl">
+                <span className="text-sm font-black text-sky-950 sm:text-base xl:text-lg">
                   {correctCount} / {totalObjects}
                 </span>
               </>
             )}
           </div>
         ) : (
-          <div className="ocean-card flex min-h-[58px] items-center gap-2.5 rounded-full px-4 py-2 sm:min-h-[64px] sm:px-5 xl:min-h-[68px] xl:px-6">
+          <div className="ocean-card flex min-h-[46px] items-center gap-2 rounded-full px-3.5 py-1.5 sm:min-h-[50px] sm:px-4 xl:min-h-[54px] xl:px-5">
             <span
-              className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-amber-400 shadow-xs sm:h-9 sm:w-9 xl:h-10 xl:w-10"
+              className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-amber-400 shadow-xs sm:h-8 sm:w-8"
               aria-hidden="true"
             >
-              <svg viewBox="0 0 24 24" className="h-5 w-5 fill-white">
+              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white">
                 <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
               </svg>
             </span>
-            <span className="text-base font-black text-sky-950 sm:text-lg xl:text-xl">
+            <span className="text-sm font-black text-sky-950 sm:text-base xl:text-lg">
               {gameState === 'completed'
                 ? `Misi Selesai • ${levelTitle}`
                 : levelBadge
