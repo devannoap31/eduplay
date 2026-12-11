@@ -104,11 +104,11 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
 
   const basketGridClass = useMemo(() => {
     const count = baskets.length
-    if (count === 3) return 'grid-cols-3 gap-4 sm:gap-6'
-    if (count >= 8) return 'grid-cols-4 gap-2.5 sm:gap-4'
-    if (count === 5) return 'grid-cols-3 gap-3 sm:grid-cols-5 sm:gap-4'
-    if (count === 6) return 'grid-cols-3 gap-3 sm:grid-cols-6 sm:gap-3.5'
-    return 'grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5'
+    if (count === 3) return 'grid-cols-3 gap-2 sm:gap-6'
+    if (count >= 8) return 'grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4'
+    if (count === 5) return 'grid-cols-3 gap-2.5 md:grid-cols-5 md:gap-4'
+    if (count === 6) return 'grid-cols-3 gap-2.5 md:grid-cols-6 md:gap-3.5'
+    return 'grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-5'
   }, [baskets.length])
 
   const registerObjectRef = (id: string) => (el: HTMLDivElement | null): void => {
@@ -327,7 +327,7 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   }, [gameState, lastCorrectBasket, selectedObjectId, lastRetryObjectId, baskets])
 
   return (
-    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex h-full w-full max-w-5xl flex-col justify-between gap-2 px-4 pt-1.5 pb-3 sm:px-8 sm:pt-2.5 sm:pb-4 2xl:max-w-[1260px]">
+    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col justify-between gap-2 px-3 pt-1.5 pb-20 sm:px-8 sm:pt-2.5 sm:pb-24 md:h-full md:pb-4 2xl:max-w-[1260px]">
       {/* Baris Atas: Maskot Bimo + Kontrol Samping (Pilihan 4/6 Warna + Kata Kunci + Beruntun tetap sejajar di samping) */}
       <div className="relative flex flex-wrap items-center justify-center gap-2 pt-0.5 md:flex-nowrap md:gap-2.5">
         <GameMascot mood={mascotMood} size="sm" message={mascotMessage} onSpeak={onSpeak} />
@@ -415,10 +415,10 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
       )}
 
       {/* Panggung Terbuka Dunia Bermain */}
-      <div className="relative flex flex-1 items-center justify-center px-2 py-1">
+      <div className="relative flex flex-1 items-center justify-center px-1 py-1 sm:px-2">
         <div
           className={`flex max-w-5xl flex-wrap items-center justify-center ${
-            baskets.length >= 8 || remainingObjects.length > 8 ? 'gap-3 sm:gap-5' : 'gap-4 sm:gap-7'
+            baskets.length >= 8 || remainingObjects.length > 8 ? 'gap-2.5 sm:gap-5' : 'gap-3 sm:gap-7'
           }`}
         >
           {remainingObjects.map((item, idx) => (

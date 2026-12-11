@@ -131,7 +131,7 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
   }, [levelId, mode])
 
   return (
-    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex h-full w-full max-w-4xl flex-col items-center justify-center px-4 pt-1 pb-3 sm:px-8 sm:pt-2 sm:pb-4">
+    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex min-h-full w-full max-w-4xl flex-col items-center justify-start px-3 pt-1 pb-20 sm:px-8 sm:pt-2 sm:pb-24 md:h-full md:justify-center md:pb-4">
       <div className="mb-2 w-full max-w-2xl pt-0.5 sm:mb-2.5">
         <GameMascot mood="point" size="sm" message={mascotMessage} onSpeak={onSpeak} />
       </div>
@@ -154,30 +154,30 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
         {/* Panggung Animasi Contoh Cara Main (Video Panduan Interaktif dengan Arahan Tangan) */}
         {mode === 'addition' ? (
           <div
-            className="ifp-tutorial-stage relative mx-auto h-[246px] w-[330px] overflow-hidden rounded-[28px] border-3 border-white/90 bg-gradient-to-b from-sky-200/80 via-cyan-100/70 to-amber-100/80 shadow-inner [--demo-dx:112px] [--demo-dy:-164px] sm:h-[272px] sm:w-[440px] sm:[--demo-dx:132px] sm:[--demo-dy:-178px]"
+            className="ifp-tutorial-stage relative mx-auto h-[246px] w-full max-w-[330px] overflow-hidden rounded-[28px] border-3 border-white/90 bg-gradient-to-b from-sky-200/80 via-cyan-100/70 to-amber-100/80 shadow-inner [--demo-dx:112px] [--demo-dy:-164px] sm:h-[272px] sm:w-[440px] sm:max-w-none sm:[--demo-dx:132px] sm:[--demo-dy:-178px]"
             aria-hidden="true"
           >
             {/* Persamaan contoh: 1 Apel + 1 Apel = [ ? ] */}
-            <div className="pointer-events-none absolute top-4 inset-x-3 flex items-center justify-center gap-2 sm:gap-3">
-              <div className="ocean-panel flex flex-col items-center rounded-2xl px-3 py-1.5">
-                <img src={appleRedImg} alt="" className="h-10 w-10 object-contain sm:h-12 sm:w-12" />
-                <span className="mt-0.5 rounded-full bg-sky-500 px-2 text-[11px] font-black text-white">
+            <div className="pointer-events-none absolute top-4 inset-x-2 flex items-center justify-center gap-1.5 sm:inset-x-3 sm:gap-3">
+              <div className="ocean-panel flex flex-col items-center rounded-2xl px-2 py-1 sm:px-3 sm:py-1.5">
+                <img src={appleRedImg} alt="" className="h-9 w-9 object-contain sm:h-12 sm:w-12" />
+                <span className="mt-0.5 rounded-full bg-sky-500 px-2 text-[10px] font-black text-white sm:text-[11px]">
                   1 Apel
                 </span>
               </div>
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-400 text-xl font-black text-white shadow-xs">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-400 text-lg font-black text-white shadow-xs sm:h-8 sm:w-8 sm:text-xl">
                 +
               </span>
-              <div className="ocean-panel flex flex-col items-center rounded-2xl px-3 py-1.5">
-                <img src={appleRedImg} alt="" className="h-10 w-10 object-contain sm:h-12 sm:w-12" />
-                <span className="mt-0.5 rounded-full bg-rose-500 px-2 text-[11px] font-black text-white">
+              <div className="ocean-panel flex flex-col items-center rounded-2xl px-2 py-1 sm:px-3 sm:py-1.5">
+                <img src={appleRedImg} alt="" className="h-9 w-9 object-contain sm:h-12 sm:w-12" />
+                <span className="mt-0.5 rounded-full bg-rose-500 px-2 text-[10px] font-black text-white sm:text-[11px]">
                   1 Apel
                 </span>
               </div>
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-500 text-xl font-black text-white shadow-xs">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-500 text-lg font-black text-white shadow-xs sm:h-8 sm:w-8 sm:text-xl">
                 =
               </span>
-              <div className="animate-demo-basket relative flex h-16 w-16 items-center justify-center rounded-2xl border-3 border-dashed border-amber-400 bg-white/90 text-3xl font-black text-amber-500 sm:h-18 sm:w-18">
+              <div className="animate-demo-basket relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-3 border-dashed border-amber-400 bg-white/90 text-2xl font-black text-amber-500 sm:h-18 sm:w-18 sm:text-3xl">
                 ?
                 <div className="animate-demo-star absolute -top-8 left-1/2 z-30 flex items-center gap-1 rounded-full border-2 border-white bg-amber-400 px-3 py-0.5 text-sm font-black whitespace-nowrap text-white shadow-lg">
                   <span>2!</span>
@@ -227,7 +227,7 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
           </div>
         ) : (
         <div
-          className="ifp-tutorial-stage relative mx-auto h-[246px] w-[330px] overflow-hidden rounded-[28px] border-3 border-white/90 bg-gradient-to-b from-sky-200/80 via-cyan-100/70 to-amber-100/80 shadow-inner [--demo-dx:165px] [--demo-dy:124px] sm:h-[272px] sm:w-[440px] sm:[--demo-dx:220px] sm:[--demo-dy:136px]"
+          className="ifp-tutorial-stage relative mx-auto h-[246px] w-full max-w-[330px] overflow-hidden rounded-[28px] border-3 border-white/90 bg-gradient-to-b from-sky-200/80 via-cyan-100/70 to-amber-100/80 shadow-inner [--demo-dx:165px] [--demo-dy:124px] sm:h-[272px] sm:w-[440px] sm:max-w-none sm:[--demo-dx:220px] sm:[--demo-dy:136px]"
           aria-hidden="true"
         >
           {/* Garis panah melengkung penuntun arah */}

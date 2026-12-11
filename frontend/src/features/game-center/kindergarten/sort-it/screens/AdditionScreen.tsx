@@ -174,12 +174,12 @@ const FruitGroupBox: React.FC<FruitGroupBoxProps> = ({
 
   const iconSizeClass =
     count === 1
-      ? 'h-16 w-16 sm:h-20 sm:w-20 xl:h-24 xl:w-24'
+      ? 'h-14 w-14 sm:h-20 sm:w-20 xl:h-24 xl:w-24'
       : count <= 3
-        ? 'h-12 w-12 sm:h-15 sm:w-15 xl:h-18 xl:w-18'
+        ? 'h-11 w-11 sm:h-15 sm:w-15 xl:h-18 xl:w-18'
         : count <= 6
-          ? 'h-10 w-10 sm:h-12 sm:w-12 xl:h-15 xl:w-15'
-          : 'h-9 w-9 sm:h-11 sm:w-11 xl:h-13 xl:w-13'
+          ? 'h-9 w-9 sm:h-12 sm:w-12 xl:h-15 xl:w-15'
+          : 'h-8 w-8 sm:h-11 sm:w-11 xl:h-13 xl:w-13'
 
   const gridColsClass =
     count <= 3 ? 'flex flex-wrap items-center justify-center' : 'grid grid-cols-3 place-items-center'
@@ -192,7 +192,7 @@ const FruitGroupBox: React.FC<FruitGroupBoxProps> = ({
         setPulse(true)
         setTimeout(() => setPulse(false), 380)
       }}
-      className={`ocean-panel relative flex min-w-[124px] cursor-pointer flex-col items-center justify-between rounded-[26px] px-3 py-2.5 transition active:scale-95 md:min-w-[155px] md:px-4 md:py-3 xl:min-w-[195px] xl:px-5 xl:py-4 ${
+      className={`ocean-panel relative flex min-w-[104px] cursor-pointer flex-col items-center justify-between rounded-[24px] px-2.5 py-2 transition active:scale-95 sm:min-w-[136px] sm:rounded-[26px] md:min-w-[155px] md:px-4 md:py-3 xl:min-w-[195px] xl:px-5 xl:py-4 ${
         pulse ? 'animate-basket-jelly' : ''
       }`}
       aria-label={`${count} ${fruitName}`}
@@ -338,7 +338,7 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
   const isRetry = gameState === 'retry'
 
   return (
-    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex h-full w-full max-w-5xl flex-col justify-between gap-2 px-4 pt-1.5 pb-3 sm:px-8 sm:pt-2.5 sm:pb-4 2xl:max-w-[1260px]">
+    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col justify-between gap-2 px-3 pt-1.5 pb-20 sm:px-8 sm:pt-2.5 sm:pb-24 md:h-full md:pb-4 2xl:max-w-[1260px]">
       {/* Baris Atas: Maskot Bimo + Kontrol Samping (1–5 / 1–10 + Soal + Kata Kunci + Selesai + Streak tetap di samping) */}
       <div className="relative flex flex-wrap items-center justify-center gap-2 pt-0.5 md:flex-nowrap md:gap-2.5">
         <GameMascot mood={mascotMood} size="sm" message={mascotMessage} onSpeak={onSpeak} />
@@ -446,7 +446,7 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
 
         {/* Simbol Tambah (+) */}
         <div
-          className="flex h-12 w-12 items-center justify-center rounded-full border-3 border-white bg-amber-400 text-3xl font-black text-white shadow-[0_5px_0_#d97706] sm:h-15 sm:w-15 sm:text-4xl"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-3 border-white bg-amber-400 text-2xl font-black text-white shadow-[0_5px_0_#d97706] sm:h-15 sm:w-15 sm:text-4xl"
           aria-label="ditambah"
         >
           +
@@ -461,7 +461,7 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
 
         {/* Simbol Sama Dengan (=) */}
         <div
-          className="flex h-12 w-12 items-center justify-center rounded-full border-3 border-white bg-sky-500 text-3xl font-black text-white shadow-[0_5px_0_#0369a1] sm:h-15 sm:w-15 sm:text-4xl"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-3 border-white bg-sky-500 text-2xl font-black text-white shadow-[0_5px_0_#0369a1] sm:h-15 sm:w-15 sm:text-4xl"
           aria-label="sama dengan"
         >
           =

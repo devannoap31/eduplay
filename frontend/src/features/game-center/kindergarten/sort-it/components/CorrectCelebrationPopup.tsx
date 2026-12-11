@@ -19,8 +19,8 @@ const SPARKLE_STARS = [
   { id: 1, className: '-top-7 left-6 h-10 w-10 text-amber-300', delay: '0s' },
   { id: 2, className: '-top-9 left-1/2 -translate-x-1/2 h-12 w-12 text-yellow-300', delay: '0.15s' },
   { id: 3, className: '-top-7 right-6 h-10 w-10 text-amber-400', delay: '0.3s' },
-  { id: 4, className: 'top-1/3 -left-7 h-9 w-9 text-yellow-200', delay: '0.2s' },
-  { id: 5, className: 'top-1/3 -right-7 h-9 w-9 text-amber-300', delay: '0.4s' },
+  { id: 4, className: 'top-1/3 -left-3 h-8 w-8 text-yellow-200 sm:-left-7 sm:h-9 sm:w-9', delay: '0.2s' },
+  { id: 5, className: 'top-1/3 -right-3 h-8 w-8 text-amber-300 sm:-right-7 sm:h-9 sm:w-9', delay: '0.4s' },
   { id: 6, className: '-bottom-6 left-10 h-9 w-9 text-amber-300', delay: '0.1s' },
   { id: 7, className: '-bottom-7 right-10 h-11 w-11 text-yellow-300', delay: '0.25s' },
 ]
@@ -86,10 +86,10 @@ export const CorrectCelebrationPopup: React.FC<CorrectCelebrationPopupProps> = (
         ))}
 
         {/* Kartu Popup Selebrasi di Tengah Layar */}
-        <div className="ocean-panel relative flex flex-col items-center rounded-[40px] px-6 py-6 text-center ring-6 ring-amber-300/90 shadow-[0_0_55px_rgba(253,224,71,0.65)] sm:px-8 sm:py-7">
+        <div className="ocean-panel relative flex flex-col items-center rounded-[32px] px-4 py-5 text-center ring-6 ring-amber-300/90 shadow-[0_0_55px_rgba(253,224,71,0.65)] sm:rounded-[40px] sm:px-8 sm:py-7">
           {/* Lencana Pujian Besar */}
           <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
-            <span className="bubble-btn bubble-btn--pill bubble-btn--sun pointer-events-none px-7 py-2 text-2xl font-black tracking-wide uppercase sm:text-3xl">
+            <span className="bubble-btn bubble-btn--pill bubble-btn--sun pointer-events-none px-5 py-1.5 text-xl font-black tracking-wide uppercase sm:px-7 sm:py-2 sm:text-3xl">
               {praiseTitle}
             </span>
             {streak >= 2 && (
@@ -100,7 +100,7 @@ export const CorrectCelebrationPopup: React.FC<CorrectCelebrationPopupProps> = (
           </div>
 
           {/* Maskot Bimo Menari Besar + Gambar Benda yang Dijawab */}
-          <div className="my-3 flex items-center justify-center gap-5 sm:gap-8">
+          <div className="my-2 flex items-center justify-center gap-3 sm:my-3 sm:gap-8">
             <div className="shrink-0">
               <GameMascot
                 mood="dance"
@@ -111,8 +111,8 @@ export const CorrectCelebrationPopup: React.FC<CorrectCelebrationPopupProps> = (
             </div>
 
             {(itemImageSrc || (itemVariant && itemColor)) && (
-              <div className="animate-celebrate-item-bob object-bubble flex h-30 w-30 shrink-0 items-center justify-center rounded-full p-3 ring-6 ring-emerald-300 shadow-2xl sm:h-36 sm:w-36 sm:p-4">
-                <div className="h-22 w-22 sm:h-28 sm:w-28">
+              <div className="animate-celebrate-item-bob object-bubble flex h-24 w-24 shrink-0 items-center justify-center rounded-full p-2.5 ring-6 ring-emerald-300 shadow-2xl sm:h-36 sm:w-36 sm:p-4">
+                <div className="h-18 w-18 sm:h-28 sm:w-28">
                   {itemImageSrc ? (
                     <img
                       src={itemImageSrc}

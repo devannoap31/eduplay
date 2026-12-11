@@ -28,7 +28,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   }
 
   return (
-    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex h-full w-full max-w-5xl flex-col items-center justify-evenly px-4 pt-1 pb-5 sm:px-8 sm:pb-6 2xl:max-w-[1200px]">
+    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col items-center justify-start gap-3 px-4 pt-1 pb-20 sm:px-8 sm:pb-24 md:h-full md:justify-evenly md:gap-0 md:pb-6 2xl:max-w-[1200px]">
       <div className="text-center">
         <h1 className="text-3xl font-black tracking-tight text-white drop-shadow-[0_4px_0_rgba(10,74,142,0.55)] sm:text-5xl 2xl:text-6xl">
           Sort It!
@@ -59,7 +59,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             <button
               key={level.id}
               type="button"
-              className={`flex min-h-[92px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[24px] p-2.5 text-center transition duration-200 hover:-translate-y-0.5 active:scale-95 sm:min-h-[104px] sm:p-3 xl:min-h-[114px] 2xl:min-h-[128px] 2xl:p-4 ${currentLevelId === level.id
+              className={`flex min-h-[88px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[24px] p-2.5 text-center transition duration-200 hover:-translate-y-0.5 active:scale-95 sm:min-h-[104px] sm:p-3 xl:min-h-[114px] 2xl:min-h-[128px] 2xl:p-4 ${
+                idx === GAME_LEVELS.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+              } ${currentLevelId === level.id
                 ? 'ocean-card ocean-card--active scale-[1.04]'
                 : 'ocean-card opacity-90 hover:opacity-100'
                 }`}
