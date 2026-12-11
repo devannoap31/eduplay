@@ -733,8 +733,18 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
     }
     : null;
 
+  const showMenuBubbles =
+    screen === 'modeSelect' ||
+    screen === 'menu' ||
+    screen === 'classPick' ||
+    screen === 'studentPick' ||
+    screen === 'studentList';
+
   return (
-    <GameStage backgroundUrl={GUIDED_WRITING_ASSETS.background}>
+    <GameStage
+      backgroundUrl={GUIDED_WRITING_ASSETS.background}
+      showAmbientBubbles={showMenuBubbles}
+    >
       {inRouter && !onExit && <RouterExitHelper onBindNavigate={bindRouterExit} />}
 
       <HudBar
