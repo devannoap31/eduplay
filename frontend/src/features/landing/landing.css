@@ -1,0 +1,170 @@
+@keyframes tirtanusa-sand-emerge-sink {
+  0%,
+  5% {
+    opacity: 0;
+    transform: translate3d(-50%, 58%, 0) scale(0.88);
+  }
+
+  10% {
+    opacity: 1;
+    transform: translate3d(-50%, 48%, 0) scale(0.92);
+  }
+
+  24% {
+    opacity: 1;
+    transform: translate3d(-50%, -2%, 0) scale(1);
+  }
+
+  35% {
+    opacity: 1;
+    transform: translate3d(-50%, -5%, 0) scale(1.1);
+  }
+
+  54% {
+    opacity: 1;
+    transform: translate3d(-50%, -4%, 0) scale(1.1);
+  }
+
+  66% {
+    opacity: 1;
+    transform: translate3d(-50%, -1%, 0) scale(1);
+  }
+
+  74% {
+    opacity: 1;
+    transform: translate3d(-50%, 2%, 0) scale(0.99);
+  }
+
+  92% {
+    opacity: 0.98;
+    transform: translate3d(-50%, 56%, 0) scale(0.89);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, 64%, 0) scale(0.85);
+  }
+}
+
+.tirtanusa-splash-logo {
+  will-change: transform, opacity;
+  animation: tirtanusa-sand-emerge-sink 6.2s cubic-bezier(0.36, 0.08, 0.24, 1) forwards;
+}
+
+.tirtanusa-bubble-orb {
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  background: radial-gradient(
+    circle at 32% 28%,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(224, 242, 254, 0.44) 38%,
+    rgba(125, 211, 252, 0.16) 72%,
+    rgba(255, 255, 255, 0.68) 100%
+  );
+  box-shadow:
+    inset 0 1px 4px rgba(255, 255, 255, 0.85),
+    0 4px 10px rgba(8, 47, 73, 0.14);
+}
+
+/* Gelembung mencuat keluar & bertebaran ke kiri/atas/kanan saat TIRTANUSA menerobos pasir */
+@keyframes tirtanusa-bubble-burst {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.2);
+  }
+
+  14% {
+    opacity: 0.95;
+    transform: translate3d(calc(var(--burst-x, 0px) * 0.38), calc(var(--burst-y, -210px) * 0.26), 0)
+      scale(1.1);
+  }
+
+  48% {
+    opacity: 0.88;
+    transform: translate3d(calc(var(--burst-x, 0px) * 0.82), calc(var(--burst-y, -210px) * 0.7), 0)
+      scale(1);
+  }
+
+  85% {
+    opacity: 0.52;
+    transform: translate3d(var(--burst-x, 0px), var(--burst-y, -210px), 0) scale(1.08);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--burst-x, 0px) * 1.06), calc(var(--burst-y, -210px) * 1.12), 0)
+      scale(1.18);
+  }
+}
+
+.tirtanusa-splash-burst-bubble {
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: tirtanusa-bubble-burst var(--burst-dur, 2.2s) cubic-bezier(0.22, 0.68, 0.35, 1)
+    var(--burst-delay, 0.55s) forwards;
+}
+
+/* Gelembung kecil-kecil terus menggelembung perlahan di halaman Activity Menu */
+@keyframes tirtanusa-menu-bubble-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.45);
+  }
+
+  18% {
+    opacity: 0.78;
+    transform: translate3d(calc(var(--drift-x, 12px) * 0.35), -36px, 0) scale(0.95);
+  }
+
+  55% {
+    opacity: 0.7;
+    transform: translate3d(calc(var(--drift-x, 12px) * -0.45), -110px, 0) scale(1.02);
+  }
+
+  88% {
+    opacity: 0.45;
+    transform: translate3d(var(--drift-x, 12px), -180px, 0) scale(1.06);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--drift-x, 12px) * 0.6), -215px, 0) scale(1.1);
+  }
+}
+
+.tirtanusa-menu-bubble {
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: tirtanusa-menu-bubble-float var(--bubble-dur, 4.6s) ease-in-out
+    var(--bubble-delay, 0s) infinite;
+}
+
+@keyframes tirtanusa-menu-fade-in {
+  from {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.tirtanusa-menu-enter {
+  animation: tirtanusa-menu-fade-in 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes tirtanusa-gentle-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.tirtanusa-gentle-float {
+  animation: tirtanusa-gentle-float 3.8s ease-in-out infinite;
+}

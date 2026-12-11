@@ -62,16 +62,24 @@ const LoadingFallback = () => (
 export const router = createBrowserRouter([
   {
     path: '/',
+    element: (
+      <Suspense fallback={<LoadingFallback />}>
+        <LandingPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: '/game-center',
+    element: (
+      <Suspense fallback={<LoadingFallback />}>
+        <GameCenterHome />
+      </Suspense>
+    ),
+  },
+  {
+    path: '/',
     element: <RootLayout />,
     children: [
-      {
-        index: true,
-        element: (
-          <Suspense fallback={<LoadingFallback />}>
-            <LandingPage />
-          </Suspense>
-        ),
-      },
       {
         path: 'login',
         element: (
@@ -85,14 +93,6 @@ export const router = createBrowserRouter([
         element: (
           <Suspense fallback={<LoadingFallback />}>
             <ParentRegisterPage />
-          </Suspense>
-        ),
-      },
-      {
-        path: 'game-center',
-        element: (
-          <Suspense fallback={<LoadingFallback />}>
-            <GameCenterHome />
           </Suspense>
         ),
       },
