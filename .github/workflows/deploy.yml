@@ -1,0 +1,79 @@
+name: Auto Deploy Tirtanusa to Arenhost
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # 1. Build Frontend React di server GitHub (hemat RAM hosting kelas)
+      - name: Build Frontend
+        working-directory: ./frontend
+        env:
+          VITE_API_BASE_URL: https://api-tirtanusa.trpl24ab.com/api/v1
+          VITE_ASSET_BASE_URL: ""
+        run: |
+          npm ci
+          npm run build
+
+      # 2. Build Backend NestJS di server GitHub
+      - name: Build Backend
+        working-directory: ./backend
+        env:
+          DATABASE_URL: "mysql://dummy:dummy@localhost:3306/dummy"
+        run: |
+          npm ci
+          npx prisma generate
+          npm run build
+
+      # 3. Kirim hasil build Frontend ke /home2/trplabco/tirtanusa/frontend/
+      - name: Deploy Frontend
+        uses: easingthemes/ssh-deploy@v5.1.0
+        with:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_KEY }}
+          REMOTE_HOST: ${{ secrets.SSH_HOST }}
+          REMOTE_PORT: ${{ secrets.SSH_PORT }}
+          REMOTE_USER: ${{ secrets.SSH_USER }}
+          SOURCE: "frontend/dist/"
+          TARGET: "/home2/trplabco/tirtanusa/frontend/"
+          ARGS: "-rlgoDzvc -i --delete --exclude='.htaccess'"
+
+      # 4. Kirim hasil build Backend ke /home2/trplabco/tirtanusa/backend/
+      - name: Deploy Backend
+        uses: easingthemes/ssh-deploy@v5.1.0
+        with:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_KEY }}
+          REMOTE_HOST: ${{ secrets.SSH_HOST }}
+          REMOTE_PORT: ${{ secrets.SSH_PORT }}
+          REMOTE_USER: ${{ secrets.SSH_USER }}
+          SOURCE: "backend/"
+          TARGET: "/home2/trplabco/tirtanusa/backend/"
+          ARGS: "-rlgoDzvc -i --delete --include='dist/***' --include='prisma/***' --include='prisma.config.ts' --include='package.json' --include='package-lock.json' --exclude='.env' --exclude='node_modules/***' --exclude='public/***' --exclude='tmp/***' --exclude='*'"
+
+      # 5. Install dependency, migrasi tabel MySQL, & restart khusus app Tirtanusa
+      - name: Migrate DB & Restart Node App
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          script: |
+            source ~/nodevenv/tirtanusa/backend/24/bin/activate
+            cd ~/tirtanusa/backend
+            npm ci
+            npx prisma generate
+            npx prisma migrate deploy
+            mkdir -p tmp && touch tmp/restart.txt
