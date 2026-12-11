@@ -1,19 +1,71 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 
 /* =========================================================================
-   KONFIGURASI ASET PROYEK (eduplay-devano/frontend/src/assets)
+   KONFIGURASI ASET SERAGAM (SELARAS DENGAN assets.ts & AudioManager.ts)
    ========================================================================= */
+export interface SharedGameAssetsConfig {
+  background: string;
+  icons: {
+    home: string;
+    back: string;
+    soundOn: string;
+    soundOff: string;
+    settings: string;
+    studentList: string;
+    close: string;
+    btnMusic: string;
+    btnPlay: string;
+  };
+  avatars: {
+    male: readonly string[];
+    female: readonly string[];
+  };
+  audio: {
+    bgmLoop: string | null;
+    numberCard: (num: number) => string;
+  };
+}
+
 const ASSET_PATHS = {
   numberCard: (num: number) => `/src/assets/games/kindergarten/number-ordering/angka/card-${num}.svg`,
+  logoSusunAngka: '/src/assets/games/kindergarten/number-ordering/logo-susun-angka.png',
+  logoAngkaHilang: '/src/assets/games/kindergarten/number-ordering/logo-angka-hilang.png',
   iconHome: '/src/assets/icons/btn-home.svg',
   iconBack: '/src/assets/icons/btn-back.svg',
-  iconPlay: '/src/assets/icons/btn-play.svg',
-  iconClose: '/src/assets/icons/btn-close.svg',
   iconSoundOn: '/src/assets/icons/btn-sound-on.svg',
   iconSoundOff: '/src/assets/icons/btn-sound-off.svg',
   iconSettings: '/src/assets/icons/btn-settings.svg',
+  iconPerson: '/src/assets/icons/daftar-murid.svg',
+  iconClose: '/src/assets/icons/btn-close.svg',
   iconMusic: '/src/assets/icons/btn-music.svg',
+  iconPlay: '/src/assets/icons/btn-play.svg',
+  avatarJilbab: '/src/assets/characters/people/anak-jilbab.svg',
+  avatarRambutPanjang: '/src/assets/characters/people/anak-rambut-panjang.svg',
+  avatarRambutPendek: '/src/assets/characters/people/anak-rambut-pendek.svg',
   bgOcean: '/src/assets/backgrounds/games/bg-1.webp',
+};
+
+export const UNIFIED_GAME_ASSETS: SharedGameAssetsConfig = {
+  background: ASSET_PATHS.bgOcean,
+  icons: {
+    home: ASSET_PATHS.iconHome,
+    back: ASSET_PATHS.iconBack,
+    soundOn: ASSET_PATHS.iconSoundOn,
+    soundOff: ASSET_PATHS.iconSoundOff,
+    settings: ASSET_PATHS.iconSettings,
+    studentList: ASSET_PATHS.iconPerson,
+    close: ASSET_PATHS.iconClose,
+    btnMusic: ASSET_PATHS.iconMusic,
+    btnPlay: ASSET_PATHS.iconPlay,
+  },
+  avatars: {
+    male: [ASSET_PATHS.avatarRambutPendek],
+    female: [ASSET_PATHS.avatarJilbab, ASSET_PATHS.avatarRambutPanjang],
+  },
+  audio: {
+    bgmLoop: null,
+    numberCard: ASSET_PATHS.numberCard,
+  },
 };
 
 const CARD_COLOR_THEMES = [
@@ -25,18 +77,28 @@ const CARD_COLOR_THEMES = [
 ];
 
 /* =========================================================================
-   TIPE DATA & KONFIGURASI LEVEL & DAFTAR MURID
+   TIPE DATA & KONFIGURASI LEVEL & DAFTAR KELAS / MURID
    ========================================================================= */
 type GameType = 'sort' | 'missing';
 type SortOrder = 'asc' | 'desc';
 type SortModeOption = 'asc' | 'desc' | 'mixed';
 type PlayMode = 'individual' | 'multiplayer';
-type ScreenView = 'modes' | 'playmode' | 'students' | 'levels' | 'gameplay';
+type ScreenView = 'playmode' | 'modes' | 'classPick' | 'students' | 'levels' | 'gameplay';
+type StudentAvatarType = 'jilbab' | 'rambut-panjang' | 'rambut-pendek';
+
+interface ClassRoomProfile {
+  id: string;
+  name: string;
+  description: string;
+  isCombined?: boolean;
+}
 
 interface StudentProfile {
   id: string;
   name: string;
-  gender: 'girl' | 'boy';
+  gender: 'L' | 'P';
+  classId: string;
+  avatarType: StudentAvatarType;
 }
 
 interface SortLevelConfig {
@@ -63,12 +125,35 @@ interface CardItem {
   isPreset: boolean;
 }
 
+interface PlayerBoardState {
+  questionIndex: 1 | 2;
+  expectedSequence: number[];
+  slots: (string | null)[];
+  lockedSlots: boolean[];
+  presetSlots: boolean[];
+  wrongSlots: boolean[];
+  cards: CardItem[];
+  selectedCardId: string | null;
+  attempts: number;
+  hintTargetSlot: number | null;
+  hintTargetCardId: string | null;
+  isHintActive: boolean;
+  turtleText: string;
+  shakeKey: number;
+  finished: boolean;
+  earnedStars: number;
+  startTimeMs: number;
+  elapsedSeconds: number;
+}
+
 interface ProgressEventPayload {
   eventId: string;
   gameId: string;
+  studentId: string;
+  studentName: string;
+  playMode: PlayMode;
   level: number;
   stars: number;
-  studentName?: string;
   timestamp: string;
 }
 
@@ -82,16 +167,65 @@ interface PersistedState {
   pendingSyncQueue: ProgressEventPayload[];
 }
 
-const DEFAULT_STUDENTS: StudentProfile[] = [
-  { id: 's1', name: 'Aisyah', gender: 'girl' },
-  { id: 's2', name: 'Faiz', gender: 'boy' },
-  { id: 's3', name: 'Zahra', gender: 'girl' },
-  { id: 's4', name: 'Rayyan', gender: 'boy' },
-  { id: 's5', name: 'Nadia', gender: 'girl' },
-  { id: 's6', name: 'Hafiz', gender: 'boy' },
-  { id: 's7', name: 'Khadijah', gender: 'girl' },
-  { id: 's8', name: 'Arkan', gender: 'boy' },
+const MULTIPLAYER_QUESTIONS_PER_TURN = 2;
+
+const MOCK_CLASSES: ClassRoomProfile[] = [
+  { id: 'tk-a', name: 'Kelas A', description: 'Kelompok A' },
+  { id: 'tk-b', name: 'Kelas B', description: 'Kelompok B' },
+  { id: 'paud', name: 'PAUD', description: 'Kelompok Bermain' },
+  { id: 'gabungan', name: 'Gabungan', description: 'Semua Kelas', isCombined: true },
 ];
+
+const MOCK_STUDENTS_BY_CLASS: Record<string, StudentProfile[]> = {
+  'tk-a': [
+    { id: 'tka-01', name: 'Aisyah', gender: 'P', classId: 'tk-a', avatarType: 'jilbab' },
+    { id: 'tka-02', name: 'Faiz', gender: 'L', classId: 'tk-a', avatarType: 'rambut-pendek' },
+    { id: 'tka-03', name: 'Zahra', gender: 'P', classId: 'tk-a', avatarType: 'jilbab' },
+    { id: 'tka-04', name: 'Rayyan', gender: 'L', classId: 'tk-a', avatarType: 'rambut-pendek' },
+    { id: 'tka-05', name: 'Nadia', gender: 'P', classId: 'tk-a', avatarType: 'rambut-panjang' },
+    { id: 'tka-06', name: 'Hafiz', gender: 'L', classId: 'tk-a', avatarType: 'rambut-pendek' },
+    { id: 'tka-07', name: 'Khadijah', gender: 'P', classId: 'tk-a', avatarType: 'jilbab' },
+    { id: 'tka-08', name: 'Arkan', gender: 'L', classId: 'tk-a', avatarType: 'rambut-pendek' },
+    { id: 'tka-09', name: 'Salma', gender: 'P', classId: 'tk-a', avatarType: 'jilbab' },
+    { id: 'tka-10', name: 'Zayd', gender: 'L', classId: 'tk-a', avatarType: 'rambut-pendek' },
+    { id: 'tka-11', name: 'Maryam', gender: 'P', classId: 'tk-a', avatarType: 'jilbab' },
+    { id: 'tka-12', name: 'Danish', gender: 'L', classId: 'tk-a', avatarType: 'rambut-pendek' },
+  ],
+  'tk-b': [
+    { id: 'tkb-01', name: 'Alika', gender: 'P', classId: 'tk-b', avatarType: 'rambut-panjang' },
+    { id: 'tkb-02', name: 'Bilal', gender: 'L', classId: 'tk-b', avatarType: 'rambut-pendek' },
+    { id: 'tkb-03', name: 'Hana', gender: 'P', classId: 'tk-b', avatarType: 'jilbab' },
+    { id: 'tkb-04', name: 'Rafa', gender: 'L', classId: 'tk-b', avatarType: 'rambut-pendek' },
+    { id: 'tkb-05', name: 'Syifa', gender: 'P', classId: 'tk-b', avatarType: 'jilbab' },
+    { id: 'tkb-06', name: 'Fathan', gender: 'L', classId: 'tk-b', avatarType: 'rambut-pendek' },
+    { id: 'tkb-07', name: 'Naila', gender: 'P', classId: 'tk-b', avatarType: 'rambut-panjang' },
+    { id: 'tkb-08', name: 'Ibrahim', gender: 'L', classId: 'tk-b', avatarType: 'rambut-pendek' },
+    { id: 'tkb-09', name: 'Yasmin', gender: 'P', classId: 'tk-b', avatarType: 'jilbab' },
+    { id: 'tkb-10', name: 'Gibran', gender: 'L', classId: 'tk-b', avatarType: 'rambut-pendek' },
+  ],
+  paud: [
+    { id: 'paud-01', name: 'Kiana', gender: 'P', classId: 'paud', avatarType: 'rambut-panjang' },
+    { id: 'paud-02', name: 'Zaki', gender: 'L', classId: 'paud', avatarType: 'rambut-pendek' },
+    { id: 'paud-03', name: 'Rania', gender: 'P', classId: 'paud', avatarType: 'jilbab' },
+    { id: 'paud-04', name: 'Azka', gender: 'L', classId: 'paud', avatarType: 'rambut-pendek' },
+    { id: 'paud-05', name: 'Dina', gender: 'P', classId: 'paud', avatarType: 'rambut-panjang' },
+    { id: 'paud-06', name: 'Malik', gender: 'L', classId: 'paud', avatarType: 'rambut-pendek' },
+    { id: 'paud-07', name: 'Safiya', gender: 'P', classId: 'paud', avatarType: 'jilbab' },
+    { id: 'paud-08', name: 'Kaysan', gender: 'L', classId: 'paud', avatarType: 'rambut-pendek' },
+    { id: 'paud-09', name: 'Humaira', gender: 'P', classId: 'paud', avatarType: 'jilbab' },
+  ],
+};
+
+function getStudentsByClassId(classId: string): StudentProfile[] {
+  if (classId === 'gabungan') {
+    return [
+      ...MOCK_STUDENTS_BY_CLASS['tk-a'],
+      ...MOCK_STUDENTS_BY_CLASS['tk-b'],
+      ...MOCK_STUDENTS_BY_CLASS['paud'],
+    ];
+  }
+  return MOCK_STUDENTS_BY_CLASS[classId] ?? MOCK_STUDENTS_BY_CLASS['tk-a'];
+}
 
 const SORT_LEVELS: SortLevelConfig[] = [
   { level: 1, label: 'LEVEL 01', slotCount: 3, defaultOrder: 'asc', pools: [[1, 2, 3], [2, 3, 4], [3, 4, 5], [1, 3, 5]] },
@@ -116,10 +250,26 @@ const MISSING_LEVELS: MissingLevelConfig[] = [
 ];
 
 const NUMBER_WORDS_ID: Record<number, string> = {
-  1: 'satu', 2: 'dua', 3: 'tiga', 4: 'empat', 5: 'lima',
-  6: 'enam', 7: 'tujuh', 8: 'delapan', 9: 'sembilan', 10: 'sepuluh',
-  11: 'sebelas', 12: 'dua belas', 13: 'tiga belas', 14: 'empat belas', 15: 'lima belas',
-  16: 'enam belas', 17: 'tujuh belas', 18: 'delapan belas', 19: 'sembilan belas', 20: 'dua puluh',
+  1: 'satu',
+  2: 'dua',
+  3: 'tiga',
+  4: 'empat',
+  5: 'lima',
+  6: 'enam',
+  7: 'tujuh',
+  8: 'delapan',
+  9: 'sembilan',
+  10: 'sepuluh',
+  11: 'sebelas',
+  12: 'dua belas',
+  13: 'tiga belas',
+  14: 'empat belas',
+  15: 'lima belas',
+  16: 'enam belas',
+  17: 'tujuh belas',
+  18: 'delapan belas',
+  19: 'sembilan belas',
+  20: 'dua puluh',
 };
 
 const STORAGE_KEY = 'eduplay_number_ordering_v3';
@@ -139,109 +289,190 @@ function ordinalSlotName(index: number): string {
 }
 
 /* =========================================================================
-   KOMPONEN TOMBOL GELEMBUNG KACA BENING (PERSIS IKON ASET KELOMPOK)
+   KOMPONEN TOMBOL GELEMBUNG GLOSSY BESAR (MUDAH DIJANGKAU DI PAPAN IFP)
    ========================================================================= */
 const BubbleAssetButton: React.FC<{
-  assetSrc?: string;
+  assetSrc: string;
   alt: string;
   title: string;
   onClick: () => void;
-  sizeClass?: string;
-  badge?: string;
   fallbackSvg: React.ReactNode;
-}> = ({
-  assetSrc,
-  alt,
-  title,
-  onClick,
-  sizeClass = 'w-14 h-14 sm:w-16 sm:h-16 md:w-[70px] md:h-[70px]',
-  badge,
-  fallbackSvg,
-}) => {
-    const [imgFailed, setImgFailed] = useState(false);
-
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        title={title}
-        aria-label={alt}
-        className={`relative ${sizeClass} rounded-full flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer select-none shrink-0`}
-      >
-        {assetSrc && !imgFailed ? (
-          <img
-            src={assetSrc}
-            alt={alt}
-            draggable={false}
-            onError={() => setImgFailed(true)}
-            className="w-full h-full object-contain pointer-events-none select-none drop-shadow-[0_6px_12px_rgba(3,35,66,0.38)]"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center drop-shadow-[0_6px_12px_rgba(3,35,66,0.38)]">
-            {fallbackSvg}
-          </div>
-        )}
-        {badge && (
-          <span className="absolute -bottom-1 -right-1 bg-[#facc15] text-[#082032] border-2 border-white font-extrabold text-[10px] sm:text-xs px-1.5 py-0.2 rounded-full shadow">
-            {badge}
-          </span>
-        )}
-      </button>
-    );
-  };
-
-/* =========================================================================
-   AVATAR MURID, MASKOT PENYU & BINTANG
-   ========================================================================= */
-const StudentAvatarSVG: React.FC<{ gender: 'girl' | 'boy'; dimmed?: boolean }> = ({
-  gender,
-  dimmed = false,
-}) => (
-  <svg
-    viewBox="0 0 100 100"
-    className={`w-14 h-14 sm:w-16 sm:h-16 transition-all ${dimmed ? 'grayscale opacity-65' : ''}`}
+  badgeText?: string;
+}> = ({ assetSrc, alt, title, onClick, fallbackSvg, badgeText }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    title={title}
+    aria-label={title}
+    className="relative w-14 h-14 sm:w-16 sm:h-16 md:w-[68px] md:h-[68px] rounded-full flex items-center justify-center transition-transform hover:scale-105 active:translate-y-1 cursor-pointer select-none shrink-0"
   >
-    <defs>
-      <linearGradient id="avatarHair" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#818cf8" />
-        <stop offset="100%" stopColor="#4f46e5" />
-      </linearGradient>
-      <linearGradient id="avatarSkin" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#f5f3ff" />
-        <stop offset="100%" stopColor="#ddd6fe" />
-      </linearGradient>
-      <linearGradient id="avatarShirt" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#a5b4fc" />
-        <stop offset="100%" stopColor="#6366f1" />
-      </linearGradient>
-    </defs>
-
-    {gender === 'girl' && (
-      <path d="M24 44 C22 24, 78 24, 76 44 L80 72 C68 76, 32 76, 20 72 Z" fill="url(#avatarHair)" />
+    <img
+      src={assetSrc}
+      alt={alt}
+      draggable={false}
+      onError={(e) => {
+        e.currentTarget.style.display = 'none';
+        const fb = e.currentTarget.nextElementSibling as HTMLElement | null;
+        if (fb) fb.style.display = 'block';
+      }}
+      className="w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(3,22,40,0.38)]"
+    />
+    <div style={{ display: 'none' }} className="w-full h-full">
+      {fallbackSvg}
+    </div>
+    {badgeText && (
+      <span className="absolute -bottom-1 -right-1 bg-[#facc15] border-2 border-white text-[#0f2942] font-extrabold text-xs px-2 py-0.5 rounded-full shadow">
+        {badgeText}
+      </span>
     )}
-
-    <path d="M26 88 C26 70, 74 70, 74 88 Z" fill="url(#avatarShirt)" />
-    <path d="M44 71 L50 86 L56 71 Z" fill="#4338ca" />
-
-    <circle cx="50" cy="46" r="20" fill="url(#avatarSkin)" />
-
-    {gender === 'girl' ? (
-      <>
-        <path d="M30 44 C30 25, 70 25, 70 44 C64 33, 52 33, 46 40 C40 33, 33 36, 30 44 Z" fill="url(#avatarHair)" />
-        <rect x="62" y="29" width="8" height="3.5" rx="1.7" transform="rotate(24 62 29)" fill="#c7d2fe" />
-      </>
-    ) : (
-      <path d="M29 44 C29 22, 71 22, 71 43 C66 32, 56 32, 50 36 C42 30, 34 34, 29 44 Z" fill="url(#avatarHair)" />
-    )}
-
-    <circle cx="43" cy="47" r="2.2" fill="#312e81" />
-    <circle cx="57" cy="47" r="2.2" fill="#312e81" />
-    <path d="M45 54 Q50 58 55 54" stroke="#4338ca" strokeWidth="2.2" strokeLinecap="round" fill="none" />
-  </svg>
+  </button>
 );
 
+/* =========================================================================
+   KOMPONEN GELEMBUNG LAUT BESAR DENGAN ANIMASI MELETUS (POP) SAAT DIKLIK
+   ========================================================================= */
+const OceanPopBubbleButton: React.FC<{
+  label: string;
+  icon: React.ReactNode;
+  accentGradient: string;
+  onClick: () => void;
+  floatDelay?: string;
+}> = ({ label, icon, accentGradient, onClick, floatDelay = '0s' }) => {
+  const [popping, setPopping] = useState(false);
+
+  const handlePress = () => {
+    if (popping) return;
+    setPopping(true);
+    window.setTimeout(() => {
+      onClick();
+    }, 240);
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handlePress}
+      style={{ animationDelay: floatDelay }}
+      className={`group relative w-40 h-40 sm:w-48 sm:h-48 md:w-52 md:h-52 rounded-full flex flex-col items-center justify-center cursor-pointer select-none transition-transform duration-200 ${popping ? 'no-bubble-pop' : 'no-bubble-float hover:scale-105 active:scale-95'
+        }`}
+    >
+      {/* Lapisan Gelembung Kaca Laut */}
+      <div
+        className="absolute inset-0 rounded-full border-[3.5px] border-white/85 shadow-[inset_0_-14px_26px_rgba(2,132,199,0.55),inset_0_12px_22px_rgba(255,255,255,0.65),0_14px_30px_rgba(3,22,40,0.4)] backdrop-blur-[2px]"
+        style={{
+          background:
+            'radial-gradient(circle at 32% 26%, rgba(255,255,255,0.72) 0%, rgba(186,230,253,0.42) 38%, rgba(14,165,233,0.48) 78%, rgba(3,105,161,0.75) 100%)',
+        }}
+      />
+
+      {/* Kilau Cahaya Gelembung */}
+      <div className="pointer-events-none absolute top-4 left-7 w-12 h-6 sm:w-14 sm:h-7 rounded-full bg-white/75 -rotate-[32deg] blur-[0.5px]" />
+      <div className="pointer-events-none absolute bottom-5 right-7 w-4 h-4 rounded-full bg-white/55" />
+
+      {/* Percikan Air Saat Gelembung Meletus */}
+      {popping && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span className="absolute -top-3 left-6 w-3.5 h-3.5 rounded-full bg-[#e0f2fe] animate-ping" />
+          <span className="absolute -top-2 right-7 w-3 h-3 rounded-full bg-[#7dd3fc] animate-ping" />
+          <span className="absolute -bottom-3 left-8 w-3 h-3 rounded-full bg-[#bae6fd] animate-ping" />
+          <span className="absolute -bottom-2 right-6 w-3.5 h-3.5 rounded-full bg-white animate-ping" />
+        </div>
+      )}
+
+      {/* Ikon Tengah & Label */}
+      <div className="relative z-10 flex flex-col items-center justify-center px-3">
+        <div
+          className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full ${accentGradient} border-2 border-white/90 shadow-[0_6px_14px_rgba(3,22,40,0.3)] flex items-center justify-center text-white mb-2.5 group-hover:scale-105 transition-transform`}
+        >
+          {icon}
+        </div>
+        <span
+          style={{
+            textShadow: '0 2px 6px rgba(3, 28, 52, 0.85)',
+          }}
+          className="font-edu-display font-bold text-lg sm:text-xl md:text-2xl text-white tracking-wide leading-tight"
+        >
+          {label}
+        </span>
+      </div>
+    </button>
+  );
+};
+
+/* =========================================================================
+   KOMPONEN AVATAR ANAK (MENGGUNAKAN ASET characters/people/*.svg + FALLBACK)
+   ========================================================================= */
+const StudentAvatarSVG: React.FC<{ avatarType: StudentAvatarType; dimmed?: boolean; compact?: boolean }> = ({
+  avatarType,
+  dimmed = false,
+  compact = false,
+}) => {
+  const assetSrc =
+    avatarType === 'jilbab'
+      ? ASSET_PATHS.avatarJilbab
+      : avatarType === 'rambut-panjang'
+        ? ASSET_PATHS.avatarRambutPanjang
+        : ASSET_PATHS.avatarRambutPendek;
+
+  return (
+    <div
+      className={`${compact ? 'w-10 h-10 sm:w-11 sm:h-11' : 'w-14 h-14 sm:w-16 sm:h-16'
+        } flex items-center justify-center transition ${dimmed ? 'opacity-65 grayscale-[20%]' : ''
+        }`}
+    >
+      <img
+        src={assetSrc}
+        alt="Avatar Murid"
+        draggable={false}
+        onError={(e) => {
+          e.currentTarget.style.display = 'none';
+          const fb = e.currentTarget.nextElementSibling as HTMLElement | null;
+          if (fb) fb.style.display = 'block';
+        }}
+        className="w-full h-full object-contain pointer-events-none select-none"
+      />
+      <svg style={{ display: 'none' }} viewBox="0 0 80 80" className="w-full h-full">
+        {avatarType === 'jilbab' && (
+          <>
+            <path d="M22 36 C22 18, 58 18, 58 36 L62 56 L18 56 Z" fill="#7c3aed" />
+            <circle cx="40" cy="36" r="14" fill="#ddd6fe" />
+            <circle cx="35" cy="34" r="2" fill="#4c1d95" />
+            <circle cx="45" cy="34" r="2" fill="#4c1d95" />
+            <path d="M35 41 Q40 46 45 41" stroke="#4c1d95" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+            <path d="M24 58 C24 52, 56 52, 56 58 L58 68 L22 68 Z" fill="#6d28d9" />
+          </>
+        )}
+        {avatarType === 'rambut-panjang' && (
+          <>
+            <path d="M23 32 C23 18, 57 18, 57 32 L60 58 L20 58 Z" fill="#6d28d9" />
+            <circle cx="40" cy="36" r="14" fill="#e0e7ff" />
+            <path d="M26 32 Q40 22 54 32" fill="#7c3aed" />
+            <circle cx="35" cy="35" r="2" fill="#312e81" />
+            <circle cx="45" cy="35" r="2" fill="#312e81" />
+            <path d="M35 42 Q40 47 45 42" stroke="#312e81" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+            <path d="M25 58 C25 52, 55 52, 55 58 L57 68 L23 68 Z" fill="#6366f1" />
+          </>
+        )}
+        {avatarType === 'rambut-pendek' && (
+          <>
+            <circle cx="40" cy="36" r="15" fill="#e0e7ff" />
+            <path d="M25 33 C25 18, 55 18, 55 33 C50 26, 30 26, 25 33 Z" fill="#7c3aed" />
+            <circle cx="35" cy="35" r="2" fill="#312e81" />
+            <circle cx="45" cy="35" r="2" fill="#312e81" />
+            <path d="M35 42 Q40 47 45 42" stroke="#312e81" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+            <path d="M24 58 C24 52, 56 52, 56 58 L58 68 L22 68 Z" fill="#6366f1" />
+          </>
+        )}
+      </svg>
+    </div>
+  );
+};
+
+/* =========================================================================
+   KOMPONEN SVG MASKOT PENYU & BINTANG
+   ========================================================================= */
 const TurtleMascotSVG: React.FC<{ celebrating?: boolean }> = ({ celebrating = false }) => (
-  <svg className="w-full h-full drop-shadow-[0_6px_12px_rgba(3,25,48,0.45)]" viewBox="0 0 160 150">
+  <svg className="w-full h-full drop-shadow-[0_6px_10px_rgba(1,57,107,0.32)]" viewBox="0 0 160 150">
     <ellipse cx="44" cy="118" rx="16" ry="10" transform="rotate(-25 44 118)" fill="#66bb6a" stroke="#2e7d32" strokeWidth="3" />
     <ellipse cx="116" cy="118" rx="16" ry="10" transform="rotate(25 116 118)" fill="#66bb6a" stroke="#2e7d32" strokeWidth="3" />
     {celebrating ? (
@@ -274,20 +505,20 @@ const StarBadgeSVG: React.FC<{ earned: boolean; className?: string }> = ({
   earned,
   className = 'w-14 h-14 sm:w-16 sm:h-16',
 }) => (
-  <svg className={`${className} ${earned ? 'drop-shadow-[0_4px_0_#b45309]' : ''}`} viewBox="0 0 64 64">
+  <svg className={`${className} ${earned ? 'drop-shadow-[0_5px_0_#e65100]' : ''}`} viewBox="0 0 64 64">
     {earned && (
       <defs>
-        <linearGradient id="goldStarEdu" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#fef08a" />
-          <stop offset="55%" stopColor="#facc15" />
-          <stop offset="100%" stopColor="#eab308" />
+        <linearGradient id="goldStarReact" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fff176" />
+          <stop offset="55%" stopColor="#ffca28" />
+          <stop offset="100%" stopColor="#ffa000" />
         </linearGradient>
       </defs>
     )}
     <path
       d="M32 5 L39.8 21.2 L57.6 23.6 L44.6 36 L47.8 53.7 L32 45.2 L16.2 53.7 L19.4 36 L6.4 23.6 L24.2 21.2 Z"
-      fill={earned ? 'url(#goldStarEdu)' : '#334155'}
-      stroke={earned ? '#fef9c3' : '#64748b'}
+      fill={earned ? 'url(#goldStarReact)' : '#cbd5e1'}
+      stroke="#ffffff"
       strokeWidth="2.5"
       strokeLinejoin="round"
     />
@@ -299,20 +530,27 @@ const StarBadgeSVG: React.FC<{ earned: boolean; className?: string }> = ({
    ========================================================================= */
 export interface NumberOrderingGameProps {
   onProgressSync?: (payload: ProgressEventPayload) => Promise<void> | void;
-  turnBannerSlot?: React.ReactNode;
+  onExitToGameCenter?: () => void;
+  sharedAssets?: Partial<SharedGameAssetsConfig>;
 }
 
 export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
   onProgressSync,
-  turnBannerSlot,
+  onExitToGameCenter,
+  sharedAssets,
 }) => {
-  const handleExitToGameCenter = useCallback(() => {
-    if (typeof window !== 'undefined' && window.location.pathname.includes('/game-center')) {
-      window.location.assign('/game-center');
-    } else {
-      setScreen('modes');
-    }
-  }, []);
+  const mergedAssets: SharedGameAssetsConfig = {
+    background: sharedAssets?.background ?? UNIFIED_GAME_ASSETS.background,
+    icons: { ...UNIFIED_GAME_ASSETS.icons, ...(sharedAssets?.icons ?? {}) },
+    avatars: {
+      male: sharedAssets?.avatars?.male ?? UNIFIED_GAME_ASSETS.avatars.male,
+      female: sharedAssets?.avatars?.female ?? UNIFIED_GAME_ASSETS.avatars.female,
+    },
+    audio: {
+      bgmLoop: sharedAssets?.audio?.bgmLoop !== undefined ? sharedAssets.audio.bgmLoop : UNIFIED_GAME_ASSETS.audio.bgmLoop,
+      numberCard: sharedAssets?.audio?.numberCard ?? UNIFIED_GAME_ASSETS.audio.numberCard,
+    },
+  };
 
   const [persisted, setPersisted] = useState<PersistedState>(() => {
     const defaults: PersistedState = {
@@ -352,13 +590,15 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
     }
   }, [persisted]);
 
-  // Alur Layar & Manajemen Daftar Murid
-  const [screen, setScreen] = useState<ScreenView>('modes');
+  // Alur Layar & Manajemen Daftar Kelas / Murid
+  const [screen, setScreen] = useState<ScreenView>('playmode');
   const [gameType, setGameType] = useState<GameType>('sort');
   const [playMode, setPlayMode] = useState<PlayMode>('individual');
-  const [students] = useState<StudentProfile[]>(DEFAULT_STUDENTS);
-  const [playedStudentIds, setPlayedStudentIds] = useState<string[]>([]);
-  const [activePlayerIds, setActivePlayerIds] = useState<[string, string]>(['s1', 's2']);
+  const [selectedClass, setSelectedClass] = useState<ClassRoomProfile>(MOCK_CLASSES[0]);
+  const [students, setStudents] = useState<StudentProfile[]>(() => getStudentsByClassId('tk-a'));
+  const [playedByClass, setPlayedByClass] = useState<Record<string, string[]>>({});
+  const [activePlayerIds, setActivePlayerIds] = useState<[string, string]>(['tka-01', 'tka-02']);
+  const [multiPickingSlot, setMultiPickingSlot] = useState<1 | 2>(1);
   const [activePlayerTurn, setActivePlayerTurn] = useState<1 | 2>(1);
   const [playerScores, setPlayerScores] = useState<{ p1: number; p2: number }>({ p1: 0, p2: 0 });
   const [showRosterModal, setShowRosterModal] = useState<boolean>(false);
@@ -366,10 +606,24 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
   const [showExitConfirmModal, setShowExitConfirmModal] = useState<boolean>(false);
   const [nextStudentAnnouncement, setNextStudentAnnouncement] = useState<{
     student: StudentProfile;
+    partner?: StudentProfile;
     turnNumber: 1 | 2;
   } | null>(null);
 
-  // State Gameplay
+  const handleExitToMenuUtama = useCallback(() => {
+    if (onExitToGameCenter) {
+      onExitToGameCenter();
+    } else if (typeof window !== 'undefined' && window.location.pathname.includes('/game-center')) {
+      window.location.assign('/game-center');
+    } else {
+      setShowExitConfirmModal(false);
+      setScreen('playmode');
+    }
+  }, [onExitToGameCenter]);
+
+  const playedStudentIds = playedByClass[selectedClass.id] ?? [];
+
+  // State Gameplay Individu
   const [currentLevel, setCurrentLevel] = useState<number>(1);
   const [slotCount, setSlotCount] = useState<number>(3);
   const [activeOrder, setActiveOrder] = useState<SortOrder>('asc');
@@ -389,7 +643,44 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
   const [completeStars, setCompleteStars] = useState<number | null>(null);
   const [boardShakeKey, setBoardShakeKey] = useState<number>(0);
 
-  // Pointer Drag State
+  // State Khusus Multiplayer Split-Screen
+  const [multiBoards, setMultiBoards] = useState<{ p1: PlayerBoardState; p2: PlayerBoardState } | null>(null);
+  const [showMultiVsStaging, setShowMultiVsStaging] = useState<boolean>(false);
+  const [pendingMultiStart, setPendingMultiStart] = useState<{ level: number; gameType: GameType } | null>(null);
+  const [multiRoundDoneModal, setMultiRoundDoneModal] = useState<{
+    p1Stars: number;
+    p2Stars: number;
+    p1Seconds: number;
+    p2Seconds: number;
+  } | null>(null);
+
+  const multiSlotRefs = useRef<{ p1: (HTMLDivElement | null)[]; p2: (HTMLDivElement | null)[] }>({
+    p1: [],
+    p2: [],
+  });
+  const multiDragMetaRef = useRef<{
+    side: 'p1' | 'p2';
+    card: CardItem;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    offsetX: number;
+    offsetY: number;
+    width: number;
+    height: number;
+    hasMoved: boolean;
+  } | null>(null);
+  const [multiDragging, setMultiDragging] = useState<{
+    side: 'p1' | 'p2';
+    card: CardItem;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    hoverSlot: number | null;
+  } | null>(null);
+
+  // Pointer Drag State Individu
   const [draggingCardId, setDraggingCardId] = useState<string | null>(null);
   const [dragGhostPos, setDragGhostPos] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
@@ -406,7 +697,10 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
     hasMoved: boolean;
   } | null>(null);
 
+  // Web Audio & Speech Synthesis Refs
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const noiseBufferRef = useRef<AudioBuffer | null>(null);
+  const bgmAudioRef = useRef<HTMLAudioElement | null>(null);
   const preferredVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
   const speakTimerRef = useRef<number | null>(null);
 
@@ -415,17 +709,8 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
     const voices = window.speechSynthesis.getVoices();
     if (!voices.length) return null;
 
-    // Prioritaskan voice Bahasa Indonesia resmi (Google Bahasa Indonesia / Microsoft Gadis)
-    const idVoices = voices.filter((v) => {
-      const lang = (v.lang || '').toLowerCase().replace('_', '-');
-      return lang === 'id-id' || lang.startsWith('id-') || lang === 'id';
-    });
-
     const chosen =
-      idVoices.find((v) => /google bahasa indonesia/i.test(v.name)) ||
-      idVoices.find((v) => /gadis|damayanti/i.test(v.name)) ||
-      idVoices[0] ||
-      null;
+      voices.find((v) => (v.lang || '').toLowerCase().startsWith('id')) || null;
 
     preferredVoiceRef.current = chosen;
     return chosen;
@@ -444,6 +729,40 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
     };
   }, [resolveIndonesianVoice]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || !mergedAssets.audio.bgmLoop) return;
+    const bgm = new Audio(mergedAssets.audio.bgmLoop);
+    bgm.loop = true;
+    bgmAudioRef.current = bgm;
+
+    const unlockAndPlayBgm = () => {
+      if (bgmAudioRef.current && persisted.soundEnabled && persisted.volumePercent > 0) {
+        bgmAudioRef.current.volume = Math.max(0, Math.min(1, persisted.volumePercent / 100));
+        bgmAudioRef.current.play().catch(() => { });
+      }
+    };
+
+    window.addEventListener('pointerdown', unlockAndPlayBgm, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockAndPlayBgm);
+      bgm.pause();
+      bgmAudioRef.current = null;
+    };
+  }, [mergedAssets.audio.bgmLoop]);
+
+  useEffect(() => {
+    const bgm = bgmAudioRef.current;
+    if (!bgm) return;
+    if (persisted.soundEnabled && persisted.volumePercent > 0) {
+      bgm.volume = Math.max(0, Math.min(1, persisted.volumePercent / 100));
+      bgm.play().catch(() => { });
+    } else {
+      bgm.pause();
+    }
+  }, [persisted.soundEnabled, persisted.volumePercent]);
+
+  const volumeRatio = persisted.soundEnabled ? Math.max(0, Math.min(1, persisted.volumePercent / 100)) : 0;
+
   const ensureAudioCtx = useCallback(() => {
     if (!audioCtxRef.current && typeof window !== 'undefined') {
       const Ctx =
@@ -456,36 +775,85 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
     }
   }, []);
 
-  const volumeRatio = persisted.soundEnabled ? Math.max(0, Math.min(1, persisted.volumePercent / 100)) : 0;
-
   const playBubblePop = useCallback(
-    (baseFreq = 540) => {
-      if (volumeRatio <= 0) return;
+    (baseFreq = 440) => {
+      if (volumeRatio <= 0.01) return;
       ensureAudioCtx();
       const ctx = audioCtxRef.current;
       if (!ctx) return;
 
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(baseFreq, now);
-      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.48, now + 0.09);
+      try {
+        const now = ctx.currentTime;
+        const masterLevel = Math.min(0.48, Math.max(0.06, volumeRatio * 0.45));
 
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.18 * volumeRatio, now + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        const osc = ctx.createOscillator();
+        const oscGain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 2.6, now + 0.082);
 
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.12);
+        oscGain.gain.setValueAtTime(0.0001, now);
+        oscGain.gain.linearRampToValueAtTime(masterLevel, now + 0.01);
+        oscGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.125);
+
+        osc.connect(oscGain);
+        oscGain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.135);
+
+        if (!noiseBufferRef.current || noiseBufferRef.current.sampleRate !== ctx.sampleRate) {
+          const frameCount = Math.max(1, Math.floor(ctx.sampleRate * 0.08));
+          const buf = ctx.createBuffer(1, frameCount, ctx.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < frameCount; i++) {
+            ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (frameCount * 0.35));
+          }
+          noiseBufferRef.current = buf;
+        }
+
+        const noiseSource = ctx.createBufferSource();
+        noiseSource.buffer = noiseBufferRef.current;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1750, now + 0.012);
+        filter.frequency.exponentialRampToValueAtTime(960, now + 0.115);
+        filter.Q.setValueAtTime(1.8, now + 0.012);
+
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.0001, now + 0.01);
+        noiseGain.gain.linearRampToValueAtTime(masterLevel * 0.55, now + 0.022);
+        noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+
+        noiseSource.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(ctx.destination);
+        noiseSource.start(now + 0.01);
+        noiseSource.stop(now + 0.13);
+
+        const dropStart = now + 0.048;
+        const dropOsc = ctx.createOscillator();
+        const dropGain = ctx.createGain();
+        dropOsc.type = 'sine';
+        dropOsc.frequency.setValueAtTime(1380, dropStart);
+        dropOsc.frequency.exponentialRampToValueAtTime(1820, dropStart + 0.085);
+
+        dropGain.gain.setValueAtTime(0.0001, dropStart);
+        dropGain.gain.linearRampToValueAtTime(masterLevel * 0.4, dropStart + 0.01);
+        dropGain.gain.exponentialRampToValueAtTime(0.0001, dropStart + 0.13);
+
+        dropOsc.connect(dropGain);
+        dropGain.connect(ctx.destination);
+        dropOsc.start(dropStart);
+        dropOsc.stop(dropStart + 0.14);
+      } catch {
+        // Abaikan bila AudioContext dibatasi
+      }
     },
     [volumeRatio, ensureAudioCtx]
   );
 
   const playWhooshDrop = useCallback(() => {
-    if (volumeRatio <= 0) return;
+    if (volumeRatio <= 0.01) return;
     ensureAudioCtx();
     const ctx = audioCtxRef.current;
     if (!ctx) return;
@@ -498,7 +866,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
     osc.frequency.exponentialRampToValueAtTime(680, now + 0.09);
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.16 * volumeRatio, now + 0.015);
+    gain.gain.linearRampToValueAtTime(0.24 * volumeRatio, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
 
     osc.connect(gain);
@@ -508,7 +876,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
   }, [volumeRatio, ensureAudioCtx]);
 
   const playSoftGentleWrong = useCallback(() => {
-    if (volumeRatio <= 0) return;
+    if (volumeRatio <= 0.01) return;
     ensureAudioCtx();
     const ctx = audioCtxRef.current;
     if (!ctx) return;
@@ -521,7 +889,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       osc.frequency.setValueAtTime(freq, now);
 
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.16 * volumeRatio, now + 0.02);
+      gain.gain.linearRampToValueAtTime(0.24 * volumeRatio, now + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
 
       osc.connect(gain);
@@ -532,7 +900,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
   }, [volumeRatio, ensureAudioCtx]);
 
   const playSuccessFanfare = useCallback(() => {
-    if (volumeRatio <= 0) return;
+    if (volumeRatio <= 0.01) return;
     ensureAudioCtx();
     const ctx = audioCtxRef.current;
     if (!ctx) return;
@@ -545,7 +913,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       osc.frequency.setValueAtTime(freq, now);
 
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.2 * volumeRatio, now + 0.02);
+      gain.gain.linearRampToValueAtTime(0.3 * volumeRatio, now + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
 
       osc.connect(gain);
@@ -567,27 +935,33 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
 
   const speakText = useCallback(
     (text: string, isShortNumber = false) => {
-      if (volumeRatio <= 0 || !text) return;
+      if (volumeRatio <= 0.01 || !text) return;
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 
       if (speakTimerRef.current) {
         window.clearTimeout(speakTimerRef.current);
       }
-      window.speechSynthesis.cancel();
 
-      // Beri jeda singkat 55ms setelah cancel() agar awal suku kata vokal ("e" pada empat/enam) tidak terpotong di localhost
+      const synth = window.speechSynthesis;
+      synth.cancel();
+
+      const chosenVoice = preferredVoiceRef.current || resolveIndonesianVoice();
+
       speakTimerRef.current = window.setTimeout(() => {
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = 'id-ID';
-        const voice = preferredVoiceRef.current || resolveIndonesianVoice();
-        if (voice) utter.voice = voice;
-
-        // Gunakan pitch & rate normal-ramah anak agar artikulasi vokal awal tetap jernih di TTS desktop/localhost
-        utter.pitch = isShortNumber ? 1.12 : 1.15;
-        utter.rate = isShortNumber ? 0.96 : 1.05;
-        utter.volume = volumeRatio;
-        window.speechSynthesis.speak(utter);
-      }, 55);
+        try {
+          const utter = new SpeechSynthesisUtterance(text);
+          if (chosenVoice) {
+            utter.voice = chosenVoice;
+          }
+          utter.lang = 'id-ID';
+          utter.rate = isShortNumber ? 0.88 : 0.86;
+          utter.pitch = 1.08;
+          utter.volume = Math.min(1, Math.max(0.2, volumeRatio));
+          synth.speak(utter);
+        } catch {
+          // Abaikan aman bila SpeechSynthesis tidak didukung
+        }
+      }, 40);
     },
     [volumeRatio, resolveIndonesianVoice]
   );
@@ -600,52 +974,262 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
     [speakText]
   );
 
-  // Acak murid berikutnya dari yang belum bermain
   const pickRandomNextStudent = useCallback(
-    (excludeIds: string[]): StudentProfile => {
-      const unplayed = students.filter((s) => !excludeIds.includes(s.id));
-      const pool = unplayed.length > 0 ? unplayed : students;
+    (excludeIds: string[], rosterPool: StudentProfile[] = students): StudentProfile => {
+      const filteredNoSelf = rosterPool.filter((s) => !excludeIds.includes(s.id));
+      if (filteredNoSelf.length > 0) {
+        return filteredNoSelf[Math.floor(Math.random() * filteredNoSelf.length)];
+      }
+      const fallbackOther = rosterPool.filter((s) => s.id !== excludeIds[excludeIds.length - 1]);
+      const pool = fallbackOther.length > 0 ? fallbackOther : rosterPool;
       return pool[Math.floor(Math.random() * pool.length)];
     },
     [students]
   );
 
-  // Guru memilih murid pertama dari daftar
-  const handleSelectFirstStudent = (student: StudentProfile) => {
-    playBubblePop(600);
-    const secondRandom = pickRandomNextStudent([student.id]);
-    setActivePlayerIds([student.id, secondRandom.id]);
-    setPlayedStudentIds((prev) => (prev.includes(student.id) ? prev : [...prev, student.id]));
+  const handleSelectClassRoom = (cls: ClassRoomProfile) => {
+    playBubblePop(580);
+    const classStudents = getStudentsByClassId(cls.id);
+    setSelectedClass(cls);
+    setStudents(classStudents);
+    setMultiPickingSlot(1);
+
+    const p1Default = classStudents[0]?.id ?? 'tka-01';
+    const p2Default = classStudents[1]?.id ?? classStudents[0]?.id ?? 'tka-02';
+    setActivePlayerIds([p1Default, p2Default]);
     setActivePlayerTurn(1);
     setPlayerScores({ p1: 0, p2: 0 });
-    speakText(`Giliran pertama, ${student.name}! Ayo pilih level permainan!`, false);
+    setScreen('students');
+  };
+
+  const handleManualPickStudent = (student: StudentProfile) => {
+    playBubblePop(600);
+    if (playMode === 'multiplayer') {
+      if (multiPickingSlot === 1) {
+        const otherId =
+          activePlayerIds[1] !== student.id
+            ? activePlayerIds[1]
+            : students.find((s) => s.id !== student.id)?.id ?? student.id;
+        setActivePlayerIds([student.id, otherId]);
+        setMultiPickingSlot(2);
+        speakText(`Pemain 1 dipilih: ${student.name}. Sekarang pilih Pemain 2!`, false);
+      } else {
+        const firstId =
+          activePlayerIds[0] !== student.id
+            ? activePlayerIds[0]
+            : students.find((s) => s.id !== student.id)?.id ?? student.id;
+        setActivePlayerIds([firstId, student.id]);
+        setMultiPickingSlot(1);
+        speakText(`Pemain 2 dipilih: ${student.name}. Siap bermain!`, false);
+      }
+      return;
+    }
+
+    setActivePlayerIds([student.id, activePlayerIds[1]]);
+    setPlayedByClass((prev) => {
+      const curr = prev[selectedClass.id] ?? [];
+      return {
+        ...prev,
+        [selectedClass.id]: curr.includes(student.id) ? curr : [...curr, student.id],
+      };
+    });
+    setActivePlayerTurn(1);
+    setPlayerScores({ p1: 0, p2: 0 });
+    speakText(`Pemain pertama dipilih: ${student.name}!`, false);
     setScreen('levels');
   };
 
-  // Reset daftar murid agar kembali aktif semua
+  const handleShuffleFirstPlayer = () => {
+    playBubblePop(640);
+    const firstRandom = pickRandomNextStudent([], students);
+    const secondRandom = pickRandomNextStudent([firstRandom.id], students);
+    setActivePlayerIds([firstRandom.id, secondRandom.id]);
+    setActivePlayerTurn(1);
+
+    if (playMode === 'multiplayer') {
+      speakText(`Pemain pertama diacak menjadi ${firstRandom.name} dan lawan ${secondRandom.name}!`, false);
+    } else {
+      speakText(`Pemain pertama diacak menjadi ${firstRandom.name}!`, false);
+    }
+  };
+
+  const handleShuffleMultiplayerPair = () => {
+    playBubblePop(660);
+    const p1Rand = pickRandomNextStudent([], students);
+    const p2Rand = pickRandomNextStudent([p1Rand.id], students);
+    setActivePlayerIds([p1Rand.id, p2Rand.id]);
+    setActivePlayerTurn(1);
+    speakText(`Pemain 1 diacak menjadi ${p1Rand.name} dan Pemain 2 menjadi ${p2Rand.name}!`, false);
+  };
+
   const handleResetStudents = () => {
     playBubblePop(480);
-    setPlayedStudentIds([]);
+    setPlayedByClass((prev) => ({
+      ...prev,
+      [selectedClass.id]: [],
+    }));
+    setMultiPickingSlot(1);
     setActivePlayerTurn(1);
     setPlayerScores({ p1: 0, p2: 0 });
-    speakText('Daftar murid berhasil direset! Silakan pilih murid yang maju duluan.', false);
+    speakText('Daftar murid berhasil direset!', false);
   };
 
   const currentStudent =
     students.find((s) => s.id === (activePlayerTurn === 1 ? activePlayerIds[0] : activePlayerIds[1])) ||
     students[0];
+  const player1Obj = students.find((s) => s.id === activePlayerIds[0]) || students[0];
+  const player2Obj =
+    students.find((s) => s.id === activePlayerIds[1] && s.id !== player1Obj?.id) ||
+    students.find((s) => s.id !== player1Obj?.id) ||
+    students[1] ||
+    students[0];
 
-  // Mulai Level Baru
+  const buildSingleSideQuestionBoard = useCallback(
+    (
+      sidePrefix: 'p1' | 'p2',
+      playerName: string,
+      levelNum: number,
+      targetGameType: GameType,
+      questionIndex: 1 | 2,
+      carryStars: number,
+      carryStartTimeMs: number
+    ): PlayerBoardState => {
+      if (targetGameType === 'missing') {
+        const cfg = MISSING_LEVELS.find((l) => l.level === levelNum) || MISSING_LEVELS[0];
+        const seq = cfg.sequences[Math.floor(Math.random() * cfg.sequences.length)];
+        const expected = [...seq];
+        const allIndices = Array.from({ length: cfg.slotCount }, (_, i) => i);
+        const missingIndices = new Set(shuffleArray(allIndices).slice(0, cfg.missingCount));
+
+        const missingVals: number[] = [];
+        missingIndices.forEach((idx) => missingVals.push(expected[idx]));
+
+        const validDistractors = cfg.distractors.filter((d) => !expected.includes(d));
+        const extraCount = cfg.missingCount === 1 ? 2 : 1;
+        const chosenExtras = shuffleArray(validDistractors).slice(0, extraCount);
+        const trayNumbers = shuffleArray([...missingVals, ...chosenExtras]);
+
+        const nextSlots: (string | null)[] = Array(cfg.slotCount).fill(null);
+        const nextLocked: boolean[] = Array(cfg.slotCount).fill(false);
+        const nextPreset: boolean[] = Array(cfg.slotCount).fill(false);
+        const builtCards: CardItem[] = [];
+
+        for (let i = 0; i < cfg.slotCount; i++) {
+          if (!missingIndices.has(i)) {
+            const cid = `${sidePrefix}-q${questionIndex}-lvl${levelNum}-pre${i}-${expected[i]}`;
+            builtCards.push({ id: cid, value: expected[i], themeIndex: i % 5, isPreset: true });
+            nextSlots[i] = cid;
+            nextLocked[i] = true;
+            nextPreset[i] = true;
+          }
+        }
+
+        trayNumbers.forEach((val, idx) => {
+          builtCards.push({
+            id: `${sidePrefix}-q${questionIndex}-lvl${levelNum}-tray${idx}-${val}-${Math.random().toString(36).slice(2, 5)}`,
+            value: val,
+            themeIndex: (idx + 1) % 5,
+            isPreset: false,
+          });
+        });
+
+        return {
+          questionIndex,
+          expectedSequence: expected,
+          slots: nextSlots,
+          lockedSlots: nextLocked,
+          presetSlots: nextPreset,
+          wrongSlots: Array(cfg.slotCount).fill(false),
+          cards: builtCards,
+          selectedCardId: null,
+          attempts: 0,
+          hintTargetSlot: null,
+          hintTargetCardId: null,
+          isHintActive: false,
+          turtleText: `${playerName}, lengkapi angkanya (Soal ${questionIndex}/${MULTIPLAYER_QUESTIONS_PER_TURN})!`,
+          shakeKey: 0,
+          finished: false,
+          earnedStars: carryStars,
+          startTimeMs: carryStartTimeMs,
+          elapsedSeconds: 0,
+        };
+      }
+
+      const cfg = SORT_LEVELS.find((l) => l.level === levelNum) || SORT_LEVELS[0];
+      const order: SortOrder = persisted.sortMode === 'mixed' ? cfg.defaultOrder : persisted.sortMode;
+      const pool = cfg.pools[Math.floor(Math.random() * cfg.pools.length)];
+      const sorted = [...pool].sort((a, b) => a - b);
+      const expected = order === 'desc' ? [...sorted].reverse() : sorted;
+
+      let s = [...pool];
+      let guard = 0;
+      do {
+        s = shuffleArray(s);
+        guard++;
+      } while (guard < 15 && s.every((val, idx) => val === expected[idx]));
+
+      return {
+        questionIndex,
+        expectedSequence: expected,
+        slots: Array(cfg.slotCount).fill(null),
+        lockedSlots: Array(cfg.slotCount).fill(false),
+        presetSlots: Array(cfg.slotCount).fill(false),
+        wrongSlots: Array(cfg.slotCount).fill(false),
+        cards: s.map((value, idx) => ({
+          id: `${sidePrefix}-q${questionIndex}-lvl${levelNum}-c${idx}-${value}-${Math.random().toString(36).slice(2, 5)}`,
+          value,
+          themeIndex: idx % 5,
+          isPreset: false,
+        })),
+        selectedCardId: null,
+        attempts: 0,
+        hintTargetSlot: null,
+        hintTargetCardId: null,
+        isHintActive: false,
+        turtleText:
+          order === 'asc'
+            ? `${playerName}, urutkan dari terkecil (Soal ${questionIndex}/${MULTIPLAYER_QUESTIONS_PER_TURN})!`
+            : `${playerName}, urutkan dari terbesar (Soal ${questionIndex}/${MULTIPLAYER_QUESTIONS_PER_TURN})!`,
+        shakeKey: 0,
+        finished: false,
+        earnedStars: carryStars,
+        startTimeMs: carryStartTimeMs,
+        elapsedSeconds: 0,
+      };
+    },
+    [persisted.sortMode]
+  );
+
   const startLevel = useCallback(
-    (levelNum: number, targetGameType: GameType = gameType, playerOverride?: StudentProfile) => {
-      const activeStudent = playerOverride || currentStudent;
+    (
+      levelNum: number,
+      targetGameType: GameType = gameType,
+      overrideStudent?: StudentProfile,
+      options?: { bypassVsStaging?: boolean }
+    ) => {
       setShowPauseModal(false);
       setCompleteStars(null);
+      setMultiRoundDoneModal(null);
       setSelectedCardId(null);
       setAttempts(0);
       setHintTargetSlot(null);
       setHintTargetCardId(null);
       setIsHintActive(false);
+
+      if (playMode === 'multiplayer' && !options?.bypassVsStaging) {
+        setPendingMultiStart({ level: levelNum, gameType: targetGameType });
+        setShowMultiVsStaging(true);
+        setScreen('gameplay');
+        speakText(
+          `Pasangan siap bertanding: Pemain 1 ${player1Obj.name} dan Pemain 2 ${player2Obj.name}, masing-masing 2 soal. Tekan Mulai!`,
+          false
+        );
+        return;
+      }
+
+      setShowMultiVsStaging(false);
+      const speakerPlayer = overrideStudent || currentStudent;
+      const nowMs = Date.now();
 
       if (targetGameType === 'missing') {
         const cfg = MISSING_LEVELS.find((l) => l.level === levelNum) || MISSING_LEVELS[0];
@@ -687,9 +1271,11 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         });
 
         const prompt =
-          cfg.missingCount === 1
-            ? `Halo ${activeStudent.name}! Angka berapa yang hilang di kotak kosong itu?`
-            : `Halo ${activeStudent.name}! Yuk lengkapi ${cfg.missingCount} angka yang hilang!`;
+          playMode === 'multiplayer'
+            ? `Duel ${player1Obj.name} vs ${player2Obj.name}! Masing-masing selesaikan 2 soal angka hilang!`
+            : cfg.missingCount === 1
+              ? `Halo ${speakerPlayer.name}! Angka berapa yang hilang di kotak kosong itu?`
+              : `Halo ${speakerPlayer.name}! Yuk lengkapi ${cfg.missingCount} angka yang hilang di barisan ini!`;
 
         setGameType('missing');
         setCurrentLevel(cfg.level);
@@ -702,6 +1288,12 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         setWrongSlots(Array(cfg.slotCount).fill(false));
         setCards(builtCards);
         setTurtleText(prompt);
+
+        setMultiBoards({
+          p1: buildSingleSideQuestionBoard('p1', player1Obj.name, cfg.level, 'missing', 1, 0, nowMs),
+          p2: buildSingleSideQuestionBoard('p2', player2Obj.name, cfg.level, 'missing', 1, 0, nowMs),
+        });
+
         setScreen('gameplay');
         speakText(prompt, false);
       } else {
@@ -711,17 +1303,21 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         const sorted = [...pool].sort((a, b) => a - b);
         const expected = order === 'desc' ? [...sorted].reverse() : sorted;
 
-        let shuffled = [...pool];
+        let s = [...pool];
         let guard = 0;
         do {
-          shuffled = shuffleArray(shuffled);
+          s = shuffleArray(s);
           guard++;
-        } while (guard < 15 && shuffled.every((val, idx) => val === expected[idx]));
+        } while (guard < 15 && s.every((val, idx) => val === expected[idx]));
 
         const prompt =
-          order === 'asc'
-            ? `Halo ${activeStudent.name}! Yuk, urutkan ${cfg.slotCount} angka ini dari yang terkecil!`
-            : `Halo ${activeStudent.name}! Yuk, urutkan ${cfg.slotCount} angka ini dari yang terbesar!`;
+          playMode === 'multiplayer'
+            ? order === 'asc'
+              ? `Duel ${player1Obj.name} vs ${player2Obj.name}! Selesaikan 2 soal urutkan dari terkecil!`
+              : `Duel ${player1Obj.name} vs ${player2Obj.name}! Selesaikan 2 soal urutkan dari terbesar!`
+            : order === 'asc'
+              ? `Halo ${speakerPlayer.name}! Yuk, urutkan ${cfg.slotCount} angka ini dari yang terkecil!`
+              : `Halo ${speakerPlayer.name}! Yuk, urutkan ${cfg.slotCount} angka ini dari yang terbesar!`;
 
         setGameType('sort');
         setCurrentLevel(cfg.level);
@@ -733,7 +1329,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         setPresetSlots(Array(cfg.slotCount).fill(false));
         setWrongSlots(Array(cfg.slotCount).fill(false));
         setCards(
-          shuffled.map((value, idx) => ({
+          s.map((value, idx) => ({
             id: `lvl${cfg.level}-c${idx}-${value}`,
             value,
             themeIndex: idx % 5,
@@ -741,14 +1337,464 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
           }))
         );
         setTurtleText(prompt);
+
+        setMultiBoards({
+          p1: buildSingleSideQuestionBoard('p1', player1Obj.name, cfg.level, 'sort', 1, 0, nowMs),
+          p2: buildSingleSideQuestionBoard('p2', player2Obj.name, cfg.level, 'sort', 1, 0, nowMs),
+        });
+
         setScreen('gameplay');
         speakText(prompt, false);
       }
     },
-    [gameType, persisted.sortMode, speakText, currentStudent]
+    [
+      gameType,
+      persisted.sortMode,
+      speakText,
+      currentStudent,
+      playMode,
+      player1Obj.name,
+      player2Obj.name,
+      buildSingleSideQuestionBoard,
+    ]
   );
 
-  // Analisis Petunjuk Cerdas
+  // =========================================================================
+  // LOGIKA MULTIPLAYER SPLIT-SCREEN
+  // =========================================================================
+  const analyzeBoardHintForSide = useCallback(
+    (board: PlayerBoardState) => {
+      const isAsc = activeOrder === 'asc';
+      for (let i = 0; i < slotCount; i++) {
+        if (board.lockedSlots[i]) continue;
+        const neededValue = board.expectedSequence[i];
+        const currentCardId = board.slots[i];
+        const currentCard = board.cards.find((c) => c.id === currentCardId) || null;
+
+        if (!currentCard || currentCard.value !== neededValue) {
+          const targetCard = board.cards.find((c) => c.value === neededValue);
+          const slotOrdinal = ordinalSlotName(i);
+          const message =
+            gameType === 'missing'
+              ? `Kotak ${slotOrdinal} isinya angka ${neededValue}!`
+              : `Taruh angka ${neededValue} (${isAsc ? 'terkecil' : 'terbesar'}) ke kotak ${slotOrdinal}!`;
+          return {
+            targetSlotIndex: i,
+            targetCardId: targetCard ? targetCard.id : null,
+            message,
+          };
+        }
+      }
+      return {
+        targetSlotIndex: null,
+        targetCardId: null,
+        message: 'Sudah pas! Tekan CEK JAWABAN!',
+      };
+    },
+    [activeOrder, gameType, slotCount]
+  );
+
+  const placeMultiCardIntoSlot = useCallback(
+    (side: 'p1' | 'p2', cardId: string, targetSlotIndex: number) => {
+      setMultiBoards((prev) => {
+        if (!prev) return prev;
+        const b = prev[side];
+        if (b.finished || b.lockedSlots[targetSlotIndex]) return prev;
+
+        const nextSlots = [...b.slots];
+        const prevIdx = nextSlots.indexOf(cardId);
+        const existing = nextSlots[targetSlotIndex];
+        if (prevIdx !== -1) nextSlots[prevIdx] = existing || null;
+        nextSlots[targetSlotIndex] = cardId;
+
+        const nextWrong = [...b.wrongSlots];
+        nextWrong[targetSlotIndex] = false;
+
+        return {
+          ...prev,
+          [side]: {
+            ...b,
+            slots: nextSlots,
+            wrongSlots: nextWrong,
+            selectedCardId: null,
+            hintTargetSlot: b.hintTargetSlot === targetSlotIndex ? null : b.hintTargetSlot,
+            hintTargetCardId: b.hintTargetCardId === cardId ? null : b.hintTargetCardId,
+          },
+        };
+      });
+      playWhooshDrop();
+    },
+    [playWhooshDrop]
+  );
+
+  const removeMultiCardFromSlot = useCallback(
+    (side: 'p1' | 'p2', slotIndex: number) => {
+      setMultiBoards((prev) => {
+        if (!prev) return prev;
+        const b = prev[side];
+        if (b.finished || b.lockedSlots[slotIndex]) return prev;
+        const nextSlots = [...b.slots];
+        nextSlots[slotIndex] = null;
+        const nextWrong = [...b.wrongSlots];
+        nextWrong[slotIndex] = false;
+        return {
+          ...prev,
+          [side]: {
+            ...b,
+            slots: nextSlots,
+            wrongSlots: nextWrong,
+            selectedCardId: null,
+          },
+        };
+      });
+      playBubblePop(440);
+    },
+    [playBubblePop]
+  );
+
+  const handleMultiCardTap = (side: 'p1' | 'p2', cardObj: CardItem) => {
+    if (!multiBoards || multiBoards[side].finished) return;
+    playBubblePop(side === 'p1' ? 540 : 600);
+    speakNumber(cardObj.value);
+
+    const b = multiBoards[side];
+    const slotIdx = b.slots.indexOf(cardObj.id);
+    if (slotIdx !== -1 && !b.lockedSlots[slotIdx]) {
+      removeMultiCardFromSlot(side, slotIdx);
+      return;
+    }
+
+    if (b.selectedCardId === cardObj.id) {
+      setMultiBoards((prev) =>
+        prev ? { ...prev, [side]: { ...prev[side], selectedCardId: null } } : prev
+      );
+      return;
+    }
+
+    const firstEmpty = b.slots.findIndex((id, idx) => id === null && !b.lockedSlots[idx]);
+    if (firstEmpty !== -1) {
+      placeMultiCardIntoSlot(side, cardObj.id, firstEmpty);
+    } else {
+      setMultiBoards((prev) =>
+        prev ? { ...prev, [side]: { ...prev[side], selectedCardId: cardObj.id } } : prev
+      );
+    }
+  };
+
+  const handleMultiSlotTap = (side: 'p1' | 'p2', slotIndex: number) => {
+    if (!multiBoards || multiBoards[side].finished) return;
+    const b = multiBoards[side];
+    if (b.lockedSlots[slotIndex]) return;
+    if (b.selectedCardId) {
+      placeMultiCardIntoSlot(side, b.selectedCardId, slotIndex);
+    } else if (b.slots[slotIndex]) {
+      removeMultiCardFromSlot(side, slotIndex);
+    }
+  };
+
+  const handleMultiHint = (side: 'p1' | 'p2') => {
+    if (!multiBoards || multiBoards[side].finished) return;
+    const hint = analyzeBoardHintForSide(multiBoards[side]);
+    playBubblePop(580);
+    speakText(hint.message, false);
+    setMultiBoards((prev) =>
+      prev
+        ? {
+          ...prev,
+          [side]: {
+            ...prev[side],
+            isHintActive: true,
+            turtleText: hint.message,
+            hintTargetSlot: hint.targetSlotIndex,
+            hintTargetCardId: hint.targetCardId,
+          },
+        }
+        : prev
+    );
+  };
+
+  const handleMultiCheckAnswer = (side: 'p1' | 'p2') => {
+    if (!multiBoards || multiBoards[side].finished) return;
+    const b = multiBoards[side];
+    const playerObj = side === 'p1' ? player1Obj : player2Obj;
+    const otherSide: 'p1' | 'p2' = side === 'p1' ? 'p2' : 'p1';
+    const otherPlayerObj = side === 'p1' ? player2Obj : player1Obj;
+
+    if (b.slots.some((id) => !id)) {
+      playSoftGentleWrong();
+      const msg = `Lengkapi dulu semua kotakmu ya ${playerObj.name}!`;
+      speakText(msg, false);
+      setMultiBoards((prev) =>
+        prev
+          ? {
+            ...prev,
+            [side]: {
+              ...prev[side],
+              isHintActive: true,
+              turtleText: msg,
+              shakeKey: prev[side].shakeKey + 1,
+            },
+          }
+          : prev
+      );
+      return;
+    }
+
+    const nextAttempts = b.attempts + 1;
+    let allCorrect = true;
+    const nextLocked = [...b.lockedSlots];
+    const nextWrong = Array(slotCount).fill(false);
+
+    for (let i = 0; i < slotCount; i++) {
+      const cardObj = b.cards.find((c) => c.id === b.slots[i]);
+      if (cardObj && cardObj.value === b.expectedSequence[i]) {
+        nextLocked[i] = true;
+      } else {
+        nextWrong[i] = true;
+        allCorrect = false;
+      }
+    }
+
+    if (allCorrect) {
+      const questionStars = nextAttempts === 1 ? 3 : nextAttempts === 2 ? 2 : 1;
+      const accumulatedStars = b.earnedStars + questionStars;
+
+      setPlayerScores((prev) =>
+        side === 'p1'
+          ? { ...prev, p1: prev.p1 + questionStars }
+          : { ...prev, p2: prev.p2 + questionStars }
+      );
+
+      if (b.questionIndex < MULTIPLAYER_QUESTIONS_PER_TURN) {
+        playSuccessFanfare();
+        speakText(`Bagus ${playerObj.name}! Lanjut soal kedua!`, false);
+        const nextQuestionBoard = buildSingleSideQuestionBoard(
+          side,
+          playerObj.name,
+          currentLevel,
+          gameType,
+          2,
+          accumulatedStars,
+          b.startTimeMs
+        );
+        setMultiBoards((prev) =>
+          prev
+            ? {
+              ...prev,
+              [side]: nextQuestionBoard,
+            }
+            : prev
+        );
+        return;
+      }
+
+      const elapsedSeconds = Math.max(1, (Date.now() - b.startTimeMs) / 1000);
+      const displayFiveStars = Math.min(5, Math.max(3, Math.round((accumulatedStars / 6) * 5)));
+      const maxLevels = gameType === 'missing' ? MISSING_LEVELS.length : SORT_LEVELS.length;
+
+      setPlayedByClass((prev) => {
+        const curr = prev[selectedClass.id] ?? [];
+        const merged = Array.from(new Set([...curr, playerObj.id]));
+        return { ...prev, [selectedClass.id]: merged };
+      });
+
+      setPersisted((prev) => {
+        const prevModeStars = prev.starsByMode[gameType] || {};
+        const normalizedLevelStars = Math.min(3, Math.ceil(accumulatedStars / 2));
+        const bestStars = Math.max(prevModeStars[currentLevel] || 0, normalizedLevelStars);
+        const currUnlocked = prev.unlockedLevelByMode[gameType] || 1;
+        const nextUnlocked =
+          currentLevel >= currUnlocked && currentLevel < maxLevels ? currentLevel + 1 : currUnlocked;
+
+        const payload: ProgressEventPayload = {
+          eventId: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          gameId: gameType === 'missing' ? 'missing-numbers' : 'number-ordering',
+          studentId: playerObj.id,
+          studentName: playerObj.name,
+          playMode: 'multiplayer',
+          level: currentLevel,
+          stars: bestStars,
+          timestamp: new Date().toISOString(),
+        };
+
+        if (onProgressSync) {
+          Promise.resolve(onProgressSync(payload)).catch(() => { });
+        }
+
+        return {
+          ...prev,
+          unlockedLevelByMode: { ...prev.unlockedLevelByMode, [gameType]: nextUnlocked },
+          starsByMode: {
+            ...prev.starsByMode,
+            [gameType]: { ...prevModeStars, [currentLevel]: bestStars },
+          },
+          pendingSyncQueue: [...prev.pendingSyncQueue, payload],
+        };
+      });
+
+      const otherBoardAlreadyDone = multiBoards[otherSide].finished;
+
+      setMultiBoards((prev) =>
+        prev
+          ? {
+            ...prev,
+            [side]: {
+              ...prev[side],
+              attempts: nextAttempts,
+              lockedSlots: nextLocked,
+              wrongSlots: nextWrong,
+              finished: true,
+              earnedStars: displayFiveStars,
+              elapsedSeconds,
+              turtleText: `Selesai 2 Soal - ${elapsedSeconds.toFixed(1)} dtk`,
+            },
+          }
+          : prev
+      );
+
+      playSuccessFanfare();
+
+      if (otherBoardAlreadyDone) {
+        const p1FinalStars = side === 'p1' ? displayFiveStars : multiBoards.p1.earnedStars;
+        const p2FinalStars = side === 'p2' ? displayFiveStars : multiBoards.p2.earnedStars;
+        const p1FinalSec = side === 'p1' ? elapsedSeconds : multiBoards.p1.elapsedSeconds;
+        const p2FinalSec = side === 'p2' ? elapsedSeconds : multiBoards.p2.elapsedSeconds;
+
+        speakText(
+          `Hebat sekali ${player1Obj.name} dan ${player2Obj.name}! Keduanya sudah menyelesaikan 2 soal!`,
+          false
+        );
+
+        window.setTimeout(() => {
+          setMultiRoundDoneModal({
+            p1Stars: p1FinalStars,
+            p2Stars: p2FinalStars,
+            p1Seconds: p1FinalSec,
+            p2Seconds: p2FinalSec,
+          });
+        }, 650);
+      } else {
+        speakText(
+          `Hebat sekali ${playerObj.name}! Kamu selesai 2 soal! Sekarang kita tunggu ${otherPlayerObj.name} ya!`,
+          false
+        );
+      }
+    } else {
+      playSoftGentleWrong();
+      const updatedBoard: PlayerBoardState = {
+        ...b,
+        attempts: nextAttempts,
+        lockedSlots: nextLocked,
+        wrongSlots: nextWrong,
+      };
+      const hint = analyzeBoardHintForSide(updatedBoard);
+      speakText(hint.message, false);
+      setMultiBoards((prev) =>
+        prev
+          ? {
+            ...prev,
+            [side]: {
+              ...updatedBoard,
+              isHintActive: true,
+              turtleText: hint.message,
+              hintTargetSlot: hint.targetSlotIndex,
+              hintTargetCardId: hint.targetCardId,
+              shakeKey: prev[side].shakeKey + 1,
+            },
+          }
+          : prev
+      );
+    }
+  };
+
+  const findMultiSlotAtPoint = (side: 'p1' | 'p2', clientX: number, clientY: number): number | null => {
+    const arr = multiSlotRefs.current[side];
+    for (let i = 0; i < arr.length; i++) {
+      const el = arr[i];
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+        return i;
+      }
+    }
+    return null;
+  };
+
+  const handleMultiPointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    side: 'p1' | 'p2',
+    cardObj: CardItem
+  ) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (!multiBoards || multiBoards[side].finished) return;
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    multiDragMetaRef.current = {
+      side,
+      card: cardObj,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+      width: rect.width,
+      height: rect.height,
+      hasMoved: false,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handleMultiPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const meta = multiDragMetaRef.current;
+    if (!meta || meta.pointerId !== e.pointerId) return;
+    const dx = e.clientX - meta.startX;
+    const dy = e.clientY - meta.startY;
+
+    if (!meta.hasMoved && Math.hypot(dx, dy) > 8) {
+      meta.hasMoved = true;
+      playBubblePop(520);
+      speakNumber(meta.card.value);
+    }
+
+    if (meta.hasMoved && multiBoards) {
+      const hoverIdx = findMultiSlotAtPoint(meta.side, e.clientX, e.clientY);
+      const validHover =
+        hoverIdx !== null && !multiBoards[meta.side].lockedSlots[hoverIdx] ? hoverIdx : null;
+      setMultiDragging({
+        side: meta.side,
+        card: meta.card,
+        x: e.clientX - meta.offsetX,
+        y: e.clientY - meta.offsetY,
+        w: meta.width,
+        h: meta.height,
+        hoverSlot: validHover,
+      });
+    }
+  };
+
+  const handleMultiPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const meta = multiDragMetaRef.current;
+    if (!meta || meta.pointerId !== e.pointerId) return;
+    multiDragMetaRef.current = null;
+    setMultiDragging(null);
+
+    if (!meta.hasMoved) {
+      handleMultiCardTap(meta.side, meta.card);
+      return;
+    }
+
+    if (!multiBoards) return;
+    const targetSlot = findMultiSlotAtPoint(meta.side, e.clientX, e.clientY);
+    if (targetSlot !== null && !multiBoards[meta.side].lockedSlots[targetSlot]) {
+      placeMultiCardIntoSlot(meta.side, meta.card.id, targetSlot);
+    } else {
+      const currentSlot = multiBoards[meta.side].slots.indexOf(meta.card.id);
+      if (currentSlot !== -1 && !multiBoards[meta.side].lockedSlots[currentSlot]) {
+        removeMultiCardFromSlot(meta.side, currentSlot);
+      }
+    }
+  };
+
   const analyzeNextHint = useCallback(
     (currSlots: (string | null)[], currLocked: boolean[]) => {
       const isAsc = activeOrder === 'asc';
@@ -943,9 +1989,13 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
           : { ...prev, p2: prev.p2 + earnedStars }
       );
 
-      setPlayedStudentIds((prev) =>
-        prev.includes(currentStudent.id) ? prev : [...prev, currentStudent.id]
-      );
+      setPlayedByClass((prev) => {
+        const curr = prev[selectedClass.id] ?? [];
+        return {
+          ...prev,
+          [selectedClass.id]: curr.includes(currentStudent.id) ? curr : [...curr, currentStudent.id],
+        };
+      });
 
       setPersisted((prev) => {
         const prevModeStars = prev.starsByMode[gameType] || {};
@@ -957,9 +2007,11 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         const payload: ProgressEventPayload = {
           eventId: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           gameId: gameType === 'missing' ? 'missing-numbers' : 'number-ordering',
+          studentId: currentStudent.id,
+          studentName: currentStudent.name,
+          playMode,
           level: currentLevel,
           stars: bestStars,
-          studentName: currentStudent.name,
           timestamp: new Date().toISOString(),
         };
 
@@ -993,7 +2045,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
     }
   };
 
-  // Pointer Drag Handlers
+  // Pointer Drag Handlers Individu
   const findSlotAtPoint = (clientX: number, clientY: number): number | null => {
     for (let i = 0; i < slotRefs.current.length; i++) {
       const el = slotRefs.current[i];
@@ -1073,11 +2125,21 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
     }
   };
 
-  const renderCardContent = (cardObj: CardItem, isFloating: boolean, floatIndex: number) => {
-    const svgUrl = ASSET_PATHS.numberCard(cardObj.value);
+  const renderCardContent = (
+    cardObj: CardItem,
+    isFloating: boolean,
+    floatIndex: number,
+    compact = false
+  ) => {
+    const svgUrl = mergedAssets.audio.numberCard(cardObj.value);
     const theme = CARD_COLOR_THEMES[(cardObj.value - 1) % CARD_COLOR_THEMES.length];
-    const fontSizeClass =
-      cardObj.value >= 10 ? 'text-4xl sm:text-5xl md:text-6xl' : 'text-5xl sm:text-6xl md:text-7xl';
+    const fontSizeClass = compact
+      ? cardObj.value >= 10
+        ? 'text-3xl sm:text-4xl md:text-5xl'
+        : 'text-4xl sm:text-5xl md:text-6xl'
+      : cardObj.value >= 10
+        ? 'text-4xl sm:text-5xl md:text-6xl'
+        : 'text-5xl sm:text-6xl md:text-7xl';
 
     return (
       <div
@@ -1120,49 +2182,54 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       ? MISSING_LEVELS.find((l) => l.level === currentLevel) || MISSING_LEVELS[0]
       : SORT_LEVELS.find((l) => l.level === currentLevel) || SORT_LEVELS[0];
 
-  const stepIndex =
-    screen === 'modes'
-      ? 1
-      : screen === 'playmode'
-        ? 2
-        : screen === 'students'
-          ? 3
-          : 4;
-
   const isVolumeActive = persisted.soundEnabled && persisted.volumePercent > 0;
 
   return (
-    <div className="relative h-dvh max-h-dvh w-full flex flex-col justify-between select-none overflow-hidden bg-gradient-to-b from-[#178bc1] via-[#0d5c8a] to-[#083554] text-white font-edu-body">
+    <div className="fixed inset-0 z-40 h-screen w-screen flex flex-col justify-between select-none overflow-hidden bg-[#0077b6] text-white">
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
-
-        .font-edu-display {
-          font-family: 'Fredoka', 'Plus Jakarta Sans', sans-serif;
-        }
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@700;800;900&display=swap');
         .font-edu-body {
-          font-family: 'Plus Jakarta Sans', sans-serif;
+          font-family: 'Nunito', sans-serif;
+        }
+        .font-edu-display {
+          font-family: 'Fredoka', 'Nunito', sans-serif;
         }
         @keyframes noCardFloat {
           0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-6px); }
+          50% { transform: translateY(-7px); }
         }
         .no-card-float {
           animation: noCardFloat 2.3s ease-in-out infinite;
         }
+        @keyframes noBubbleFloat {
+          0%, 100% { transform: translateY(0px) scale(1); }
+          50% { transform: translateY(-8px) scale(1.02); }
+        }
+        .no-bubble-float {
+          animation: noBubbleFloat 3.1s ease-in-out infinite;
+        }
+        @keyframes noBubblePop {
+          0% { transform: scale(1); opacity: 1; }
+          45% { transform: scale(1.22); opacity: 0.9; }
+          100% { transform: scale(1.42); opacity: 0; }
+        }
+        .no-bubble-pop {
+          animation: noBubblePop 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
         @keyframes noTurtleFloat {
           0%, 100% { transform: translateY(0px) rotate(0deg); }
-          50% { transform: translateY(-4px) rotate(1.5deg); }
+          50% { transform: translateY(-5px) rotate(1.5deg); }
         }
         .no-turtle-idle {
           animation: noTurtleFloat 3.2s ease-in-out infinite;
         }
         @keyframes noHintPulse {
-          0%, 100% { transform: scale(1); box-shadow: 0 6px 0 #d97706, 0 0 0 0 rgba(250, 204, 21, 0.8); }
-          50% { transform: scale(1.045); box-shadow: 0 6px 0 #d97706, 0 0 0 9px rgba(250, 204, 21, 0); }
+          0%, 100% { transform: scale(1); box-shadow: 0 6px 0 #ffa000, 0 0 0 0 rgba(255, 213, 79, 0.75); }
+          50% { transform: scale(1.045); box-shadow: 0 6px 0 #ffa000, 0 0 0 9px rgba(255, 213, 79, 0); }
         }
         .no-hint-pulse {
           animation: noHintPulse 1.15s ease-in-out infinite !important;
-          border-color: #facc15 !important;
+          border-color: #ffb300 !important;
         }
         @keyframes noGentleShake {
           0%, 100% { transform: translateX(0); }
@@ -1176,161 +2243,172 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         }
       `}</style>
 
-      {/* Latar Belakang Bawah Laut */}
-      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
+      {/* =====================================================================
+          LATAR BAWAH LAUT EDUPLAY (bg-1.webp + FALLBACK TERUMBU KARANG)
+          ===================================================================== */}
+      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden font-edu-body" aria-hidden="true">
         <img
-          src={ASSET_PATHS.bgOcean}
+          src={mergedAssets.background}
           alt=""
           onError={(e) => {
             e.currentTarget.style.display = 'none';
           }}
           className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#07263f]/35 via-transparent to-[#041b2e]/45" />
+        <svg className="w-full h-full object-cover" viewBox="0 0 1440 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="oceanDeepBg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#35c3ff" />
+              <stop offset="48%" stopColor="#0f9be0" />
+              <stop offset="100%" stopColor="#00649e" />
+            </linearGradient>
+            <linearGradient id="sunRayEdu" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="sandEdu" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#e5c88c" />
+              <stop offset="100%" stopColor="#c7a158" />
+            </linearGradient>
+          </defs>
+          <rect width="1440" height="900" fill="url(#oceanDeepBg)" />
+          <polygon points="560,0 670,0 440,780 140,780" fill="url(#sunRayEdu)" />
+          <polygon points="710,0 820,0 1010,780 680,780" fill="url(#sunRayEdu)" />
+          <polygon points="860,0 950,0 1380,780 1120,780" fill="url(#sunRayEdu)" />
+
+          <g opacity="0.2" fill="#003d66">
+            <ellipse cx="960" cy="240" rx="14" ry="7" />
+            <polygon points="944,240 936,233 936,247" />
+            <ellipse cx="995" cy="262" rx="11" ry="5.5" />
+            <polygon points="982,262 975,256 975,268" />
+            <ellipse cx="940" cy="276" rx="12" ry="6" />
+            <polygon points="926,276 919,270 919,282" />
+          </g>
+
+          <path d="M0 785 Q380 755 760 790 T1440 780 L1440 900 L0 900 Z" fill="url(#sandEdu)" />
+
+          <path d="M40 830 C18 750, 56 680, 32 610" stroke="#7cb342" strokeWidth="18" strokeLinecap="round" fill="none" opacity="0.85" />
+          <path d="M84 845 C68 780, 102 720, 82 655" stroke="#8bc34a" strokeWidth="15" strokeLinecap="round" fill="none" opacity="0.85" />
+          <ellipse cx="145" cy="835" rx="78" ry="42" fill="#31477a" />
+          <path d="M120 795 Q110 745 128 718" stroke="#f06292" strokeWidth="12" strokeLinecap="round" fill="none" />
+          <path d="M148 795 Q154 740 172 715" stroke="#ec407a" strokeWidth="12" strokeLinecap="round" fill="none" />
+          <path d="M174 802 Q188 762 204 745" stroke="#f48fb1" strokeWidth="10" strokeLinecap="round" fill="none" />
+
+          <ellipse cx="1310" cy="835" rx="95" ry="48" fill="#1e355e" />
+          <path d="M1290 790 Q1278 732 1296 700" stroke="#ba68c8" strokeWidth="13" strokeLinecap="round" fill="none" />
+          <path d="M1325 788 Q1332 725 1352 695" stroke="#ab47bc" strokeWidth="13" strokeLinecap="round" fill="none" />
+          <path d="M1356 798 Q1374 752 1392 732" stroke="#ce93d8" strokeWidth="11" strokeLinecap="round" fill="none" />
+        </svg>
       </div>
 
-      {/* SLOT BANNER GILIRAN TIM TERDISTRIBUSI */}
-      {React.isValidElement(turnBannerSlot) && <div className="relative z-20">{turnBannerSlot}</div>}
-
       {/* =====================================================================
-          HEADER SERAGAM EDUPLAY TK • BAWAH LAUT (IKON GELEMBUNG KACA BENING)
+          HEADER NAVIGASI SERAGAM
           ===================================================================== */}
-      <header className="relative z-20 w-full max-w-[1440px] mx-auto px-4 sm:px-8 pt-2.5 sm:pt-3 pb-1 flex items-start justify-between gap-2 shrink-0">
-        {/* Kiri: Tombol Gelembung Home & Back */}
-        <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-[140px] sm:min-w-[175px]">
+      <header
+        className={`relative z-20 w-full ${screen === 'gameplay' && playMode === 'multiplayer'
+          ? 'px-2 sm:px-3 pt-1.5 pb-0.5'
+          : 'max-w-[1540px] mx-auto px-3 sm:px-6 pt-3 sm:pt-4 pb-1'
+          } flex items-center justify-between gap-2 font-edu-body shrink-0`}
+      >
+        {/* Kiri: Tombol Home & Back */}
+        <div className="flex items-center gap-3">
           <BubbleAssetButton
-            assetSrc={ASSET_PATHS.iconHome}
+            assetSrc={mergedAssets.icons.home}
             alt="Home"
-            title="Beranda Game Center"
+            title="Home"
             onClick={() => {
               playBubblePop(460);
+              stopSpeech();
               setShowExitConfirmModal(true);
             }}
             fallbackSvg={
-              <svg viewBox="0 0 96 96" className="w-full h-full">
+              <svg viewBox="0 0 96 96" className="w-full h-full drop-shadow-md">
                 <defs>
                   <radialGradient id="bGlassHome" cx="35%" cy="28%" r="70%">
-                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.92" />
-                    <stop offset="42%" stopColor="#38bdf8" stopOpacity="0.68" />
-                    <stop offset="85%" stopColor="#0284c7" stopOpacity="0.88" />
-                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.98" />
+                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.95" />
+                    <stop offset="45%" stopColor="#38bdf8" stopOpacity="0.75" />
+                    <stop offset="88%" stopColor="#0284c7" stopOpacity="0.92" />
+                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="1" />
                   </radialGradient>
                 </defs>
                 <circle cx="48" cy="48" r="42" fill="url(#bGlassHome)" stroke="#e0f2fe" strokeWidth="2.5" />
-                <circle cx="48" cy="48" r="36" fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.5" />
                 <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
-                <circle cx="22" cy="38" r="2.8" fill="#ffffff" fillOpacity="0.7" />
-                <path
-                  d="M48 28 L31 43 H36 V62 C36 63.5 37 64.5 38.5 64.5 H44 V53 H52 V64.5 H57.5 C59 64.5 60 63.5 60 62 V43 H65 L48 28 Z"
-                  fill="#ffffff"
-                  stroke="#0369a1"
-                  strokeWidth="1.8"
-                  strokeLinejoin="round"
-                />
+                <path d="M29 48 L48 31 L67 48 H61 V65 H52 V54 H44 V65 H35 V48 Z" fill="#ffffff" stroke="#0369a1" strokeWidth="1.5" strokeLinejoin="round" />
               </svg>
             }
           />
 
           <BubbleAssetButton
-            assetSrc={ASSET_PATHS.iconBack}
+            assetSrc={mergedAssets.icons.back}
             alt="Back"
-            title="Kembali"
+            title="Back"
             onClick={() => {
               playBubblePop(460);
               stopSpeech();
               if (screen === 'gameplay') setScreen('levels');
               else if (screen === 'levels') setScreen('students');
-              else if (screen === 'students') setScreen('playmode');
-              else if (screen === 'playmode') setScreen('modes');
+              else if (screen === 'students') setScreen('classPick');
+              else if (screen === 'classPick') setScreen('modes');
+              else if (screen === 'modes') setScreen('playmode');
               else setShowExitConfirmModal(true);
             }}
             fallbackSvg={
-              <svg viewBox="0 0 96 96" className="w-full h-full">
+              <svg viewBox="0 0 96 96" className="w-full h-full drop-shadow-md">
                 <defs>
                   <radialGradient id="bGlassBack" cx="35%" cy="28%" r="70%">
-                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.92" />
-                    <stop offset="42%" stopColor="#38bdf8" stopOpacity="0.68" />
-                    <stop offset="85%" stopColor="#0284c7" stopOpacity="0.88" />
-                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.98" />
+                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.95" />
+                    <stop offset="45%" stopColor="#38bdf8" stopOpacity="0.75" />
+                    <stop offset="88%" stopColor="#0284c7" stopOpacity="0.92" />
+                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="1" />
                   </radialGradient>
                 </defs>
                 <circle cx="48" cy="48" r="42" fill="url(#bGlassBack)" stroke="#e0f2fe" strokeWidth="2.5" />
-                <circle cx="48" cy="48" r="36" fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.5" />
                 <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
-                <circle cx="77" cy="22" r="5" fill="#e0f7fa" fillOpacity="0.85" stroke="#ffffff" strokeWidth="1.2" />
-                <circle cx="84" cy="31" r="2.6" fill="#ffffff" fillOpacity="0.85" />
-                <path
-                  d="M45 31 L29 45.5 L45 60 V51.5 H53 C58.5 51.5 62.5 55 62.5 60.5 V63.5 C64.5 52.5 58 40.5 45 40.5 V31 Z"
-                  fill="#ffffff"
-                  stroke="#0369a1"
-                  strokeWidth="1.8"
-                  strokeLinejoin="round"
-                />
+                <path d="M46 34 L31 46 L46 58 V50 H55 Q62 50 62 57 V62 Q67 56 67 49 Q67 42 56 42 H46 Z" fill="#ffffff" stroke="#0369a1" strokeWidth="1.5" strokeLinejoin="round" />
               </svg>
             }
           />
         </div>
 
-        {/* Tengah: Lencana Judul & Stepper Tahap */}
-        <div className="flex flex-col items-center gap-1.5">
-          <div className="bg-[#08263e]/90 border-2 border-[#38bdf8]/45 rounded-2xl px-5 sm:px-9 py-1.5 sm:py-2 text-center shadow-[0_8px_20px_rgba(4,22,38,0.45)]">
-            <p className="font-edu-display font-bold text-[10px] sm:text-xs tracking-[0.18em] text-[#7dd3fc] uppercase">
-              TIRTANUSA TK • BAWAH LAUT
-            </p>
-            <h1 className="font-edu-display font-bold text-xl sm:text-3xl tracking-wide text-white leading-tight">
+        {/* Tengah: Kapsul Judul NUMBER ORDERING */}
+        <div className="flex flex-col items-center gap-1">
+          <div
+            className={`bg-[#08263e]/90 border-2 border-[#38bdf8]/40 rounded-full ${screen === 'gameplay' && playMode === 'multiplayer'
+              ? 'px-6 sm:px-9 py-1'
+              : 'px-7 sm:px-11 py-1.5 sm:py-2'
+              } text-center shadow-[0_8px_20px_rgba(3,22,40,0.45)]`}
+          >
+            <h1
+              className={`font-edu-display font-bold ${screen === 'gameplay' && playMode === 'multiplayer'
+                ? 'text-lg sm:text-2xl'
+                : 'text-xl sm:text-3xl'
+                } tracking-wide text-white leading-tight`}
+            >
               NUMBER ORDERING
             </h1>
           </div>
 
-          {screen !== 'gameplay' ? (
-            <div className="inline-flex flex-wrap items-center justify-center gap-1.5 bg-[#08263e]/85 border border-white/15 rounded-full px-2 py-1 shadow-md">
-              {[
-                { num: 1, label: '1. Jenis Game' },
-                { num: 2, label: '2. Mode Pemain' },
-                { num: 3, label: '3. Pilih Murid' },
-                { num: 4, label: '4. Pilih Level' },
-              ].map((st) => {
-                const isDone = stepIndex > st.num;
-                const isCurrent = stepIndex === st.num;
-                return (
-                  <span
-                    key={st.num}
-                    className={`font-bold text-[11px] sm:text-xs px-3 py-0.5 rounded-full transition ${isCurrent
-                        ? 'bg-[#22d3ee] text-[#06243b] shadow-sm'
-                        : isDone
-                          ? 'bg-[#134e4a]/80 text-[#5eead4]'
-                          : 'text-slate-300'
-                      }`}
-                  >
-                    {isDone ? `✓ ${st.label}` : st.label}
-                  </span>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="inline-flex flex-wrap items-center justify-center gap-2 bg-[#08263e]/90 border border-[#38bdf8]/40 rounded-full px-4 py-1 shadow-md">
-              <span className="font-edu-display font-bold text-xs sm:text-sm text-[#facc15]">
-                {activeLevelCfg.label}
-              </span>
-              <span className="text-white/40">•</span>
-              <span className="font-bold text-xs sm:text-sm text-[#22d3ee]">
+          {screen === 'gameplay' && (
+            <div className="inline-flex items-center gap-2 bg-[#08263e]/90 border border-[#38bdf8]/40 rounded-full px-4 py-0.5 text-xs sm:text-sm font-extrabold shadow">
+              <span className="text-[#facc15]">{activeLevelCfg.label}</span>
+              <span className="text-slate-400">•</span>
+              <span className="text-[#67e8f9]">
                 {playMode === 'multiplayer'
-                  ? `Giliran ${activePlayerTurn}: ${currentStudent.name} (⭐ ${activePlayerTurn === 1 ? playerScores.p1 : playerScores.p2
-                  })`
-                  : `Pemain: ${currentStudent.name}`}
+                  ? `${player1Obj.name} vs ${player2Obj.name}`
+                  : currentStudent.name}
               </span>
             </div>
           )}
         </div>
 
-        {/* Kanan: Tombol Gelembung Suara, Pengaturan (Volume %), & Profil Murid */}
-        <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-[140px] sm:min-w-[175px] justify-end">
+        {/* Kanan: Tombol Sound, Settings, Person */}
+        <div className="flex items-center gap-3">
           <BubbleAssetButton
-            assetSrc={isVolumeActive ? ASSET_PATHS.iconSoundOn : ASSET_PATHS.iconSoundOff}
-            alt="Suara"
-            title={isVolumeActive ? 'Matikan Suara' : 'Aktifkan Suara'}
+            assetSrc={isVolumeActive ? mergedAssets.icons.soundOn : mergedAssets.icons.soundOff}
+            alt="Sound"
+            title={isVolumeActive ? 'Matikan Suara' : 'Nyalakan Suara'}
             onClick={() => {
-              const nextVal = !persisted.soundEnabled;
+              const nextVal = !isVolumeActive;
               setPersisted((prev) => ({
                 ...prev,
                 soundEnabled: nextVal,
@@ -1340,102 +2418,79 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
               else stopSpeech();
             }}
             fallbackSvg={
-              <svg viewBox="0 0 96 96" className="w-full h-full">
+              <svg viewBox="0 0 96 96" className="w-full h-full drop-shadow-md">
                 <defs>
                   <radialGradient id="bGlassSound" cx="35%" cy="28%" r="70%">
-                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.92" />
-                    <stop offset="42%" stopColor="#38bdf8" stopOpacity="0.68" />
-                    <stop offset="85%" stopColor="#0284c7" stopOpacity="0.88" />
-                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.98" />
+                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.95" />
+                    <stop offset="45%" stopColor="#38bdf8" stopOpacity="0.75" />
+                    <stop offset="88%" stopColor="#0284c7" stopOpacity="0.92" />
+                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="1" />
                   </radialGradient>
                 </defs>
                 <circle cx="48" cy="48" r="42" fill="url(#bGlassSound)" stroke="#e0f2fe" strokeWidth="2.5" />
-                <circle cx="48" cy="48" r="36" fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.5" />
                 <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
-                <circle cx="77" cy="22" r="5" fill="#e0f7fa" fillOpacity="0.85" stroke="#ffffff" strokeWidth="1.2" />
-                <path
-                  d="M31 41 H39 L49 32 V64 L39 55 H31 Z"
-                  fill="#ffffff"
-                  stroke="#0369a1"
-                  strokeWidth="1.8"
-                  strokeLinejoin="round"
-                />
+                <path d="M31 42 H39 L49 33 V63 L39 54 H31 Z" fill="#ffffff" stroke="#0369a1" strokeWidth="1.5" strokeLinejoin="round" />
                 {isVolumeActive ? (
                   <>
-                    <path d="M55 41 A10 10 0 0 1 55 55" fill="none" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
-                    <path d="M61 36 A17 17 0 0 1 61 60" fill="none" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
+                    <path d="M55 41 A10 10 0 0 1 55 55" fill="none" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" />
+                    <path d="M60 36 A17 17 0 0 1 60 60" fill="none" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" />
                   </>
                 ) : (
-                  <path d="M56 41 L67 55 M67 41 L56 55" stroke="#fda4af" strokeWidth="3.5" strokeLinecap="round" />
+                  <path d="M55 42 L65 54 M65 42 L55 54" fill="none" stroke="#fda4af" strokeWidth="4" strokeLinecap="round" />
                 )}
               </svg>
             }
           />
 
           <BubbleAssetButton
-            assetSrc={ASSET_PATHS.iconSettings}
-            alt="Pengaturan"
-            title={`Pengaturan Volume (${persisted.volumePercent}%)`}
+            assetSrc={mergedAssets.icons.settings}
+            alt="Settings"
+            title="Pengaturan"
             onClick={() => {
               playBubblePop(540);
               setShowSettingsModal(true);
             }}
             fallbackSvg={
-              <svg viewBox="0 0 96 96" className="w-full h-full">
+              <svg viewBox="0 0 96 96" className="w-full h-full drop-shadow-md">
                 <defs>
                   <radialGradient id="bGlassGear" cx="35%" cy="28%" r="70%">
-                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.92" />
-                    <stop offset="42%" stopColor="#38bdf8" stopOpacity="0.68" />
-                    <stop offset="85%" stopColor="#0284c7" stopOpacity="0.88" />
-                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.98" />
+                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.95" />
+                    <stop offset="45%" stopColor="#38bdf8" stopOpacity="0.75" />
+                    <stop offset="88%" stopColor="#0284c7" stopOpacity="0.92" />
+                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="1" />
                   </radialGradient>
                 </defs>
                 <circle cx="48" cy="48" r="42" fill="url(#bGlassGear)" stroke="#e0f2fe" strokeWidth="2.5" />
-                <circle cx="48" cy="48" r="36" fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.5" />
                 <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
-                <circle cx="77" cy="22" r="5" fill="#e0f7fa" fillOpacity="0.85" stroke="#ffffff" strokeWidth="1.2" />
-                <path
-                  d="M45 27 H51 L52.5 32.5 C54.2 33.1 55.8 34 57.2 35.1 L62.6 33.4 L65.6 38.6 L61.5 42.5 C61.9 44.3 62.1 46.1 62.1 48 C62.1 49.9 61.9 51.7 61.5 53.5 L65.6 57.4 L62.6 62.6 L57.2 60.9 C55.8 62 54.2 62.9 52.5 63.5 L51 69 H45 L43.5 63.5 C41.8 62.9 40.2 62 38.8 60.9 L33.4 62.6 L30.4 57.4 L34.5 53.5 C34.1 51.7 33.9 49.9 33.9 48 C33.9 46.1 34.1 44.3 34.5 42.5 L30.4 38.6 L33.4 33.4 L38.8 35.1 C40.2 34 41.8 33.1 43.5 32.5 L45 27 Z"
-                  fill="#ffffff"
-                  stroke="#0369a1"
-                  strokeWidth="1.8"
-                  strokeLinejoin="round"
-                />
-                <circle cx="48" cy="48" r="7.5" fill="#0284c7" stroke="#0369a1" strokeWidth="1.5" />
+                <circle cx="48" cy="48" r="11" fill="none" stroke="#ffffff" strokeWidth="6" />
+                <path d="M48 31 V35 M48 61 V65 M31 48 H35 M61 48 H65 M36 36 L39 39 M57 57 L60 60 M60 36 L57 39 M39 57 L36 60" stroke="#ffffff" strokeWidth="4.5" strokeLinecap="round" />
               </svg>
             }
           />
 
           <BubbleAssetButton
-            alt="Daftar Siswa"
-            title={`Siswa Maju: ${playedStudentIds.length} dari ${students.length} siswa`}
-            badge={`${playedStudentIds.length}/${students.length}`}
+            assetSrc={mergedAssets.icons.studentList}
+            alt="Daftar Murid"
+            title="Daftar Murid"
+            badgeText={`${playedStudentIds.length}/${students.length}`}
             onClick={() => {
-              playBubblePop(540);
+              playBubblePop(580);
               setShowRosterModal(true);
             }}
             fallbackSvg={
-              <svg viewBox="0 0 96 96" className="w-full h-full">
+              <svg viewBox="0 0 96 96" className="w-full h-full drop-shadow-md">
                 <defs>
                   <radialGradient id="bGlassUser" cx="35%" cy="28%" r="70%">
-                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.92" />
-                    <stop offset="42%" stopColor="#38bdf8" stopOpacity="0.68" />
-                    <stop offset="85%" stopColor="#0284c7" stopOpacity="0.88" />
-                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="0.98" />
+                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.95" />
+                    <stop offset="45%" stopColor="#38bdf8" stopOpacity="0.75" />
+                    <stop offset="88%" stopColor="#0284c7" stopOpacity="0.92" />
+                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="1" />
                   </radialGradient>
                 </defs>
                 <circle cx="48" cy="48" r="42" fill="url(#bGlassUser)" stroke="#e0f2fe" strokeWidth="2.5" />
-                <circle cx="48" cy="48" r="36" fill="none" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.5" />
                 <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
-                <circle cx="77" cy="22" r="5" fill="#e0f7fa" fillOpacity="0.85" stroke="#ffffff" strokeWidth="1.2" />
-                <circle cx="48" cy="39" r="9.5" fill="#ffffff" stroke="#0369a1" strokeWidth="1.8" />
-                <path
-                  d="M32 63 C32 53.5 64 53.5 64 63 C64 65.5 61.5 66.5 58 66.5 H38 C34.5 66.5 32 65.5 32 63 Z"
-                  fill="#ffffff"
-                  stroke="#0369a1"
-                  strokeWidth="1.8"
-                  strokeLinejoin="round"
-                />
+                <circle cx="48" cy="39" r="8" fill="#ffffff" stroke="#0369a1" strokeWidth="1.5" />
+                <path d="M34 62 C34 52, 62 52, 62 62 Z" fill="#ffffff" stroke="#0369a1" strokeWidth="1.5" strokeLinejoin="round" />
               </svg>
             }
           />
@@ -1445,249 +2500,388 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       {/* =====================================================================
           AREA KONTEN UTAMA (PAS 1 LAYAR PENUH IFP)
           ===================================================================== */}
-      <main className="relative z-10 flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-8 flex flex-col justify-center min-h-0 py-1.5 sm:py-2">
-        {/* 1. PILIH JENIS PERMAINAN */}
-        {screen === 'modes' && (
-          <section className="w-full max-w-5xl mx-auto bg-[#0b253c]/90 backdrop-blur-md border-2 border-[#38bdf8]/35 rounded-[32px] p-5 sm:p-8 shadow-[0_20px_50px_rgba(3,18,34,0.6)] flex flex-col items-center text-center">
-            <div className="flex items-center justify-center gap-3 mb-1">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 no-turtle-idle">
-                <TurtleMascotSVG celebrating />
-              </div>
-              <h2 className="font-edu-display font-bold text-2xl sm:text-4xl text-white">
-                Pilih Jenis Permainan
-              </h2>
-            </div>
-            <p className="text-sm sm:text-base text-slate-200 max-w-xl mb-5 sm:mb-7">
-              Tentukan aktivitas berhitung yang akan dimainkan anak pada papan interaktif IFP.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 w-full">
-              {/* Kartu 1: Susun Angka */}
-              <button
-                type="button"
-                onClick={() => {
-                  setGameType('sort');
-                  playBubblePop(580);
-                  setScreen('playmode');
-                }}
-                className="group bg-gradient-to-b from-[#0f5c96] to-[#0a3c66] hover:from-[#126cb0] hover:to-[#0d4a7d] border-[3px] border-[#facc15] rounded-[26px] p-5 sm:p-7 text-center shadow-[0_0_25px_rgba(250,204,21,0.22)] transition-all hover:-translate-y-1 active:translate-y-0.5 cursor-pointer flex flex-col items-center"
-              >
-                <div className="flex items-center justify-center gap-2 mb-4">
-                  {[3, 1, 2].map((num) => {
-                    const t = CARD_COLOR_THEMES[(num - 1) % CARD_COLOR_THEMES.length];
-                    return (
-                      <span
-                        key={num}
-                        className={`w-12 h-14 sm:w-14 sm:h-16 rounded-2xl bg-gradient-to-b ${t.bg} border-2 ${t.border} shadow-md flex items-center justify-center`}
-                      >
-                        <span
-                          style={{ color: t.digit, WebkitTextStroke: '2.5px #ffffff', paintOrder: 'stroke fill' }}
-                          className="font-edu-display font-bold text-2xl sm:text-3xl"
-                        >
-                          {num}
-                        </span>
-                      </span>
-                    );
-                  })}
-                </div>
-                <h3 className="font-edu-display font-bold text-2xl sm:text-3xl text-white">
-                  Susun Angka
-                </h3>
-                <p className="font-bold text-xs sm:text-sm text-[#fde047] mt-1">
-                  Urutkan Terkecil • Terbesar • Campuran
-                </p>
-                <p className="text-xs sm:text-sm text-slate-200 mt-2">
-                  Melatih anak mengurutkan kartu angka secara berurutan dari terkecil hingga terbesar.
-                </p>
-              </button>
-
-              {/* Kartu 2: Angka Hilang */}
-              <button
-                type="button"
-                onClick={() => {
-                  setGameType('missing');
-                  playBubblePop(620);
-                  setScreen('playmode');
-                }}
-                className="group bg-[#15344f]/85 hover:bg-[#1a4366] border-2 border-slate-400/45 hover:border-[#22d3ee] rounded-[26px] p-5 sm:p-7 text-center transition-all hover:-translate-y-1 active:translate-y-0.5 cursor-pointer flex flex-col items-center"
-              >
-                <div className="flex items-center justify-center gap-2 mb-4">
-                  <span className="w-12 h-14 sm:w-14 sm:h-16 rounded-2xl bg-gradient-to-b from-[#64b5f6] to-[#2196f3] border-2 border-[#90caf9] shadow-md flex items-center justify-center">
-                    <span
-                      style={{ color: '#4fc3f7', WebkitTextStroke: '2.5px #ffffff', paintOrder: 'stroke fill' }}
-                      className="font-edu-display font-bold text-2xl sm:text-3xl"
-                    >
-                      1
-                    </span>
-                  </span>
-                  <span className="w-12 h-14 sm:w-14 sm:h-16 rounded-2xl bg-[#0b253c] border-2 border-dashed border-[#22d3ee] flex items-center justify-center">
-                    <span className="font-edu-display font-bold text-2xl sm:text-3xl text-[#22d3ee]">
-                      ?
-                    </span>
-                  </span>
-                  <span className="w-12 h-14 sm:w-14 sm:h-16 rounded-2xl bg-gradient-to-b from-[#ffb74d] to-[#fb8c00] border-2 border-[#ffcc80] shadow-md flex items-center justify-center">
-                    <span
-                      style={{ color: '#ab47bc', WebkitTextStroke: '2.5px #ffffff', paintOrder: 'stroke fill' }}
-                      className="font-edu-display font-bold text-2xl sm:text-3xl"
-                    >
-                      3
-                    </span>
-                  </span>
-                </div>
-                <h3 className="font-edu-display font-bold text-2xl sm:text-3xl text-white">
-                  Angka Hilang
-                </h3>
-                <p className="font-bold text-xs sm:text-sm text-[#67e8f9] mt-1">
-                  Lengkapi Barisan Angka Kosong
-                </p>
-                <p className="text-xs sm:text-sm text-slate-300 mt-2">
-                  Melatih logika urutan bilangan dengan menemukan angka yang hilang di barisan.
-                </p>
-              </button>
-            </div>
-          </section>
-        )}
-
-        {/* 2. PILIH MODE PEMAIN (INDIVIDU vs MULTIPLAYER) */}
+      <main
+        className={`relative z-10 flex-1 w-full ${screen === 'gameplay' && playMode === 'multiplayer'
+          ? 'px-2 sm:px-3 py-1'
+          : 'max-w-[1380px] mx-auto px-4 sm:px-8 py-1.5 sm:py-2'
+          } flex flex-col justify-center min-h-0 font-edu-body`}
+      >
+        {/* 1. PILIH MODE PEMAIN (GELEMBUNG LAUT MELETUS) */}
         {screen === 'playmode' && (
-          <section className="w-full max-w-5xl mx-auto bg-[#0b253c]/90 backdrop-blur-md border-2 border-[#38bdf8]/35 rounded-[32px] p-5 sm:p-8 shadow-[0_20px_50px_rgba(3,18,34,0.6)] flex flex-col items-center text-center">
-            <h2 className="font-edu-display font-bold text-2xl sm:text-4xl text-white">
-              Pilih Mode Permainan
-            </h2>
-            <p className="text-sm sm:text-base text-slate-200 max-w-xl mt-1 mb-5 sm:mb-7">
-              Tentukan apakah sesi dimainkan oleh 1 anak atau duel bergantian 2 anak bersamaan.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 w-full">
-              {/* Mode Individu */}
-              <button
-                type="button"
+          <section className="w-full max-w-4xl mx-auto flex flex-col items-center justify-center text-center py-4">
+            <div className="flex flex-wrap items-center justify-center gap-8 sm:gap-14">
+              <OceanPopBubbleButton
+                label="Individu"
+                floatDelay="0s"
+                accentGradient="bg-gradient-to-b from-[#22d3ee] to-[#0284c7]"
                 onClick={() => {
                   setPlayMode('individual');
                   playBubblePop(580);
-                  setScreen('students');
+                  setScreen('modes');
                 }}
-                className="bg-gradient-to-b from-[#0f5c96] to-[#0a3c66] hover:from-[#126cb0] hover:to-[#0d4a7d] border-[3px] border-[#facc15] rounded-[26px] p-5 sm:p-8 text-center shadow-[0_0_25px_rgba(250,204,21,0.22)] transition-all hover:-translate-y-1 active:translate-y-0.5 cursor-pointer flex flex-col items-center"
-              >
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#22d3ee] text-[#06243b] flex items-center justify-center mb-4 shadow-md">
-                  <svg className="w-9 h-9 sm:w-10 sm:h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                icon={
+                  <svg className="w-9 h-9 sm:w-10 sm:h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                     <circle cx="12" cy="7" r="4" />
                   </svg>
-                </div>
-                <h3 className="font-edu-display font-bold text-2xl sm:text-3xl text-white">
-                  Individu
-                </h3>
-                <p className="font-bold text-xs sm:text-sm text-white mt-1">
-                  1 Pemain • Layar Penuh
-                </p>
-                <p className="text-xs sm:text-sm text-slate-200 mt-2">
-                  Cocok untuk latihan fokus satu anak di depan papan IFP.
-                </p>
-              </button>
+                }
+              />
 
-              {/* Mode Multiplayer */}
-              <button
-                type="button"
+              <OceanPopBubbleButton
+                label="Multiplayer"
+                floatDelay="0.6s"
+                accentGradient="bg-gradient-to-b from-[#facc15] to-[#eab308]"
                 onClick={() => {
                   setPlayMode('multiplayer');
+                  setMultiPickingSlot(1);
                   playBubblePop(620);
-                  setScreen('students');
+                  setScreen('modes');
                 }}
-                className="bg-[#15344f]/85 hover:bg-[#1a4366] border-2 border-slate-400/45 hover:border-[#facc15] rounded-[26px] p-5 sm:p-8 text-center transition-all hover:-translate-y-1 active:translate-y-0.5 cursor-pointer flex flex-col items-center"
-              >
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#facc15] text-[#06243b] flex items-center justify-center mb-4 shadow-md">
-                  <svg className="w-9 h-9 sm:w-10 sm:h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                icon={
+                  <svg className="w-9 h-9 sm:w-10 sm:h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                     <circle cx="9" cy="7" r="4" />
                     <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
                     <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                   </svg>
+                }
+              />
+            </div>
+          </section>
+        )}
+
+        {/* 2. PILIH JENIS PERMAINAN (2 LOGO MENU UTAMA: SUSUN ANGKA & ANGKA HILANG) */}
+        {screen === 'modes' && (
+          <section className="w-full max-w-6xl mx-auto flex flex-col items-center justify-center text-center py-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-10 w-full max-w-5xl px-2">
+              {/* Logo Menu 1: Susun Angka */}
+              <button
+                type="button"
+                onClick={() => {
+                  setGameType('sort');
+                  playBubblePop(580);
+                  setScreen('classPick');
+                }}
+                aria-label="Susun Angka"
+                className="group relative flex items-center justify-center p-2 transition-transform duration-200 hover:scale-105 active:scale-95 cursor-pointer select-none focus:outline-none"
+              >
+                <img
+                  src={ASSET_PATHS.logoSusunAngka}
+                  alt="Susun Angka"
+                  draggable={false}
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                    const fb = e.currentTarget.nextElementSibling as HTMLElement | null;
+                    if (fb) fb.style.display = 'flex';
+                  }}
+                  className="w-full max-w-[440px] sm:max-w-[480px] h-auto object-contain mix-blend-screen drop-shadow-[0_14px_24px_rgba(3,22,40,0.45)] pointer-events-none"
+                />
+                <div style={{ display: 'none' }} className="w-full max-w-[440px] flex-col items-center">
+                  <svg viewBox="0 0 460 320" className="w-full h-auto drop-shadow-[0_14px_24px_rgba(3,22,40,0.45)]">
+                    <rect x="92" y="54" width="88" height="92" rx="20" transform="rotate(-10 136 100)" fill="#ff8a00" stroke="#4a1d05" strokeWidth="6" />
+                    <text x="134" y="114" textAnchor="middle" transform="rotate(-10 136 100)" fill="#ffffff" stroke="#4a1d05" strokeWidth="4" paintOrder="stroke" fontSize="52" fontWeight="900" fontFamily="Fredoka, sans-serif">3</text>
+                    <rect x="184" y="34" width="92" height="104" rx="20" fill="#a855f7" stroke="#2e1065" strokeWidth="6" />
+                    <text x="230" y="102" textAnchor="middle" fill="#ffffff" stroke="#2e1065" strokeWidth="4" paintOrder="stroke" fontSize="58" fontWeight="900" fontFamily="Fredoka, sans-serif">1</text>
+                    <rect x="280" y="58" width="88" height="92" rx="20" transform="rotate(9 324 104)" fill="#facc15" stroke="#713f12" strokeWidth="6" />
+                    <text x="324" y="118" textAnchor="middle" transform="rotate(9 324 104)" fill="#ffffff" stroke="#713f12" strokeWidth="4" paintOrder="stroke" fontSize="52" fontWeight="900" fontFamily="Fredoka, sans-serif">2</text>
+                    <path d="M56 130 Q230 165 404 130 L372 222 Q230 245 88 222 Z" fill="#ffffff" stroke="#1e293b" strokeWidth="6" strokeLinejoin="round" />
+                    <path d="M56 130 Q230 165 404 130 L396 154 Q230 186 64 154 Z" fill="#ef4444" stroke="#7f1d1d" strokeWidth="5" />
+                    <circle cx="352" cy="192" r="30" fill="#ffffff" stroke="#7f1d1d" strokeWidth="5" />
+                    <circle cx="352" cy="192" r="13" fill="#0ea5e9" stroke="#7f1d1d" strokeWidth="4" />
+                    <path d="M24 218 Q130 192 230 218 T436 218 L420 246 L40 246 Z" fill="#38bdf8" />
+                    <rect x="44" y="226" width="372" height="72" rx="34" fill="#f59e0b" stroke="#78350f" strokeWidth="6" />
+                    <text x="230" y="274" textAnchor="middle" fill="#ffffff" stroke="#1e1b4b" strokeWidth="7" paintOrder="stroke" fontSize="42" fontWeight="900" fontFamily="Fredoka, sans-serif">Susun Angka</text>
+                  </svg>
                 </div>
-                <h3 className="font-edu-display font-bold text-2xl sm:text-3xl text-white">
-                  Multiplayer
-                </h3>
-                <p className="font-bold text-xs sm:text-sm text-white mt-1">
-                  2 Pemain Bergantian • Skor Bintang
-                </p>
-                <p className="text-xs sm:text-sm text-slate-300 mt-2">
-                  Bermain bergantian dua anak dengan penghitungan bintang otomatis!
-                </p>
+              </button>
+
+              {/* Logo Menu 2: Angka Hilang */}
+              <button
+                type="button"
+                onClick={() => {
+                  setGameType('missing');
+                  playBubblePop(620);
+                  setScreen('classPick');
+                }}
+                aria-label="Angka Hilang"
+                className="group relative flex items-center justify-center p-2 transition-transform duration-200 hover:scale-105 active:scale-95 cursor-pointer select-none focus:outline-none"
+              >
+                <img
+                  src={ASSET_PATHS.logoAngkaHilang}
+                  alt="Angka Hilang"
+                  draggable={false}
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                    const fb = e.currentTarget.nextElementSibling as HTMLElement | null;
+                    if (fb) fb.style.display = 'flex';
+                  }}
+                  className="w-full max-w-[440px] sm:max-w-[480px] h-auto object-contain mix-blend-screen drop-shadow-[0_14px_24px_rgba(3,22,40,0.45)] pointer-events-none"
+                />
+                <div style={{ display: 'none' }} className="w-full max-w-[440px] flex-col items-center">
+                  <svg viewBox="0 0 460 320" className="w-full h-auto drop-shadow-[0_14px_24px_rgba(3,22,40,0.45)]">
+                    <rect x="115" y="24" width="230" height="84" rx="24" fill="#b45309" stroke="#451a03" strokeWidth="6" />
+                    <rect x="108" y="88" width="244" height="145" rx="22" fill="#92400e" stroke="#451a03" strokeWidth="6" />
+                    <rect x="122" y="76" width="76" height="84" rx="18" transform="rotate(-8 160 118)" fill="#0ea5e9" stroke="#0c4a6e" strokeWidth="5" />
+                    <text x="160" y="132" textAnchor="middle" transform="rotate(-8 160 118)" fill="#ffffff" stroke="#0c4a6e" strokeWidth="3.5" paintOrder="stroke" fontSize="46" fontWeight="900" fontFamily="Fredoka, sans-serif">1</text>
+                    <rect x="192" y="64" width="78" height="90" rx="18" fill="#a855f7" stroke="#3b0764" strokeWidth="5" />
+                    <text x="231" y="125" textAnchor="middle" fill="#ffffff" stroke="#3b0764" strokeWidth="3.5" paintOrder="stroke" fontSize="52" fontWeight="900" fontFamily="Fredoka, sans-serif">?</text>
+                    <rect x="264" y="76" width="76" height="84" rx="18" transform="rotate(8 302 118)" fill="#facc15" stroke="#713f12" strokeWidth="5" />
+                    <text x="302" y="132" textAnchor="middle" transform="rotate(8 302 118)" fill="#ffffff" stroke="#713f12" strokeWidth="3.5" paintOrder="stroke" fontSize="46" fontWeight="900" fontFamily="Fredoka, sans-serif">3</text>
+                    <rect x="104" y="150" width="252" height="24" rx="8" fill="#fbbf24" stroke="#78350f" strokeWidth="5" />
+                    <rect x="206" y="144" width="48" height="44" rx="12" fill="#facc15" stroke="#78350f" strokeWidth="5" />
+                    <path d="M24 218 Q130 192 230 218 T436 218 L420 246 L40 246 Z" fill="#38bdf8" />
+                    <rect x="44" y="226" width="372" height="72" rx="34" fill="#f59e0b" stroke="#78350f" strokeWidth="6" />
+                    <text x="230" y="274" textAnchor="middle" fill="#ffffff" stroke="#1e1b4b" strokeWidth="7" paintOrder="stroke" fontSize="42" fontWeight="900" fontFamily="Fredoka, sans-serif">Angka Hilang</text>
+                  </svg>
+                </div>
               </button>
             </div>
           </section>
         )}
 
-        {/* 3. PILIH MURID YANG MAJU DULUAN (DIBERI JARAK LEGA DARI STEPPER ATAS) */}
+        {/* 3. PILIH KELAS (GELEMBUNG LAUT MELETUS) */}
+        {screen === 'classPick' && (
+          <section className="w-full max-w-5xl mx-auto flex flex-col items-center justify-center text-center py-4">
+            <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-10">
+              {MOCK_CLASSES.map((cls, idx) => {
+                const gradients = [
+                  'bg-gradient-to-b from-[#38bdf8] to-[#0284c7]',
+                  'bg-gradient-to-b from-[#a78bfa] to-[#6d28d9]',
+                  'bg-gradient-to-b from-[#34d399] to-[#059669]',
+                  'bg-gradient-to-b from-[#fbbf24] to-[#d97706]',
+                ];
+                return (
+                  <OceanPopBubbleButton
+                    key={cls.id}
+                    label={cls.name}
+                    floatDelay={`${(idx * 0.35).toFixed(2)}s`}
+                    accentGradient={gradients[idx % gradients.length]}
+                    onClick={() => handleSelectClassRoom(cls)}
+                    icon={
+                      cls.isCombined ? (
+                        <svg className="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="16 3 21 3 21 8" />
+                          <line x1="4" y1="20" x2="21" y2="3" />
+                          <polyline points="21 16 21 21 16 21" />
+                          <line x1="15" y1="15" x2="21" y2="21" />
+                        </svg>
+                      ) : cls.id === 'paud' ? (
+                        <svg className="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                          <path d="M6 12v5c3 3 9 3 12 0v-5" />
+                        </svg>
+                      ) : (
+                        <span className="font-edu-display font-bold text-3xl sm:text-4xl">
+                          {cls.id === 'tk-a' ? 'A' : 'B'}
+                        </span>
+                      )
+                    }
+                  />
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* 4. PILIH MURID (KARTU RINGKAS SELARAS IFP) */}
         {screen === 'students' && (
-          <section className="w-full max-w-5xl mx-auto flex flex-col justify-center mt-2 sm:mt-3">
-            <div className="flex items-center justify-between gap-3 mb-3.5 sm:mb-4 px-1">
-              <div className="bg-white/95 text-[#0f2942] font-edu-display font-bold text-base sm:text-xl px-5 sm:px-7 py-2 sm:py-2.5 rounded-full shadow-[0_6px_16px_rgba(3,22,40,0.35)]">
-                Pilih Murid yang Maju Duluan
+          <section className="w-full max-w-6xl mx-auto flex flex-col justify-center mt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-1 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="bg-white/95 text-[#0f2942] font-edu-display font-bold text-sm sm:text-lg px-4 py-1.5 rounded-full shadow-[0_6px_16px_rgba(3,22,40,0.35)]">
+                  {selectedClass.name}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playBubblePop(500);
+                    setScreen('classPick');
+                  }}
+                  className="bg-[#08263e]/90 hover:bg-[#0f395c] border border-[#38bdf8]/50 text-[#7dd3fc] font-edu-display font-bold text-xs sm:text-sm px-3.5 py-1.5 rounded-full cursor-pointer transition min-h-[40px]"
+                >
+                  Ganti Kelas
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={handleResetStudents}
-                className="bg-gradient-to-b from-[#fb7185] to-[#e11d48] hover:from-[#f43f5e] hover:to-[#be123c] border-2 border-[#fecdd3] text-white font-edu-display font-bold text-sm sm:text-lg px-5 sm:px-7 py-2 sm:py-2.5 rounded-full shadow-[0_5px_0_#9f1239,0_8px_18px_rgba(3,22,40,0.35)] active:translate-y-0.5 transition cursor-pointer inline-flex items-center gap-2"
-              >
-                <svg className="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-                  <polyline points="3 3 3 8 8 8" />
-                </svg>
-                <span>Reset</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleShuffleFirstPlayer}
+                  title="Shuffle Pemain 1"
+                  className="bg-gradient-to-b from-[#22d3ee] to-[#0284c7] hover:from-[#67e8f9] hover:to-[#0369a1] border-2 border-[#e0f2fe] text-[#06243b] font-edu-display font-bold text-xs sm:text-sm px-3.5 py-1.5 rounded-full shadow-[0_4px_0_#0369a1] active:translate-y-0.5 transition cursor-pointer inline-flex items-center gap-1.5 min-h-[40px]"
+                >
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="16 3 21 3 21 8" />
+                    <line x1="4" y1="20" x2="21" y2="3" />
+                    <polyline points="21 16 21 21 16 21" />
+                    <line x1="15" y1="15" x2="21" y2="21" />
+                    <line x1="4" y1="4" x2="9" y2="9" />
+                  </svg>
+                  <span>Shuffle</span>
+                </button>
+
+                {playMode === 'multiplayer' && (
+                  <button
+                    type="button"
+                    onClick={handleShuffleMultiplayerPair}
+                    title="Acak Pemain"
+                    className="bg-gradient-to-b from-[#facc15] to-[#eab308] hover:from-[#fde047] hover:to-[#ca8a04] border-2 border-[#fef08a] text-[#06243b] font-edu-display font-bold text-xs sm:text-sm px-3.5 py-1.5 rounded-full shadow-[0_4px_0_#a16207] active:translate-y-0.5 transition cursor-pointer inline-flex items-center gap-1.5 min-h-[40px]"
+                  >
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="16 3 21 3 21 8" />
+                      <line x1="4" y1="20" x2="21" y2="3" />
+                      <polyline points="21 16 21 21 16 21" />
+                      <line x1="15" y1="15" x2="21" y2="21" />
+                      <line x1="4" y1="4" x2="9" y2="9" />
+                    </svg>
+                    <span>Acak Pemain</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleResetStudents}
+                  className="bg-gradient-to-b from-[#fb7185] to-[#e11d48] hover:from-[#f43f5e] hover:to-[#be123c] border-2 border-[#fecdd3] text-white font-edu-display font-bold text-xs sm:text-sm px-3.5 py-1.5 rounded-full shadow-[0_4px_0_#9f1239] active:translate-y-0.5 transition cursor-pointer inline-flex items-center gap-1 min-h-[40px]"
+                >
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                    <polyline points="3 3 3 8 8 8" />
+                  </svg>
+                  <span>Reset</span>
+                </button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 w-full">
+            {playMode === 'multiplayer' && (
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-1 shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playBubblePop(560);
+                      setMultiPickingSlot(1);
+                    }}
+                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border-2 font-edu-display font-bold text-xs sm:text-sm cursor-pointer transition min-h-[40px] ${multiPickingSlot === 1
+                      ? 'bg-[#22d3ee] text-[#06243b] border-white ring-2 ring-[#22d3ee]/50'
+                      : 'bg-[#08263e]/90 text-white border-[#22d3ee]/60 hover:border-[#22d3ee]'
+                      }`}
+                  >
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#06243b] text-[#22d3ee] text-[10px] font-extrabold">
+                      P1
+                    </span>
+                    <span>{player1Obj.name}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playBubblePop(600);
+                      setMultiPickingSlot(2);
+                    }}
+                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border-2 font-edu-display font-bold text-xs sm:text-sm cursor-pointer transition min-h-[40px] ${multiPickingSlot === 2
+                      ? 'bg-[#facc15] text-[#06243b] border-white ring-2 ring-[#facc15]/50'
+                      : 'bg-[#08263e]/90 text-white border-[#facc15]/60 hover:border-[#facc15]'
+                      }`}
+                  >
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#06243b] text-[#facc15] text-[10px] font-extrabold">
+                      P2
+                    </span>
+                    <span>{player2Obj.name}</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playBubblePop(620);
+                    setActivePlayerTurn(1);
+                    setPlayerScores({ p1: 0, p2: 0 });
+                    setPendingMultiStart({ level: currentLevel, gameType });
+                    setShowMultiVsStaging(true);
+                    speakText(
+                      `Pemain 1 ${player1Obj.name} dan Pemain 2 ${player2Obj.name} siap!`,
+                      false
+                    );
+                    setScreen('levels');
+                  }}
+                  className="bg-gradient-to-b from-[#4ade80] to-[#16a34a] border-2 border-[#bbf7d0] text-[#052e16] font-edu-display font-bold text-sm sm:text-base px-5 py-1.5 rounded-full shadow-[0_4px_0_#15803d] active:translate-y-0.5 transition cursor-pointer min-h-[40px]"
+                >
+                  Lanjut →
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-2.5 w-full max-h-[60vh] overflow-y-auto px-1 py-1.5">
               {students.map((student) => {
                 const isAlreadyPlayed = playedStudentIds.includes(student.id);
+                const isP1Selected = playMode === 'multiplayer' && player1Obj.id === student.id;
+                const isP2Selected = playMode === 'multiplayer' && player2Obj.id === student.id;
+
                 return (
                   <button
                     key={student.id}
                     type="button"
-                    disabled={isAlreadyPlayed}
-                    onClick={() => handleSelectFirstStudent(student)}
-                    className={`relative rounded-[24px] p-3 sm:p-4 flex flex-col items-center justify-center transition-all ${isAlreadyPlayed
-                        ? 'bg-[#6495b3]/65 border-2 border-white/25 text-[#0f2942]/75 cursor-not-allowed'
-                        : 'bg-white hover:bg-[#fffbeb] border-[4px] border-[#facc15] text-[#0f2942] shadow-[0_8px_0_#eab308,0_14px_24px_rgba(3,22,40,0.35)] hover:-translate-y-1 active:translate-y-0.5 cursor-pointer'
+                    disabled={playMode === 'individual' && isAlreadyPlayed}
+                    onClick={() => handleManualPickStudent(student)}
+                    className={`relative rounded-[18px] px-2 py-1.5 flex flex-col items-center justify-center transition-all min-h-[78px] sm:min-h-[86px] ${playMode === 'individual' && isAlreadyPlayed
+                      ? 'bg-[#6495b3]/65 border-2 border-white/25 text-[#0f2942]/75 cursor-not-allowed'
+                      : isP1Selected
+                        ? 'bg-[#ecfeff] border-[3px] border-[#22d3ee] text-[#0f2942] shadow-[0_5px_0_#0284c7] -translate-y-0.5 cursor-pointer'
+                        : isP2Selected
+                          ? 'bg-[#fefce8] border-[3px] border-[#facc15] text-[#0f2942] shadow-[0_5px_0_#ca8a04] -translate-y-0.5 cursor-pointer'
+                          : 'bg-white hover:bg-[#fffbeb] border-[3px] border-[#facc15] text-[#0f2942] shadow-[0_5px_0_#eab308,0_8px_16px_rgba(3,22,40,0.3)] hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer'
                       }`}
                   >
-                    {isAlreadyPlayed && (
-                      <span className="absolute top-2.5 right-2.5 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-slate-500/75 text-white flex items-center justify-center shadow-sm">
-                        <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                    {isP1Selected && (
+                      <span className="absolute -top-2 left-1.5 bg-[#22d3ee] border border-white text-[#06243b] font-extrabold text-[10px] px-1.5 py-0 rounded-full shadow">
+                        P1
+                      </span>
+                    )}
+                    {isP2Selected && (
+                      <span className="absolute -top-2 right-1.5 bg-[#facc15] border border-white text-[#06243b] font-extrabold text-[10px] px-1.5 py-0 rounded-full shadow">
+                        P2
+                      </span>
+                    )}
+                    {playMode === 'individual' && isAlreadyPlayed && (
+                      <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-slate-500/75 text-white flex items-center justify-center shadow-sm">
+                        <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M5 13l4 4L19 7" />
                         </svg>
                       </span>
                     )}
 
-                    <StudentAvatarSVG gender={student.gender} dimmed={isAlreadyPlayed} />
-                    <span className="font-edu-display font-bold text-base sm:text-xl mt-1.5">
+                    <StudentAvatarSVG
+                      avatarType={student.avatarType}
+                      dimmed={playMode === 'individual' && isAlreadyPlayed}
+                      compact
+                    />
+                    <span className="font-edu-display font-bold text-xs sm:text-sm mt-0.5 leading-tight truncate max-w-full">
                       {student.name}
                     </span>
                   </button>
                 );
               })}
             </div>
-
-            <p className="text-center text-xs sm:text-sm text-[#bae6fd] font-bold mt-3">
-              Guru cukup memilih murid pertama — murid berikutnya akan diacak otomatis oleh sistem!
-            </p>
           </section>
         )}
 
-        {/* 4. PILIH LEVEL */}
+        {/* 5. PILIH LEVEL */}
         {screen === 'levels' && (
-          <section className="w-full max-w-5xl mx-auto bg-[#0b253c]/90 backdrop-blur-md border-2 border-[#38bdf8]/35 rounded-[32px] p-4 sm:p-7 shadow-[0_20px_50px_rgba(3,18,34,0.6)] flex flex-col items-center text-center">
-            <h2 className="font-edu-display font-bold text-2xl sm:text-4xl text-white">
-              {gameType === 'missing' ? 'Pilih Level Angka Hilang' : 'Pilih Level Susun Angka'}
-            </h2>
-            <p className="text-xs sm:text-base text-slate-200 mt-1 mb-4">
-              Giliran bermain: <span className="text-[#facc15] font-bold">{currentStudent.name}</span> — Sentuh bola level untuk mulai!
-            </p>
+          <section className="w-full max-w-4xl mx-auto flex flex-col items-center text-center py-2">
+            <div className="flex flex-wrap items-center justify-center gap-2 mb-3">
+              <span className="bg-[#22d3ee] text-[#06243b] font-edu-display font-bold text-xs sm:text-sm px-4 py-1 rounded-full shadow">
+                {player1Obj.name}
+              </span>
+              {playMode === 'multiplayer' && (
+                <span className="bg-[#facc15] text-[#06243b] font-edu-display font-bold text-xs sm:text-sm px-4 py-1 rounded-full shadow">
+                  {player2Obj.name}
+                </span>
+              )}
+            </div>
 
             {gameType === 'sort' && (
-              <div className="inline-flex flex-wrap items-center justify-center gap-1.5 bg-[#15344f] border border-white/15 rounded-full p-1 mb-5">
+              <div className="inline-flex flex-wrap items-center justify-center gap-1.5 bg-[#08263e]/90 border border-[#38bdf8]/40 rounded-full p-1 mb-5 shadow-md">
                 {(
                   [
                     { id: 'asc', label: 'Dari Terkecil', voice: 'Urutkan dari yang terkecil!' },
@@ -1718,7 +2912,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-4 gap-3 sm:gap-5 max-w-3xl mx-auto w-full">
+            <div className="grid grid-cols-4 gap-4 sm:gap-6 max-w-3xl mx-auto">
               {(gameType === 'missing' ? MISSING_LEVELS : SORT_LEVELS).map((cfg) => {
                 const modeUnlocked = persisted.unlockedLevelByMode[gameType] || 1;
                 const modeStars = persisted.starsByMode[gameType] || {};
@@ -1740,17 +2934,19 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
                         playBubblePop(600);
                         startLevel(cfg.level, gameType);
                       }}
-                      className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full flex flex-col items-center justify-center transition-transform ${isCurrentTarget && isUnlocked
-                          ? 'bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] border-[3px] border-white shadow-[0_0_20px_rgba(250,204,21,0.5)] text-[#06243b] hover:scale-105 cursor-pointer'
-                          : isUnlocked
-                            ? 'bg-gradient-to-b from-[#1e4976] to-[#113255] border-2 border-[#38bdf8] text-white hover:scale-105 cursor-pointer'
-                            : 'bg-[#15344f]/60 border-2 border-slate-600/50 text-slate-400 opacity-75 cursor-not-allowed'
+                      className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full flex flex-col items-center justify-center transition-transform ${isCurrentTarget && isUnlocked
+                        ? 'bg-gradient-to-b from-[#fff59d] via-[#ffca28] to-[#f57f17] border-4 border-[#fffde7] shadow-[0_0_0_5px_rgba(255,238,88,0.4)] hover:scale-105 cursor-pointer'
+                        : isUnlocked
+                          ? 'bg-gradient-to-b from-white via-[#e1f5fe] to-[#b3e5fc] border-4 border-white shadow-[0_6px_0_#0284c7] hover:scale-105 cursor-pointer'
+                          : 'bg-[#1e3a5f]/70 border-2 border-slate-400/35 opacity-75 cursor-not-allowed'
                         }`}
                     >
-                      <span className="font-edu-display font-bold text-2xl sm:text-3xl leading-none">
+                      <span className={`font-edu-display font-bold text-2xl sm:text-3xl ${isUnlocked ? 'text-[#0d47a1]' : 'text-slate-300'}`}>
                         {cfg.level}
                       </span>
-                      <span className="text-[10px] font-bold opacity-85">{cfg.slotCount} Kotak</span>
+                      <span className={`text-[10px] sm:text-xs font-extrabold ${isUnlocked ? 'text-[#0277bd]' : 'text-slate-400'}`}>
+                        {cfg.slotCount} Kotak
+                      </span>
                     </button>
 
                     <div className="flex items-center justify-center gap-0.5">
@@ -1763,8 +2959,8 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
               })}
             </div>
 
-            <div className="mt-4">
-              <label className="inline-flex items-center gap-2 bg-[#15344f] border border-white/15 rounded-full px-4 py-1 cursor-pointer">
+            <div className="mt-5">
+              <label className="inline-flex items-center gap-2 bg-[#08263e]/90 border border-[#38bdf8]/35 rounded-full px-4 py-1 cursor-pointer shadow">
                 <input
                   type="checkbox"
                   checked={persisted.demoMode}
@@ -1774,35 +2970,34 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
                   }}
                   className="w-4 h-4 accent-[#22d3ee] cursor-pointer"
                 />
-                <span className="font-bold text-xs text-slate-200">Mode Demo (Buka Semua Level)</span>
+                <span className="font-bold text-xs text-[#bae6fd]">Mode Demo</span>
               </label>
             </div>
           </section>
         )}
 
-        {/* 5. GAMEPLAY */}
-        {screen === 'gameplay' && (
-          <section className="w-full max-w-5xl mx-auto flex-1 flex flex-col items-center justify-between min-h-0 py-1">
-            {/* Maskot Penyu & Balon Instruksi */}
-            <div className="w-full flex items-center justify-center gap-3 sm:gap-4 shrink-0">
+        {/* 6. HALAMAN GAMEPLAY INDIVIDU */}
+        {screen === 'gameplay' && playMode === 'individual' && (
+          <section className="flex-1 flex flex-col items-center justify-between min-h-0 py-1">
+            <div className="w-full max-w-4xl flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-3 my-1">
               <div
                 onClick={() => {
                   playBubblePop(540);
                   speakText(turtleText, false);
                 }}
                 title="Ketuk penyu untuk mendengar instruksi"
-                className="no-turtle-idle w-16 h-16 sm:w-22 sm:h-22 shrink-0 flex items-center justify-center cursor-pointer"
+                className="no-turtle-idle w-20 h-20 sm:w-24 sm:h-24 shrink-0 flex items-center justify-center cursor-pointer"
               >
                 <TurtleMascotSVG />
               </div>
 
               <div
-                className={`bg-[#0b253c]/90 backdrop-blur-md border-2 rounded-2xl sm:rounded-full px-4 sm:px-6 py-2 sm:py-2.5 max-w-2xl flex items-center justify-between gap-3 transition ${isHintActive
-                    ? 'border-[#facc15] shadow-[0_0_20px_rgba(250,204,21,0.3)]'
-                    : 'border-[#38bdf8]/45 shadow-lg'
+                className={`bg-[#08263e]/90 border-2 rounded-3xl sm:rounded-full px-5 sm:px-7 py-2.5 sm:py-3 max-w-2xl text-center sm:text-left flex items-center justify-between gap-3 transition ${isHintActive
+                  ? 'border-[#facc15] shadow-[0_0_20px_rgba(250,204,21,0.35)]'
+                  : 'border-[#38bdf8]/45 shadow-lg'
                   }`}
               >
-                <p className="font-bold text-sm sm:text-lg text-white leading-snug">{turtleText}</p>
+                <p className="font-extrabold text-sm sm:text-lg text-white leading-snug">{turtleText}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -1810,28 +3005,26 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
                     speakText(turtleText, false);
                   }}
                   title="Dengarkan instruksi penyu"
-                  className="shrink-0 w-9 h-9 rounded-full bg-[#22d3ee] text-[#06243b] flex items-center justify-center hover:scale-105 transition cursor-pointer"
+                  className="shrink-0 w-12 h-12 rounded-full bg-[#22d3ee] hover:bg-[#67e8f9] text-[#06243b] flex items-center justify-center transition cursor-pointer"
                 >
-                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                  <svg className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z" />
                   </svg>
                 </button>
               </div>
             </div>
 
-            {/* Papan Slot & Kartu Angka */}
             <div
               key={boardShakeKey}
-              className={`w-full space-y-2.5 sm:space-y-3.5 my-1 ${boardShakeKey > 0 ? 'no-shake' : ''}`}
+              className={`w-full max-w-5xl space-y-3 sm:space-y-4 my-1 ${boardShakeKey > 0 ? 'no-shake' : ''}`}
             >
-              {/* Baris Slot Target */}
               <div
                 className={
                   slotCount === 3
-                    ? 'grid grid-cols-3 gap-2.5 sm:gap-4 max-w-xl mx-auto'
+                    ? 'grid grid-cols-3 gap-2.5 sm:gap-4 max-w-2xl mx-auto'
                     : slotCount === 4
-                      ? 'grid grid-cols-4 gap-2.5 sm:gap-4 max-w-3xl mx-auto'
-                      : 'grid grid-cols-5 gap-2 sm:gap-4 max-w-4xl mx-auto'
+                      ? 'grid grid-cols-4 gap-2.5 sm:gap-4 max-w-4xl mx-auto'
+                      : 'grid grid-cols-5 gap-2 sm:gap-4 w-full'
                 }
               >
                 {Array.from({ length: slotCount }, (_, i) => {
@@ -1850,13 +3043,13 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
                         slotRefs.current[i] = el;
                       }}
                       onClick={() => handleSlotTap(i)}
-                      className={`h-22 sm:h-26 md:h-28 rounded-[20px] border-[3px] flex flex-col items-center justify-center p-1.5 relative transition-all ${isDragHover
-                          ? 'scale-105 border-[#facc15] bg-[#164e63]'
-                          : isLocked && !isPreset
-                            ? 'border-[#4ade80] bg-[#064e3b]/85'
-                            : isWrong
-                              ? 'border-[#fb7185] bg-[#4c0519]/85'
-                              : 'border-[#38bdf8]/55 bg-[#0b253c]/85'
+                      className={`h-24 sm:h-28 md:h-32 rounded-[20px] border-[3px] flex flex-col items-center justify-center p-1 sm:p-1.5 relative transition-all ${isDragHover
+                        ? 'scale-105 border-[#facc15] bg-[#1e4976] shadow-[0_0_20px_rgba(250,204,21,0.45)]'
+                        : isLocked && !isPreset
+                          ? 'border-[#4ade80] bg-[#064e3b]/85 shadow-[0_6px_0_#15803d]'
+                          : isWrong
+                            ? 'border-[#fb7185] bg-[#881337]/80 shadow-[0_6px_0_#be123c]'
+                            : 'border-[#38bdf8]/50 bg-[#08263e]/85 shadow-[0_6px_0_#041524]'
                         } ${isHintSlot ? 'no-hint-pulse' : ''}`}
                     >
                       {cardObj ? (
@@ -1883,8 +3076,8 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
                           </div>
 
                           {isLocked && !isPreset && (
-                            <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-[#22c55e] border-2 border-white text-white flex items-center justify-center shadow pointer-events-none">
-                              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                            <span className="absolute -top-2.5 -right-2.5 w-7 h-7 rounded-full bg-[#22c55e] border-2 border-white text-white flex items-center justify-center shadow-md pointer-events-none">
+                              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M5 13l4 4L19 7" />
                               </svg>
                             </span>
@@ -1892,19 +3085,19 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
                         </>
                       ) : gameType === 'missing' ? (
                         <>
-                          <span className="font-edu-display font-bold text-2xl sm:text-3xl text-[#22d3ee] leading-none pointer-events-none">
+                          <span className="font-edu-display font-bold text-3xl sm:text-4xl text-[#22d3ee] leading-none pointer-events-none">
                             ?
                           </span>
-                          <span className="font-bold text-[11px] text-slate-300 mt-1 pointer-events-none">
+                          <span className="font-bold text-xs sm:text-sm text-slate-300 mt-1 pointer-events-none">
                             Isi Angka
                           </span>
                         </>
                       ) : (
                         <>
-                          <span className="font-edu-display font-bold text-xl sm:text-2xl text-slate-300 leading-none pointer-events-none">
+                          <span className="font-edu-display font-bold text-2xl sm:text-3xl text-slate-400 leading-none pointer-events-none">
                             {i + 1}
                           </span>
-                          <span className="font-bold text-[11px] text-slate-400 mt-0.5 pointer-events-none">
+                          <span className="font-bold text-xs sm:text-sm text-slate-400 mt-1 pointer-events-none">
                             Slot
                           </span>
                         </>
@@ -1914,14 +3107,13 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
                 })}
               </div>
 
-              {/* Baris Kartu Angka Pilihan */}
               <div
                 className={
                   Math.max(unplacedCards.length, 3) <= 3
-                    ? 'grid grid-cols-3 gap-2.5 sm:gap-4 max-w-xl mx-auto min-h-[88px] sm:min-h-[112px]'
+                    ? 'grid grid-cols-3 gap-2.5 sm:gap-4 max-w-2xl mx-auto min-h-[96px] sm:min-h-[128px]'
                     : unplacedCards.length === 4
-                      ? 'grid grid-cols-4 gap-2.5 sm:gap-4 max-w-3xl mx-auto min-h-[88px] sm:min-h-[112px]'
-                      : 'grid grid-cols-5 gap-2 sm:gap-4 max-w-4xl mx-auto min-h-[88px] sm:min-h-[112px]'
+                      ? 'grid grid-cols-4 gap-2.5 sm:gap-4 max-w-4xl mx-auto min-h-[96px] sm:min-h-[128px]'
+                      : 'grid grid-cols-5 gap-2 sm:gap-4 w-full min-h-[96px] sm:min-h-[128px]'
                 }
               >
                 {unplacedCards.map((cardObj, idx) => {
@@ -1936,7 +3128,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
                       onPointerUp={handleCardPointerUp}
                       onPointerCancel={handleCardPointerUp}
                       style={{ touchAction: 'none' }}
-                      className={`w-full h-22 sm:h-26 md:h-28 rounded-[20px] flex items-center justify-center relative cursor-grab active:cursor-grabbing transition-transform ${isSelected ? '-translate-y-1.5 scale-105 ring-4 ring-[#facc15]' : ''
+                      className={`w-full h-24 sm:h-28 md:h-32 rounded-[18px] flex items-center justify-center relative cursor-grab active:cursor-grabbing transition-transform ${isSelected ? '-translate-y-1.5 scale-105 ring-4 ring-[#facc15]' : ''
                         } ${isHintCard ? 'no-hint-pulse' : ''} ${draggingCardId === cardObj.id ? 'opacity-35' : ''
                         }`}
                     >
@@ -1947,14 +3139,13 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
               </div>
             </div>
 
-            {/* Tombol Aksi Bawah */}
-            <div className="pb-1.5 flex flex-wrap items-center justify-center gap-3 sm:gap-4 shrink-0">
+            <div className="pt-2 pb-1 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
               <button
                 type="button"
                 onClick={handleTriggerHint}
-                className="bg-[#facc15] hover:bg-[#fde047] text-[#06243b] font-edu-display font-bold text-base sm:text-xl px-6 sm:px-8 py-2.5 sm:py-3 rounded-full shadow-[0_5px_0_#ca8a04] active:translate-y-0.5 transition cursor-pointer inline-flex items-center gap-2"
+                className="bg-gradient-to-b from-[#facc15] to-[#eab308] border-2 border-[#fef08a] shadow-[0_5px_0_#a16207] text-[#06243b] font-edu-display font-bold text-base sm:text-xl px-6 sm:px-8 py-3 rounded-full tracking-wide active:translate-y-0.5 transition cursor-pointer inline-flex items-center gap-2 min-h-[52px]"
               >
-                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                <svg className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2zm-2 18a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-1h-4v1z" />
                 </svg>
                 <span>PETUNJUK</span>
@@ -1963,7 +3154,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
               <button
                 type="button"
                 onClick={handleCheckAnswer}
-                className="bg-gradient-to-r from-[#22d3ee] to-[#38bdf8] hover:brightness-105 text-[#06243b] font-edu-display font-bold text-base sm:text-xl px-8 sm:px-12 py-2.5 sm:py-3 rounded-full shadow-[0_5px_0_#0284c7] active:translate-y-0.5 transition cursor-pointer"
+                className="bg-gradient-to-b from-[#22d3ee] to-[#0284c7] border-2 border-[#bae6fd] shadow-[0_5px_0_#0369a1] text-[#06243b] font-edu-display font-bold text-lg sm:text-xl px-8 sm:px-12 py-3 rounded-full tracking-wide active:translate-y-0.5 transition cursor-pointer min-h-[52px]"
               >
                 CEK JAWABAN
               </button>
@@ -1971,13 +3162,13 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  playBubblePop(500);
+                  playBubblePop(520);
                   startLevel(currentLevel, gameType);
                 }}
-                title="Acak ulang susunan soal pada level ini"
-                className="bg-[#15344f] hover:bg-[#1e496e] border border-white/25 text-white font-edu-display font-bold text-base sm:text-lg px-5 py-2.5 sm:py-3 rounded-full active:translate-y-0.5 transition cursor-pointer inline-flex items-center gap-2"
+                title="Acak Ulang Soal"
+                className="bg-[#08263e]/90 hover:bg-[#0f395c] border border-[#38bdf8]/45 text-[#7dd3fc] font-edu-display font-bold text-sm sm:text-base px-5 py-3 rounded-full cursor-pointer transition inline-flex items-center gap-2 min-h-[52px]"
               >
-                <svg className="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
                   <polyline points="3 3 3 8 8 8" />
                 </svg>
@@ -1990,7 +3181,312 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
                   playBubblePop(450);
                   setShowPauseModal(true);
                 }}
-                className="bg-[#15344f] hover:bg-[#1e496e] border border-white/25 text-white font-edu-display font-bold text-base sm:text-lg px-5 py-2.5 sm:py-3 rounded-full active:translate-y-0.5 transition cursor-pointer"
+                className="bg-[#08263e]/90 hover:bg-[#0f395c] border border-white/25 text-white font-edu-display font-bold text-sm sm:text-base px-5 py-3 rounded-full cursor-pointer transition min-h-[52px]"
+              >
+                Jeda
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* 6B. HALAMAN GAMEPLAY MULTIPLAYER */}
+        {screen === 'gameplay' && playMode === 'multiplayer' && showMultiVsStaging && (
+          <section className="flex-1 w-full flex flex-col items-center justify-center py-2 px-2">
+            <div className="w-full max-w-4xl flex flex-col items-center">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 w-full mb-6">
+                <div className="bg-white/95 border-[4px] border-[#22d3ee] rounded-[28px] p-4 sm:p-6 flex flex-col items-center text-center shadow-[0_12px_28px_rgba(3,22,40,0.4)]">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="bg-[#22d3ee] text-[#06243b] font-extrabold text-xs px-3 py-0.5 rounded-full uppercase">
+                      Pemain 1 • Kiri
+                    </span>
+                    <span className="bg-[#e0f2fe] text-[#0369a1] font-extrabold text-xs px-2.5 py-0.5 rounded-full">
+                      {MULTIPLAYER_QUESTIONS_PER_TURN} Soal
+                    </span>
+                  </div>
+                  <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-[#f0f9ff] border-2 border-[#bae6fd] flex items-center justify-center my-1.5">
+                    <StudentAvatarSVG avatarType={player1Obj.avatarType} />
+                  </div>
+                  <h3 className="font-edu-display font-bold text-2xl sm:text-3xl text-[#0f2942] mt-1">
+                    {player1Obj.name}
+                  </h3>
+                </div>
+
+                <div className="bg-white/95 border-[4px] border-[#facc15] rounded-[28px] p-4 sm:p-6 flex flex-col items-center text-center shadow-[0_12px_28px_rgba(3,22,40,0.4)]">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="bg-[#facc15] text-[#06243b] font-extrabold text-xs px-3 py-0.5 rounded-full uppercase">
+                      Pemain 2 • Kanan
+                    </span>
+                    <span className="bg-[#fef9c3] text-[#854d0e] font-extrabold text-xs px-2.5 py-0.5 rounded-full">
+                      {MULTIPLAYER_QUESTIONS_PER_TURN} Soal
+                    </span>
+                  </div>
+                  <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-[#fefce8] border-2 border-[#fef08a] flex items-center justify-center my-1.5">
+                    <StudentAvatarSVG avatarType={player2Obj.avatarType} />
+                  </div>
+                  <h3 className="font-edu-display font-bold text-2xl sm:text-3xl text-[#0f2942] mt-1">
+                    {player2Obj.name}
+                  </h3>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playBubblePop(640);
+                    const p1R = pickRandomNextStudent([], students);
+                    const p2R = pickRandomNextStudent([p1R.id], students);
+                    setActivePlayerIds([p1R.id, p2R.id]);
+                    speakText(`Pasangan diacak menjadi ${p1R.name} dan ${p2R.name}!`, false);
+                  }}
+                  className="bg-[#08263e]/90 hover:bg-[#133859] border-2 border-[#facc15] text-[#fef08a] font-edu-display font-bold text-base sm:text-lg px-6 py-3 rounded-2xl transition cursor-pointer min-h-[52px]"
+                >
+                  Acak Pasangan
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playBubblePop(660);
+                    const targetLvl = pendingMultiStart?.level ?? currentLevel;
+                    const targetType = pendingMultiStart?.gameType ?? gameType;
+                    startLevel(targetLvl, targetType, undefined, { bypassVsStaging: true });
+                  }}
+                  className="bg-gradient-to-b from-[#4ade80] to-[#16a34a] hover:from-[#86efac] hover:to-[#22c55e] border-[3px] border-[#dcfce7] text-[#052e16] font-edu-display font-bold text-xl sm:text-2xl px-10 py-3.5 rounded-2xl shadow-[0_6px_0_#15803d] active:translate-y-0.5 transition cursor-pointer inline-flex items-center gap-2.5 min-h-[56px]"
+                >
+                  <span>▶</span>
+                  <span>Mulai</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {screen === 'gameplay' && playMode === 'multiplayer' && !showMultiVsStaging && multiBoards && (
+          <section className="flex-1 w-full h-full flex flex-col justify-between min-h-0 py-0.5 gap-1">
+            <div className="flex-1 w-full h-full grid grid-cols-1 lg:grid-cols-2 gap-2 sm:gap-3 min-h-0">
+              {(
+                [
+                  { side: 'p1' as const, num: 1 as const, player: player1Obj, score: playerScores.p1 },
+                  { side: 'p2' as const, num: 2 as const, player: player2Obj, score: playerScores.p2 },
+                ] as const
+              ).map(({ side, num, player, score }) => {
+                const board = multiBoards[side];
+                const placedSet = new Set(board.slots.filter(Boolean) as string[]);
+                const unplacedSideCards = board.cards.filter((c) => !placedSet.has(c.id));
+                const isP1 = side === 'p1';
+                const otherName = isP1 ? player2Obj.name : player1Obj.name;
+
+                return (
+                  <div
+                    key={side}
+                    className={`w-full h-full bg-[#08263e]/90 backdrop-blur-md border-[3px] rounded-[24px] p-2.5 sm:p-3 flex flex-col justify-between shadow-[0_14px_34px_rgba(3,18,34,0.55)] min-h-0 min-w-0 ${isP1 ? 'border-[#22d3ee]' : 'border-[#facc15]'
+                      }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-1 border-b border-white/15 shrink-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white p-0.5 flex items-center justify-center shrink-0">
+                          <StudentAvatarSVG avatarType={player.avatarType} compact />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase ${isP1 ? 'bg-[#22d3ee] text-[#06243b]' : 'bg-[#facc15] text-[#06243b]'
+                                }`}
+                            >
+                              Pemain {num}
+                            </span>
+                            <span className="text-[11px] font-extrabold text-[#bae6fd]">
+                              Soal {board.finished ? MULTIPLAYER_QUESTIONS_PER_TURN : board.questionIndex}/{MULTIPLAYER_QUESTIONS_PER_TURN}
+                            </span>
+                          </div>
+                          <h3 className="font-edu-display font-bold text-base sm:text-xl text-white leading-tight truncate">
+                            {player.name}
+                          </h3>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 bg-[#0b253c] border-2 border-white/20 px-3 py-1 rounded-full shrink-0">
+                        <span className="text-[#facc15] text-base">★</span>
+                        <span className="font-edu-display font-bold text-base text-white">
+                          {score}
+                        </span>
+                      </div>
+                    </div>
+
+                    {board.finished ? (
+                      <div className="flex-1 w-full flex flex-col items-center justify-center my-1 px-2">
+                        <div className="w-full max-w-md bg-[#38bdf8]/25 backdrop-blur-md border-2 border-[#bae6fd]/70 rounded-[26px] p-4 sm:p-5 text-center shadow-[0_14px_30px_rgba(3,22,40,0.45)] flex flex-col items-center">
+                          <span className="bg-gradient-to-b from-[#86efac] to-[#22c55e] border border-white text-[#052e16] font-edu-display font-bold text-sm sm:text-base px-4 py-1 rounded-full shadow mb-2">
+                            Hebat Sekali, {player.name}!
+                          </span>
+
+                          <p className="font-edu-display font-bold text-lg sm:text-2xl text-white">
+                            Selesai {MULTIPLAYER_QUESTIONS_PER_TURN} Soal - {board.elapsedSeconds.toFixed(1)} dtk
+                          </p>
+
+                          <div className="flex items-center justify-center gap-1.5 my-3">
+                            {[1, 2, 3, 4, 5].map((s) => (
+                              <StarBadgeSVG
+                                key={s}
+                                earned={s <= board.earnedStars}
+                                className="w-8 h-8 sm:w-10 sm:h-10"
+                              />
+                            ))}
+                          </div>
+
+                          <div className="bg-white/90 text-[#0f2942] font-edu-display font-bold text-xs sm:text-sm px-4 py-1.5 rounded-full shadow">
+                            Menunggu {otherName}...
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div
+                          className={`my-1 px-3 py-1 rounded-xl border text-center text-xs sm:text-sm font-extrabold shrink-0 ${board.isHintActive
+                            ? 'bg-[#facc15]/20 border-[#facc15] text-[#fef08a]'
+                            : 'bg-[#0b253c]/85 border-[#38bdf8]/35 text-[#bae6fd]'
+                            }`}
+                        >
+                          {board.turtleText}
+                        </div>
+
+                        <div
+                          key={board.shakeKey}
+                          className={`flex-1 w-full flex flex-col justify-center gap-2 min-h-0 ${board.shakeKey > 0 ? 'no-shake' : ''
+                            }`}
+                        >
+                          <div className="w-full flex items-center justify-center gap-1.5 sm:gap-2">
+                            {Array.from({ length: slotCount }, (_, i) => {
+                              const isLocked = board.lockedSlots[i];
+                              const isPreset = board.presetSlots[i];
+                              const isWrong = board.wrongSlots[i];
+                              const isHintSlot = board.hintTargetSlot === i;
+                              const isDragHover =
+                                multiDragging?.side === side && multiDragging?.hoverSlot === i;
+                              const cardId = board.slots[i];
+                              const cardObj = cardId
+                                ? board.cards.find((c) => c.id === cardId) || null
+                                : null;
+
+                              return (
+                                <div
+                                  key={i}
+                                  ref={(el) => {
+                                    multiSlotRefs.current[side][i] = el;
+                                  }}
+                                  onClick={() => handleMultiSlotTap(side, i)}
+                                  className={`flex-1 min-w-0 aspect-square max-h-[120px] rounded-[18px] border-[3px] flex flex-col items-center justify-center p-1 relative transition-all ${isDragHover
+                                    ? 'scale-105 border-[#facc15] bg-[#1e4976]'
+                                    : isLocked && !isPreset
+                                      ? 'border-[#4ade80] bg-[#064e3b]/85'
+                                      : isWrong
+                                        ? 'border-[#fb7185] bg-[#881337]/80'
+                                        : 'border-[#38bdf8]/50 bg-[#0b253c]/90'
+                                    } ${isHintSlot ? 'no-hint-pulse' : ''}`}
+                                >
+                                  {cardObj ? (
+                                    <div
+                                      onPointerDown={
+                                        !isLocked
+                                          ? (e) => handleMultiPointerDown(e, side, cardObj)
+                                          : undefined
+                                      }
+                                      onPointerMove={!isLocked ? handleMultiPointerMove : undefined}
+                                      onPointerUp={!isLocked ? handleMultiPointerUp : undefined}
+                                      onPointerCancel={!isLocked ? handleMultiPointerUp : undefined}
+                                      onClick={
+                                        isLocked
+                                          ? (e) => {
+                                            e.stopPropagation();
+                                            playBubblePop(660);
+                                            speakNumber(cardObj.value);
+                                          }
+                                          : undefined
+                                      }
+                                      style={{ touchAction: 'none' }}
+                                      className={`w-full h-full flex items-center justify-center ${isLocked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
+                                        } ${multiDragging?.card.id === cardObj.id ? 'opacity-35' : ''
+                                        }`}
+                                    >
+                                      {renderCardContent(cardObj, false, i, true)}
+                                    </div>
+                                  ) : (
+                                    <span className="font-edu-display font-bold text-2xl sm:text-3xl text-slate-300 pointer-events-none">
+                                      {gameType === 'missing' ? '?' : i + 1}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <div className="w-full flex flex-wrap items-center justify-center gap-2 min-h-[80px] sm:min-h-[104px]">
+                            {unplacedSideCards.map((cardObj, idx) => {
+                              const isSelected = board.selectedCardId === cardObj.id;
+                              const isHintCard = board.hintTargetCardId === cardObj.id;
+                              return (
+                                <div
+                                  key={cardObj.id}
+                                  onPointerDown={(e) => handleMultiPointerDown(e, side, cardObj)}
+                                  onPointerMove={handleMultiPointerMove}
+                                  onPointerUp={handleMultiPointerUp}
+                                  onPointerCancel={handleMultiPointerUp}
+                                  style={{ touchAction: 'none' }}
+                                  className={`w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-[18px] flex items-center justify-center relative cursor-grab active:cursor-grabbing transition-transform ${isSelected ? '-translate-y-1 scale-105 ring-4 ring-[#facc15]' : ''
+                                    } ${isHintCard ? 'no-hint-pulse' : ''} ${multiDragging?.card.id === cardObj.id ? 'opacity-35' : ''
+                                    }`}
+                                >
+                                  {renderCardContent(cardObj, !isSelected, idx, true)}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="pt-1 flex items-center justify-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleMultiHint(side)}
+                            className="bg-gradient-to-b from-[#facc15] to-[#eab308] border-2 border-[#fef08a] shadow-[0_4px_0_#a16207] text-[#06243b] font-edu-display font-bold text-xs sm:text-base px-4 py-1.5 rounded-full active:translate-y-0.5 transition cursor-pointer min-h-[42px]"
+                          >
+                            PETUNJUK
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleMultiCheckAnswer(side)}
+                            className="flex-1 max-w-[240px] bg-gradient-to-b from-[#22d3ee] to-[#0284c7] border-2 border-[#bae6fd] shadow-[0_4px_0_#0369a1] text-[#06243b] font-edu-display font-bold text-sm sm:text-lg px-5 py-1.5 rounded-full active:translate-y-0.5 transition cursor-pointer min-h-[42px]"
+                          >
+                            CEK JAWABAN
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-center gap-3 pt-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  playBubblePop(520);
+                  startLevel(currentLevel, gameType, undefined, { bypassVsStaging: true });
+                }}
+                className="bg-[#08263e]/90 hover:bg-[#0f395c] border border-[#38bdf8]/45 text-[#7dd3fc] font-edu-display font-bold text-xs px-4 py-1 rounded-full cursor-pointer transition min-h-[36px]"
+              >
+                Acak Ulang Soal
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playBubblePop(450);
+                  setShowPauseModal(true);
+                }}
+                className="bg-[#08263e]/90 hover:bg-[#0f395c] border border-white/25 text-white font-edu-display font-bold text-xs px-4 py-1 rounded-full cursor-pointer transition min-h-[36px]"
               >
                 Jeda
               </button>
@@ -1999,7 +3495,6 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         )}
       </main>
 
-      {/* DRAG GHOST FLOATING CARD */}
       {draggingCardObj && dragGhostPos && (
         <div
           style={{
@@ -2018,14 +3513,32 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         </div>
       )}
 
-      {/* POP-UP MODAL: KELUAR PERMAINAN? */}
+      {multiDragging && (
+        <div
+          style={{
+            position: 'fixed',
+            left: multiDragging.x,
+            top: multiDragging.y,
+            width: multiDragging.w,
+            height: multiDragging.h,
+            zIndex: 70,
+            pointerEvents: 'none',
+            transform: 'scale(1.08) rotate(2deg)',
+          }}
+          className="flex items-center justify-center"
+        >
+          {renderCardContent(multiDragging.card, false, 0, true)}
+        </div>
+      )}
+
+      {/* POP-UP MODAL: KONFIRMASI KELUAR PERMAINAN */}
       {showExitConfirmModal && (
-        <div className="fixed inset-0 z-50 bg-[#031426]/65 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white border-[5px] border-[#facc15] rounded-[32px] px-6 sm:px-8 py-7 sm:py-8 text-center shadow-[0_20px_50px_rgba(3,18,34,0.65)]">
-            <h2 className="font-edu-display font-bold text-2xl sm:text-3xl text-[#1e1b4b] mb-2.5">
+        <div className="fixed inset-0 z-50 bg-[#031426]/65 backdrop-blur-sm flex items-center justify-center p-4 font-edu-body">
+          <div className="w-full max-w-md bg-white border-[4px] border-[#facc15] rounded-[30px] px-6 sm:px-8 py-7 sm:py-8 text-center shadow-[0_20px_50px_rgba(3,18,34,0.55)]">
+            <h2 className="font-edu-display font-bold text-2xl sm:text-3xl text-[#1e1b4b]">
               Keluar Permainan?
             </h2>
-            <p className="font-bold text-sm sm:text-base text-[#475569] leading-relaxed mb-6 max-w-xs mx-auto">
+            <p className="font-bold text-sm sm:text-base text-[#475569] mt-2.5 mb-6 leading-relaxed">
               Apakah kamu yakin ingin kembali ke menu utama?
             </p>
 
@@ -2036,7 +3549,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
                   playBubblePop(480);
                   setShowExitConfirmModal(false);
                 }}
-                className="flex-1 max-w-[155px] bg-[#e2e8f0] hover:bg-[#cbd5e1] border-2 border-[#cbd5e1] text-[#1e293b] font-edu-display font-bold text-base sm:text-lg py-3 rounded-2xl shadow-[0_4px_0_#94a3b8] active:translate-y-0.5 transition cursor-pointer"
+                className="flex-1 bg-[#e2e8f0] hover:bg-[#cbd5e1] border-2 border-[#cbd5e1] text-[#1e293b] font-edu-display font-bold text-base sm:text-lg py-3.5 px-5 rounded-2xl transition cursor-pointer min-h-[52px]"
               >
                 Batal
               </button>
@@ -2046,10 +3559,9 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
                 onClick={() => {
                   playBubblePop(540);
                   stopSpeech();
-                  setShowExitConfirmModal(false);
-                  handleExitToGameCenter();
+                  handleExitToMenuUtama();
                 }}
-                className="flex-1 max-w-[165px] bg-[#e11d48] hover:bg-[#be123c] border-2 border-[#be123c] text-white font-edu-display font-bold text-base sm:text-lg py-3 rounded-2xl shadow-[0_4px_0_#881337] active:translate-y-0.5 transition cursor-pointer"
+                className="flex-1 bg-[#e11d48] hover:bg-[#be123c] border-2 border-[#fda4af] text-white font-edu-display font-bold text-base sm:text-lg py-3.5 px-5 rounded-2xl shadow-[0_4px_0_#9f1239] active:translate-y-0.5 transition cursor-pointer min-h-[52px]"
               >
                 Ya, Keluar
               </button>
@@ -2058,20 +3570,36 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         </div>
       )}
 
-      {/* POP-UP MODAL: PENGATURAN VOLUME (%) */}
+      {/* POP-UP MODAL: PENGATURAN */}
       {showSettingsModal && (
-        <div className="fixed inset-0 z-50 bg-[#031426]/65 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="relative w-full max-w-lg bg-[#fffdf7] border-[5px] border-[#facc15] rounded-[34px] px-6 sm:px-9 pt-8 pb-8 text-center shadow-[0_20px_50px_rgba(3,18,34,0.65)]">
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-6 backdrop-blur-xs select-none"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pengaturan Game"
+        >
+          <div className="relative flex w-full max-w-[580px] flex-col items-center rounded-[38px] border-[6px] border-amber-400 bg-gradient-to-b from-amber-50 to-orange-50 px-8 py-9 shadow-2xl lg:px-10 lg:py-10">
             <button
               type="button"
               onClick={() => {
                 playBubblePop(480);
                 setShowSettingsModal(false);
               }}
-              aria-label="Tutup Pengaturan"
-              className="absolute -top-4 -right-4 w-12 h-12 sm:w-14 sm:h-14 rounded-full hover:scale-105 active:scale-95 transition cursor-pointer"
+              aria-label="Tutup pengaturan"
+              className="absolute -top-7 -right-7 flex h-[92px] w-[92px] cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-90 focus:outline-none lg:h-[108px] lg:w-[108px]"
             >
-              <svg viewBox="0 0 96 96" className="w-full h-full drop-shadow-[0_6px_12px_rgba(3,35,66,0.38)]">
+              <img
+                src={ASSET_PATHS.iconClose}
+                alt="Tutup"
+                draggable={false}
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                  const fb = e.currentTarget.nextElementSibling as HTMLElement | null;
+                  if (fb) fb.style.display = 'block';
+                }}
+                className="h-full w-full object-contain drop-shadow-xl"
+              />
+              <svg style={{ display: 'none' }} viewBox="0 0 96 96" className="h-full w-full drop-shadow-xl">
                 <defs>
                   <radialGradient id="bGlassClose" cx="35%" cy="28%" r="70%">
                     <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.95" />
@@ -2091,100 +3619,117 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
               </svg>
             </button>
 
-            <h2 className="font-edu-display font-bold text-2xl sm:text-4xl text-[#451a03] mb-6">
+            <h2 className="font-edu-display mb-7 text-center text-3xl font-bold text-amber-950 lg:text-4xl">
               Pengaturan
             </h2>
 
-            <div className="bg-white border-2 border-[#fde68a] rounded-3xl p-4 sm:p-6 shadow-sm flex items-center gap-4">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 shrink-0">
-                <svg viewBox="0 0 96 96" className="w-full h-full drop-shadow-[0_4px_8px_rgba(3,35,66,0.28)]">
-                  <defs>
-                    <radialGradient id="bGlassMusic" cx="35%" cy="28%" r="70%">
-                      <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.95" />
-                      <stop offset="45%" stopColor="#38bdf8" stopOpacity="0.75" />
-                      <stop offset="88%" stopColor="#0284c7" stopOpacity="0.92" />
-                      <stop offset="100%" stopColor="#bae6fd" stopOpacity="1" />
-                    </radialGradient>
-                  </defs>
-                  <circle cx="48" cy="48" r="42" fill="url(#bGlassMusic)" stroke="#e0f2fe" strokeWidth="2.5" />
-                  <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
-                  <circle cx="77" cy="22" r="5" fill="#e0f7fa" fillOpacity="0.85" stroke="#ffffff" strokeWidth="1.2" />
-                  <path
-                    d="M42 56 V35 L60 31 V52"
-                    fill="none"
-                    stroke="#ffffff"
-                    strokeWidth="4.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <circle cx="38" cy="57" r="5.5" fill="#ffffff" />
-                  <circle cx="56" cy="53" r="5.5" fill="#ffffff" />
-                </svg>
-              </div>
+            <div className="flex w-full items-center gap-5 rounded-[28px] border-4 border-amber-200 bg-white px-6 py-5 shadow-sm">
+              <img
+                src={ASSET_PATHS.iconMusic}
+                alt="Volume Musik"
+                draggable={false}
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                  const fb = e.currentTarget.nextElementSibling as HTMLElement | null;
+                  if (fb) fb.style.display = 'block';
+                }}
+                className="h-[88px] w-[88px] shrink-0 object-contain drop-shadow lg:h-[98px] lg:w-[98px]"
+              />
+              <svg style={{ display: 'none' }} viewBox="0 0 96 96" className="h-[88px] w-[88px] shrink-0 object-contain drop-shadow lg:h-[98px] lg:w-[98px]">
+                <defs>
+                  <radialGradient id="bGlassMusic" cx="35%" cy="28%" r="70%">
+                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.95" />
+                    <stop offset="45%" stopColor="#38bdf8" stopOpacity="0.75" />
+                    <stop offset="88%" stopColor="#0284c7" stopOpacity="0.92" />
+                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="1" />
+                  </radialGradient>
+                </defs>
+                <circle cx="48" cy="48" r="42" fill="url(#bGlassMusic)" stroke="#e0f2fe" strokeWidth="2.5" />
+                <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
+                <path
+                  d="M42 56 V35 L60 31 V52"
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeWidth="4.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <circle cx="38" cy="57" r="5.5" fill="#ffffff" />
+                <circle cx="56" cy="53" r="5.5" fill="#ffffff" />
+              </svg>
 
-              <div className="flex-1 text-left">
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="font-edu-display font-bold text-lg sm:text-xl text-[#0f2942]">
+              <div className="flex flex-1 flex-col gap-2 text-left">
+                <div className="flex items-center justify-between">
+                  <span className="font-edu-display text-xl font-bold text-slate-800 lg:text-2xl">
                     Volume
                   </span>
-                  <span className="font-edu-display font-bold text-lg sm:text-xl text-[#c2410c]">
+                  <span className="font-edu-display text-xl font-bold text-amber-700 lg:text-2xl">
                     {persisted.soundEnabled ? `${persisted.volumePercent}%` : '0%'}
                   </span>
                 </div>
-
                 <input
                   type="range"
                   min={0}
                   max={100}
-                  step={5}
                   value={persisted.soundEnabled ? persisted.volumePercent : 0}
                   onChange={(e) => {
-                    const val = Number(e.target.value);
+                    const vol = Number(e.target.value);
                     setPersisted((prev) => ({
                       ...prev,
-                      volumePercent: val,
-                      soundEnabled: val > 0,
+                      volumePercent: vol,
+                      soundEnabled: vol > 0,
                     }));
                   }}
                   onMouseUp={() => playBubblePop(580)}
                   onTouchEnd={() => playBubblePop(580)}
-                  className="w-full h-2.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-[#f59e0b]"
+                  aria-label="Atur besar volume"
+                  className="h-9 w-full cursor-pointer accent-amber-500"
                 />
               </div>
             </div>
 
-            <div className="mt-7 flex justify-center">
-              <button
-                type="button"
-                onClick={() => {
-                  playBubblePop(580);
-                  setShowSettingsModal(false);
+            <button
+              type="button"
+              onClick={() => {
+                playBubblePop(580);
+                stopSpeech();
+                setShowSettingsModal(false);
+                setScreen('playmode');
+              }}
+              aria-label="Kembali ke menu pilihan Number Ordering"
+              className="mt-7 flex h-[100px] w-[100px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus:outline-none lg:h-[116px] lg:w-[116px]"
+            >
+              <img
+                src={ASSET_PATHS.iconPlay}
+                alt="Ke Menu Pilihan"
+                draggable={false}
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                  const fb = e.currentTarget.nextElementSibling as HTMLElement | null;
+                  if (fb) fb.style.display = 'block';
                 }}
-                title="Simpan & Lanjut"
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-full hover:scale-105 active:scale-95 transition cursor-pointer"
-              >
-                <svg viewBox="0 0 96 96" className="w-full h-full drop-shadow-[0_6px_12px_rgba(3,35,66,0.35)]">
-                  <defs>
-                    <radialGradient id="bGlassPlay" cx="35%" cy="28%" r="70%">
-                      <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.95" />
-                      <stop offset="45%" stopColor="#38bdf8" stopOpacity="0.75" />
-                      <stop offset="88%" stopColor="#0284c7" stopOpacity="0.92" />
-                      <stop offset="100%" stopColor="#bae6fd" stopOpacity="1" />
-                    </radialGradient>
-                  </defs>
-                  <circle cx="48" cy="48" r="42" fill="url(#bGlassPlay)" stroke="#e0f2fe" strokeWidth="2.5" />
-                  <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
-                  <circle cx="77" cy="22" r="5" fill="#e0f7fa" fillOpacity="0.85" stroke="#ffffff" strokeWidth="1.2" />
-                  <polygon
-                    points="40,32 66,48 40,64"
-                    fill="#ffffff"
-                    stroke="#0369a1"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </button>
-            </div>
+                className="h-full w-full object-contain drop-shadow-xl"
+              />
+              <svg style={{ display: 'none' }} viewBox="0 0 96 96" className="h-full w-full drop-shadow-xl">
+                <defs>
+                  <radialGradient id="bGlassPlay" cx="35%" cy="28%" r="70%">
+                    <stop offset="0%" stopColor="#e0f7fa" stopOpacity="0.95" />
+                    <stop offset="45%" stopColor="#38bdf8" stopOpacity="0.75" />
+                    <stop offset="88%" stopColor="#0284c7" stopOpacity="0.92" />
+                    <stop offset="100%" stopColor="#bae6fd" stopOpacity="1" />
+                  </radialGradient>
+                </defs>
+                <circle cx="48" cy="48" r="42" fill="url(#bGlassPlay)" stroke="#e0f2fe" strokeWidth="2.5" />
+                <ellipse cx="32" cy="26" rx="13" ry="6.5" transform="rotate(-32 32 26)" fill="#ffffff" fillOpacity="0.72" />
+                <polygon
+                  points="40,32 66,48 40,64"
+                  fill="#ffffff"
+                  stroke="#0369a1"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
           </div>
         </div>
       )}
@@ -2196,7 +3741,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
             <div className="flex items-center justify-between mb-3">
               <div>
                 <h2 className="font-edu-display font-bold text-xl sm:text-2xl text-white">
-                  Progres Siswa Maju
+                  Progres Siswa Maju ({selectedClass.name})
                 </h2>
                 <p className="text-xs sm:text-sm text-[#67e8f9] font-bold">
                   Sudah Maju: {playedStudentIds.length} dari {students.length} Siswa
@@ -2204,61 +3749,46 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  playBubblePop(480);
-                  setShowRosterModal(false);
-                }}
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+                onClick={() => setShowRosterModal(false)}
+                className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-lg flex items-center justify-center cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
-            <div className="w-full h-3 bg-[#15344f] rounded-full overflow-hidden mb-4">
-              <div
-                className="h-full bg-gradient-to-r from-[#22d3ee] to-[#facc15] transition-all"
-                style={{ width: `${Math.round((playedStudentIds.length / students.length) * 100)}%` }}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 max-h-64 overflow-y-auto pr-1">
-              {students.map((s) => {
-                const done = playedStudentIds.includes(s.id);
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 my-4 max-h-[55vh] overflow-y-auto pr-1">
+              {students.map((st) => {
+                const done = playedStudentIds.includes(st.id);
                 return (
                   <div
-                    key={s.id}
-                    className={`flex items-center justify-between px-3 py-2 rounded-xl border ${done
-                        ? 'bg-[#064e3b]/60 border-[#34d399]/50 text-white'
-                        : 'bg-[#15344f] border-white/10 text-slate-300'
+                    key={st.id}
+                    className={`rounded-2xl p-3 flex flex-col items-center text-center border ${done
+                      ? 'bg-[#10b981]/20 border-[#34d399] text-white'
+                      : 'bg-white/5 border-white/15 text-slate-300'
                       }`}
                   >
-                    <span className="font-bold text-sm">{s.name}</span>
-                    <span
-                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${done ? 'bg-[#22c55e] text-[#052e16]' : 'bg-white/10 text-slate-300'
-                        }`}
-                    >
-                      {done ? 'Sudah Maju' : 'Belum'}
+                    <StudentAvatarSVG avatarType={st.avatarType} dimmed={done} compact />
+                    <span className="font-edu-display font-bold text-sm mt-1">{st.name}</span>
+                    <span className="text-[11px] font-bold mt-0.5 text-[#6ee7b7]">
+                      {done ? '✓ Sudah Maju' : 'Belum Maju'}
                     </span>
                   </div>
                 );
               })}
             </div>
 
-            <div className="mt-5 flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3 pt-2">
               <button
                 type="button"
                 onClick={handleResetStudents}
-                className="bg-[#e11d48] hover:bg-[#be123c] text-white font-edu-display font-bold text-sm px-5 py-2.5 rounded-full cursor-pointer"
+                className="bg-[#e11d48] hover:bg-[#be123c] text-white font-edu-display font-bold text-sm px-5 py-2.5 rounded-full cursor-pointer min-h-[44px]"
               >
                 Reset Daftar
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  playBubblePop(540);
-                  setShowRosterModal(false);
-                }}
-                className="bg-[#22d3ee] text-[#06243b] font-edu-display font-bold text-sm px-6 py-2.5 rounded-full cursor-pointer"
+                onClick={() => setShowRosterModal(false)}
+                className="bg-[#22d3ee] text-[#06243b] font-edu-display font-bold text-sm px-6 py-2.5 rounded-full cursor-pointer min-h-[44px]"
               >
                 Tutup
               </button>
@@ -2267,74 +3797,30 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         </div>
       )}
 
-      {/* POP-UP MODAL: PENGUMUMAN PEMAIN BERIKUTNYA */}
-      {nextStudentAnnouncement && (
-        <div className="fixed inset-0 z-50 bg-[#031426]/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-[#0b253c] border-[3px] border-[#22d3ee] rounded-[30px] p-6 sm:p-8 text-center shadow-[0_0_40px_rgba(34,211,238,0.35)]">
-            <span className="inline-block bg-[#22d3ee]/20 border border-[#22d3ee] text-[#67e8f9] font-edu-display font-bold text-xs sm:text-sm px-4 py-1 rounded-full mb-3">
-              GILIRAN BERIKUTNYA • PEMAIN {nextStudentAnnouncement.turnNumber}
-            </span>
-
-            <h2 className="font-edu-display font-bold text-2xl sm:text-3xl text-white mb-2">
-              Bersiap Bermain!
-            </h2>
-            <p className="text-sm text-slate-200 mb-4">
-              Sistem memilih pemain berikutnya secara acak:
-            </p>
-
-            <div className="mx-auto w-40 bg-white border-[4px] border-[#facc15] rounded-[24px] p-4 flex flex-col items-center justify-center shadow-[0_8px_0_#eab308] mb-6">
-              <StudentAvatarSVG gender={nextStudentAnnouncement.student.gender} />
-              <span className="font-edu-display font-bold text-xl text-[#0f2942] mt-1.5">
-                {nextStudentAnnouncement.student.name}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                const chosen = nextStudentAnnouncement.student;
-                const turnNum = nextStudentAnnouncement.turnNumber;
-                playBubblePop(600);
-                setNextStudentAnnouncement(null);
-                setActivePlayerTurn(turnNum);
-                setPlayedStudentIds((prev) =>
-                  prev.includes(chosen.id) ? prev : [...prev, chosen.id]
-                );
-                const maxLevels = gameType === 'missing' ? MISSING_LEVELS.length : SORT_LEVELS.length;
-                const nextLvl =
-                  playMode === 'multiplayer' && turnNum === 2
-                    ? currentLevel
-                    : currentLevel < maxLevels
-                      ? currentLevel + 1
-                      : 1;
-                startLevel(nextLvl, gameType, chosen);
-              }}
-              className="w-full bg-gradient-to-r from-[#facc15] to-[#f59e0b] hover:brightness-105 text-[#06243b] font-edu-display font-bold text-xl sm:text-2xl py-3.5 rounded-full shadow-[0_5px_0_#b45309] active:translate-y-0.5 transition cursor-pointer"
-            >
-              Main
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* POP-UP MODAL: JEDA */}
+      {/* POP-UP MODAL: GAME DIJEDA */}
       {showPauseModal && (
         <div className="fixed inset-0 z-50 bg-[#031426]/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-[#0b253c] border-2 border-[#38bdf8] rounded-[30px] p-6 sm:p-8 text-center shadow-2xl">
             <h2 className="font-edu-display font-bold text-2xl sm:text-3xl text-white mb-2">
               Game Dijeda
             </h2>
-            <p className="text-sm sm:text-base text-slate-200 mb-6">
-              Pemain aktif: <span className="text-[#facc15] font-bold">{currentStudent.name}</span>
+            <p className="text-sm sm:text-base text-slate-300 mb-6">
+              Pemain Aktif:{' '}
+              <strong className="text-[#facc15]">
+                {playMode === 'multiplayer'
+                  ? `${player1Obj.name} & ${player2Obj.name}`
+                  : currentStudent.name}
+              </strong>
             </p>
-            <div className="flex flex-col gap-3">
+
+            <div className="flex flex-col gap-3 max-w-xs mx-auto">
               <button
                 type="button"
                 onClick={() => {
                   playBubblePop(540);
                   setShowPauseModal(false);
                 }}
-                className="bg-[#22d3ee] text-[#06243b] font-edu-display font-bold text-lg py-3 rounded-full cursor-pointer"
+                className="bg-[#22d3ee] text-[#06243b] font-edu-display font-bold text-lg py-3.5 rounded-full cursor-pointer min-h-[50px]"
               >
                 Lanjut Bermain
               </button>
@@ -2342,9 +3828,9 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
                 type="button"
                 onClick={() => {
                   playBubblePop(480);
-                  startLevel(currentLevel, gameType);
+                  startLevel(currentLevel, gameType, undefined, { bypassVsStaging: true });
                 }}
-                className="bg-[#15344f] border border-white/20 text-white font-edu-display font-bold text-lg py-3 rounded-full cursor-pointer"
+                className="bg-[#10b981] text-white font-edu-display font-bold text-lg py-3.5 rounded-full cursor-pointer min-h-[50px]"
               >
                 Ulangi Level
               </button>
@@ -2354,24 +3840,166 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
                   playBubblePop(460);
                   stopSpeech();
                   setShowPauseModal(false);
-                  setScreen('students');
+                  setScreen('playmode');
                 }}
-                className="bg-[#facc15] text-[#06243b] font-edu-display font-bold text-lg py-3 rounded-full cursor-pointer"
+                className="bg-[#facc15] text-[#06243b] font-edu-display font-bold text-lg py-3.5 rounded-full cursor-pointer min-h-[50px]"
               >
-                Ganti Murid
+                Ganti Mode / Siswa
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* POP-UP MODAL: HEBAT SEKALI */}
-      {completeStars !== null && (
-        <div className="fixed inset-0 z-50 bg-[#031426]/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-[#0b253c] border-[3px] border-[#facc15] rounded-[30px] p-6 sm:p-8 text-center shadow-[0_0_40px_rgba(250,204,21,0.3)]">
-            <div className="w-24 h-24 mx-auto mb-2">
+      {/* POP-UP MODAL: PENGUMUMAN GILIRAN MURID BERIKUTNYA (INDIVIDU) */}
+      {nextStudentAnnouncement && (
+        <div className="fixed inset-0 z-50 bg-[#031426]/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#0b253c] border-[3px] border-[#facc15] rounded-[32px] p-6 sm:p-8 text-center shadow-2xl flex flex-col items-center">
+            <span className="bg-[#22d3ee] text-[#06243b] font-edu-display font-bold text-xs sm:text-sm px-4 py-1 rounded-full mb-3">
+              GILIRAN BERIKUTNYA
+            </span>
+
+            <div className="w-24 h-24 rounded-3xl bg-white border-4 border-[#facc15] flex items-center justify-center mb-3 shadow-lg">
+              <StudentAvatarSVG avatarType={nextStudentAnnouncement.student.avatarType} />
+            </div>
+
+            <h2 className="font-edu-display font-bold text-2xl sm:text-3xl text-white">
+              Ayo Maju, {nextStudentAnnouncement.student.name}!
+            </h2>
+            <p className="text-sm text-slate-300 mt-1 mb-5">
+              Giliran {nextStudentAnnouncement.student.name} bermain di papan IFP.
+            </p>
+
+            <div className="flex flex-col w-full gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  playBubblePop(600);
+                  const chosen = nextStudentAnnouncement.student;
+                  const turnNum = nextStudentAnnouncement.turnNumber;
+                  setNextStudentAnnouncement(null);
+                  setActivePlayerTurn(turnNum);
+                  setPlayedByClass((prev) => {
+                    const curr = prev[selectedClass.id] ?? [];
+                    return {
+                      ...prev,
+                      [selectedClass.id]: Array.from(new Set([...curr, chosen.id])),
+                    };
+                  });
+                  const maxLevels = gameType === 'missing' ? MISSING_LEVELS.length : SORT_LEVELS.length;
+                  const nextLvl = currentLevel < maxLevels ? currentLevel + 1 : 1;
+                  startLevel(nextLvl, gameType, chosen);
+                }}
+                className="bg-gradient-to-b from-[#22d3ee] to-[#0284c7] border-2 border-[#bae6fd] text-[#06243b] font-edu-display font-bold text-xl px-10 py-3 rounded-full shadow-lg cursor-pointer min-h-[52px]"
+              >
+                Mulai Giliran {nextStudentAnnouncement.student.name}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playBubblePop(620);
+                  const sR = pickRandomNextStudent([nextStudentAnnouncement.student.id], students);
+                  setActivePlayerIds([sR.id, activePlayerIds[1]]);
+                  setNextStudentAnnouncement({ student: sR, turnNumber: 1 });
+                  speakText(`Diacak ulang menjadi ${sR.name}!`, false);
+                }}
+                className="bg-white/10 hover:bg-white/20 border border-[#facc15] text-[#fef08a] font-edu-display font-bold text-base px-6 py-2.5 rounded-full cursor-pointer min-h-[46px]"
+              >
+                Shuffle Ulang Pemain
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* POP-UP MODAL: HASIL RONDE MULTIPLAYER SETELAH KEDUA PEMAIN SELESAI 2 SOAL */}
+      {multiRoundDoneModal && (
+        <div className="fixed inset-0 z-50 bg-[#031426]/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl bg-[#0b253c] border-[3px] border-[#38bdf8] rounded-[32px] p-6 sm:p-8 text-center shadow-2xl flex flex-col items-center">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 mb-2">
               <TurtleMascotSVG celebrating />
             </div>
+
+            <h2 className="font-edu-display font-bold text-2xl sm:text-3xl text-white">
+              Ronde Duel Selesai!
+            </h2>
+            <p className="text-xs sm:text-sm text-[#bae6fd] font-bold mt-1 mb-5">
+              Kedua pemain telah menyelesaikan {MULTIPLAYER_QUESTIONS_PER_TURN} soal!
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full mb-6">
+              <div className="bg-[#08263e] border-2 border-[#22d3ee] rounded-2xl p-4 flex flex-col items-center">
+                <span className="bg-[#22d3ee] text-[#06243b] font-extrabold text-xs px-3 py-0.5 rounded-full mb-1">
+                  Pemain 1 • {player1Obj.name}
+                </span>
+                <p className="font-bold text-sm text-white">
+                  Selesai {MULTIPLAYER_QUESTIONS_PER_TURN} Soal • {multiRoundDoneModal.p1Seconds.toFixed(1)} dtk
+                </p>
+                <div className="flex items-center justify-center gap-1 my-2">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <StarBadgeSVG
+                      key={s}
+                      earned={s <= multiRoundDoneModal.p1Stars}
+                      className="w-7 h-7"
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-[#08263e] border-2 border-[#facc15] rounded-2xl p-4 flex flex-col items-center">
+                <span className="bg-[#facc15] text-[#06243b] font-extrabold text-xs px-3 py-0.5 rounded-full mb-1">
+                  Pemain 2 • {player2Obj.name}
+                </span>
+                <p className="font-bold text-sm text-white">
+                  Selesai {MULTIPLAYER_QUESTIONS_PER_TURN} Soal • {multiRoundDoneModal.p2Seconds.toFixed(1)} dtk
+                </p>
+                <div className="flex items-center justify-center gap-1 my-2">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <StarBadgeSVG
+                      key={s}
+                      earned={s <= multiRoundDoneModal.p2Stars}
+                      className="w-7 h-7"
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                playBubblePop(580);
+                setMultiRoundDoneModal(null);
+                const nextP1 = pickRandomNextStudent([...playedStudentIds, player1Obj.id, player2Obj.id]);
+                const nextP2 = pickRandomNextStudent([
+                  ...playedStudentIds,
+                  player1Obj.id,
+                  player2Obj.id,
+                  nextP1.id,
+                ]);
+                setActivePlayerIds([nextP1.id, nextP2.id]);
+                setPendingMultiStart({ level: currentLevel, gameType });
+                setShowMultiVsStaging(true);
+                setScreen('gameplay');
+                speakText(`Pasangan berikutnya adalah ${nextP1.name} dan ${nextP2.name}. Tekan Mulai!`, false);
+              }}
+              className="bg-gradient-to-b from-[#facc15] to-[#eab308] border-2 border-[#fef08a] text-[#06243b] font-edu-display font-bold text-xl px-10 py-3.5 rounded-full shadow-lg cursor-pointer min-h-[52px]"
+            >
+              Pasangan Berikutnya
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* POP-UP MODAL: HEBAT SEKALI! (SELESAI LEVEL INDIVIDU) */}
+      {completeStars !== null && playMode === 'individual' && (
+        <div className="fixed inset-0 z-50 bg-[#031426]/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#0b253c] border-[3px] border-[#38bdf8] rounded-[32px] p-6 sm:p-8 text-center shadow-2xl flex flex-col items-center">
+            <div className="w-24 h-24 sm:w-28 sm:h-28 mb-2">
+              <TurtleMascotSVG celebrating />
+            </div>
+
             <h2 className="font-edu-display font-bold text-2xl sm:text-3xl text-white">
               Hebat Sekali, {currentStudent.name}!
             </h2>
@@ -2382,8 +4010,8 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
               ))}
             </div>
 
-            <p className="text-sm sm:text-base text-slate-200 mb-5">
-              Kamu berhasil menyelesaikan <span className="text-[#facc15] font-bold">{activeLevelCfg.label}</span>!
+            <p className="text-sm sm:text-base text-slate-200 mb-6">
+              Kamu berhasil menyelesaikan {activeLevelCfg.label}!
             </p>
 
             <button
@@ -2391,37 +4019,14 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
               onClick={() => {
                 playBubblePop(580);
                 setCompleteStars(null);
-
-                const nextRandomStudent = pickRandomNextStudent(playedStudentIds);
-
-                if (playMode === 'multiplayer') {
-                  if (activePlayerTurn === 1) {
-                    setActivePlayerIds((prev) => [prev[0], nextRandomStudent.id]);
-                    setNextStudentAnnouncement({ student: nextRandomStudent, turnNumber: 2 });
-                    speakText(
-                      `Giliran pemain kedua, ${nextRandomStudent.name}! Klik tombol main untuk mulai!`,
-                      false
-                    );
-                  } else {
-                    setActivePlayerIds((prev) => [nextRandomStudent.id, prev[1]]);
-                    setNextStudentAnnouncement({ student: nextRandomStudent, turnNumber: 1 });
-                    speakText(
-                      `Giliran berikutnya adalah ${nextRandomStudent.name}! Klik tombol main untuk mulai!`,
-                      false
-                    );
-                  }
-                } else {
-                  setActivePlayerIds((prev) => [nextRandomStudent.id, prev[1]]);
-                  setNextStudentAnnouncement({ student: nextRandomStudent, turnNumber: 1 });
-                  speakText(
-                    `Giliran berikutnya adalah ${nextRandomStudent.name}! Klik tombol main untuk mulai!`,
-                    false
-                  );
-                }
+                const nextStudent = pickRandomNextStudent([...playedStudentIds, currentStudent.id]);
+                setActivePlayerIds([nextStudent.id, activePlayerIds[1]]);
+                speakText(`Giliran berikutnya adalah ${nextStudent.name}!`, false);
+                setNextStudentAnnouncement({ student: nextStudent, turnNumber: 1 });
               }}
-              className="w-full bg-gradient-to-r from-[#22d3ee] to-[#38bdf8] text-[#06243b] font-edu-display font-bold text-xl sm:text-2xl py-3.5 rounded-full shadow-[0_5px_0_#0284c7] active:translate-y-0.5 transition cursor-pointer"
+              className="bg-gradient-to-b from-[#facc15] to-[#eab308] border-2 border-[#fef08a] text-[#06243b] font-edu-display font-bold text-xl px-10 py-3.5 rounded-full shadow-lg cursor-pointer min-h-[52px]"
             >
-              Lanjut Giliran Berikutnya
+              Giliran Berikutnya
             </button>
           </div>
         </div>
