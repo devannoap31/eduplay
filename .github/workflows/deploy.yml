@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '24'
 
-      # 1. Build Frontend React di server GitHub (hemat RAM hosting kelas)
+      # 1. Build Frontend React di server GitHub
       - name: Build Frontend
         working-directory: ./frontend
         env:
@@ -38,42 +38,30 @@ jobs:
           npx prisma generate
           npm run build
 
-      # 3. Kirim hasil build Frontend ke /home2/trplabco/tirtanusa/frontend/
-      - name: Deploy Frontend
-        uses: easingthemes/ssh-deploy@v5.1.0
-        with:
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_KEY }}
-          REMOTE_HOST: ${{ secrets.SSH_HOST }}
-          REMOTE_PORT: ${{ secrets.SSH_PORT }}
-          REMOTE_USER: ${{ secrets.SSH_USER }}
-          SOURCE: "frontend/dist/"
-          TARGET: "/home2/trplabco/tirtanusa/frontend/"
-          ARGS: "-rlgoDzvc -i --delete --exclude='.htaccess'"
+      # 3. Kirim hasil build & restart aplikasi via SSH + tar (tanpa rsync)
+      - name: Deploy to Arenhost via SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf "%s\n" "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
 
-      # 4. Kirim hasil build Backend ke /home2/trplabco/tirtanusa/backend/
-      - name: Deploy Backend
-        uses: easingthemes/ssh-deploy@v5.1.0
-        with:
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_KEY }}
-          REMOTE_HOST: ${{ secrets.SSH_HOST }}
-          REMOTE_PORT: ${{ secrets.SSH_PORT }}
-          REMOTE_USER: ${{ secrets.SSH_USER }}
-          SOURCE: "backend/"
-          TARGET: "/home2/trplabco/tirtanusa/backend/"
-          ARGS: "-rlgoDzvc -i --delete --include='dist/***' --include='prisma/***' --include='prisma.config.ts' --include='package.json' --include='package-lock.json' --exclude='.env' --exclude='node_modules/***' --exclude='public/***' --exclude='tmp/***' --exclude='*'"
+          # Kirim Frontend (menjaga file .htaccess tetap aman)
+          tar -czf - -C frontend/dist . | ssh -i ~/.ssh/id_ed25519 -p "$SSH_PORT" -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "mkdir -p ~/tirtanusa/frontend && find ~/tirtanusa/frontend -mindepth 1 ! -name '.htaccess' -delete && tar -xzf - -C ~/tirtanusa/frontend"
 
-      # 5. Install dependency, migrasi tabel MySQL, & restart khusus app Tirtanusa
-      - name: Migrate DB & Restart Node App
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_KEY }}
-          port: ${{ secrets.SSH_PORT }}
-          script: |
+          # Kirim Backend (menjaga file .env, node_modules, dan public tetap aman)
+          tar -czf - -C backend dist prisma prisma.config.ts package.json package-lock.json | ssh -i ~/.ssh/id_ed25519 -p "$SSH_PORT" -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "mkdir -p ~/tirtanusa/backend && rm -rf ~/tirtanusa/backend/dist ~/tirtanusa/backend/prisma && tar -xzf - -C ~/tirtanusa/backend"
+
+          # Install dependency, migrasi MySQL, & restart khusus app Tirtanusa
+          ssh -i ~/.ssh/id_ed25519 -p "$SSH_PORT" -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "bash -lc '
             source ~/nodevenv/tirtanusa/backend/24/bin/activate
             cd ~/tirtanusa/backend
             npm ci
             npx prisma generate
             npx prisma migrate deploy
             mkdir -p tmp && touch tmp/restart.txt
+          '"
