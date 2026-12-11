@@ -46,6 +46,22 @@ export interface QuizQuestion {
   options: string[];
 }
 
-export type GameScreen = 'dashboard' | 'category' | 'instructions' | 'playing' | 'result';
+export type GameScreen = 'students' | 'dashboard' | 'category' | 'instructions' | 'playing' | 'result';
 
 export type BackgroundId = 'bg-1.webp' | 'bg-2.webp' | 'bg-3.webp' | 'bg-4.webp' | 'bg-5.webp';
+
+export interface StudentPlayer {
+  id: string;
+  name: string;
+}
+
+export interface StudentRoundRecord {
+  studentId: string;
+  studentName: string;
+  categoryName: string;
+  score: number;
+  maxScore: number;
+  correctCount: number;
+  totalQuestions: number;
+  stars: number;
+}

@@ -1,3 +1,4 @@
+import { hasAsset, getAssetUrl } from '@/utils/asset.util';
 import { AnimalCategory, BackgroundId, QuizQuestion, WordMatchItem } from './types';
 
 /**
@@ -357,10 +358,135 @@ export const ICON_ASSETS = {
   music: 'icons/btn-music.svg',
   settings: 'icons/btn-settings.svg',
   close: 'icons/btn-close.svg',
+  studentList: 'icons/daftar-murid.svg',
+  star: 'icons/simbol-star.svg',
+  textboxBlue: 'icons/textbox-blue.svg',
+  textboxRed: 'icons/textbox-red.svg',
   frameNext: 'icons/frame-next.svg',
   framePlay: 'icons/frame-play.svg',
   playGlyph: 'icons/play.svg',
 } as const;
+
+export const DECORATION_ASSETS = {
+  titleFrame: 'images/decorations/frame-tittle.webp',
+  bgmTheme: 'audio/background-music/theme-song.mp3',
+} as const;
+
+export const STUDENT_AVATAR_ASSETS = {
+  boyShortHair: 'characters/people/anak-rambut-pendek.svg',
+  girlHijab: 'characters/people/anak-jilbab.svg',
+  girlLongHair: 'characters/people/anak-rambut-panjang.svg',
+} as const;
+
+const FEMALE_FIRST_NAMES = new Set([
+  'aisyah',
+  'alya',
+  'cahya',
+  'dina',
+  'farah',
+  'hana',
+  'intan',
+  'nabila',
+  'rania',
+  'syifa',
+]);
+
+export function resolveStudentAvatarAssetKey(studentName: string, studentId: string): string {
+  const firstName = studentName.trim().split(/\s+/)[0]?.toLowerCase() ?? '';
+  if (!FEMALE_FIRST_NAMES.has(firstName)) {
+    return STUDENT_AVATAR_ASSETS.boyShortHair;
+  }
+  let hash = 0;
+  for (let i = 0; i < studentId.length; i += 1) {
+    hash = (hash * 31 + studentId.charCodeAt(i)) >>> 0;
+  }
+  return hash % 2 === 0 ? STUDENT_AVATAR_ASSETS.girlHijab : STUDENT_AVATAR_ASSETS.girlLongHair;
+}
+
+export function findAnimalByWord(word: string): WordMatchItem | undefined {
+  const normalized = word.trim().toLowerCase();
+  return ANIMALS_DATA.find((animal) => animal.word.toLowerCase() === normalized);
+}
+
+const AUDIO_EXTENSIONS = ['wav', 'mp3', 'ogg', 'webm', 'm4a'] as const;
+
+/**
+ * Eagerly bundles local animal audio clips stored inside
+ * `picture-word-match/assets/audio/` without modifying global files.
+ */
+const localAudioModules = import.meta.glob<string>(
+  './assets/audio/*.{wav,mp3,ogg,webm,m4a}',
+  {
+    eager: true,
+    import: 'default',
+  },
+);
+
+const localAudioByFilename: Record<string, string> = Object.entries(localAudioModules).reduce<
+  Record<string, string>
+>((acc, [modulePath, resolvedUrl]) => {
+  const filename = modulePath.split('/').pop();
+  if (filename) {
+    acc[filename.toLowerCase()] = resolvedUrl;
+  }
+  return acc;
+}, {});
+
+export function getExpectedAnimalSoundFilename(animal: WordMatchItem): string {
+  return `${animal.id.replace('-', '_')}.wav`;
+}
+
+export function resolveAnimalSoundUrl(animal: WordMatchItem): string | null {
+  const snakeKey = animal.id.replace('-', '_').toLowerCase();
+  const wordKey = animal.word.toLowerCase().replace(/\s+/g, '_');
+
+  for (const key of [snakeKey, wordKey]) {
+    for (const ext of AUDIO_EXTENSIONS) {
+      const localUrl = localAudioByFilename[`${key}.${ext}`];
+      if (localUrl) {
+        return localUrl;
+      }
+    }
+  }
+
+  const baseCandidates = [
+    `audio/sound-effects/animals/${snakeKey}`,
+    `audio/sound-effects/animals/${wordKey}`,
+    `audio/sound-effects/${snakeKey}`,
+    `audio/sound-effects/${wordKey}`,
+  ];
+
+  for (const base of baseCandidates) {
+    for (const ext of AUDIO_EXTENSIONS) {
+      const candidate = `${base}.${ext}`;
+      if (hasAsset(candidate)) {
+        return getAssetUrl(candidate);
+      }
+    }
+  }
+  return null;
+}
+
+export function resolveAnimalVoiceUrl(word: string): string | null {
+  const matched = findAnimalByWord(word);
+  const wordKey = word.trim().toLowerCase().replace(/\s+/g, '_');
+  const snakeKey = matched ? matched.id.replace('-', '_') : wordKey;
+  const baseCandidates = [
+    `audio/voice-instructions/animals/${wordKey}`,
+    `audio/voice-instructions/animals/${snakeKey}`,
+    `audio/voice-instructions/${wordKey}`,
+  ];
+
+  for (const base of baseCandidates) {
+    for (const ext of AUDIO_EXTENSIONS) {
+      const candidate = `${base}.${ext}`;
+      if (hasAsset(candidate)) {
+        return getAssetUrl(candidate);
+      }
+    }
+  }
+  return null;
+}
 
 export function shuffleArray<T>(items: readonly T[]): T[] {
   const result = [...items];

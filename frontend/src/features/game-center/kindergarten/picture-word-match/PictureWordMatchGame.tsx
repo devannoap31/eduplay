@@ -1,24 +1,34 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, Sparkles, Star, Trophy, Volume2, XCircle } from 'lucide-react';
+import { CheckCircle2, Sparkles, Users, Volume2, XCircle } from 'lucide-react';
 import { getAssetUrl, getBackgroundAssetUrl } from '@/utils/asset.util';
 import { useGameSession } from '../../session-manager/useGameSession';
-import { TurnCallBanner } from '../../session-manager/TurnCallBanner';
+import { MOCK_STUDENTS } from '../number-rush/students.mock';
+import { AnimalSilhouette } from './AnimalSilhouette';
+import { StudentSelectScreen } from './StudentSelectScreen';
 import {
   ANIMAL_CATEGORIES,
   ANIMALS_DATA,
+  DECORATION_ASSETS,
   GAME_BACKGROUNDS,
   ICON_ASSETS,
   buildQuestionsForCategory,
+  resolveAnimalSoundUrl,
+  resolveStudentAvatarAssetKey,
 } from './animals.data';
 import {
+  AnimalSoundPlaybackState,
+  playAnimalSound,
   playClickSound,
   playCorrectSound,
   playFinishSound,
   playWrongSound,
   setBackgroundMusicEnabled,
+  speakAnimalWord,
   speakText,
-  stopSpeech,
+  stopAllAudio,
+  stopAnimalSound,
+  unlockAudioPlayback,
 } from './sound.util';
 import {
   AnimalCategory,
@@ -27,6 +37,8 @@ import {
   BackgroundId,
   GameScreen,
   QuizQuestion,
+  StudentPlayer,
+  StudentRoundRecord,
   WordMatchItem,
 } from './types';
 import './picture-word-match.css';
@@ -120,6 +132,7 @@ interface FrameActionButtonProps {
   frameKey: string;
   label: string;
   onClick: () => void;
+  showPlayGlyph?: boolean;
   className?: string;
   textClassName?: string;
 }
@@ -128,10 +141,12 @@ const FrameActionButton: React.FC<FrameActionButtonProps> = ({
   frameKey,
   label,
   onClick,
+  showPlayGlyph = false,
   className = 'w-44 sm:w-48 lg:w-56',
   textClassName = 'text-base md:text-lg',
 }) => {
   const frameUrl = getAssetUrl(frameKey);
+  const playGlyphUrl = showPlayGlyph ? getAssetUrl(ICON_ASSETS.playGlyph) : '';
 
   return (
     <button
@@ -151,15 +166,25 @@ const FrameActionButton: React.FC<FrameActionButtonProps> = ({
         <span className="absolute inset-1 rounded-full bg-emerald-500 border-4 border-white" />
       )}
       <span
-        className={`relative z-10 flex items-center justify-center font-black tracking-wide text-white text-center leading-tight drop-shadow-[0_2px_3px_rgba(0,0,0,0.45)] ${textClassName}`}
+        className={`relative z-10 flex items-center justify-center gap-1.5 font-kid-display font-black tracking-wide text-white text-center leading-tight drop-shadow-[0_2px_3px_rgba(0,0,0,0.45)] ${textClassName}`}
       >
-        {label}
+        {playGlyphUrl && (
+          <img
+            src={playGlyphUrl}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className="w-[1.45em] h-[1.45em] -ml-1.5 object-contain pointer-events-none shrink-0"
+          />
+        )}
+        <span>{label}</span>
       </span>
     </button>
   );
 };
 
 const DEFAULT_BG_BY_SCREEN: Record<GameScreen, BackgroundId> = {
+  students: 'bg-1.webp',
   dashboard: 'bg-1.webp',
   category: 'bg-2.webp',
   instructions: 'bg-3.webp',
@@ -167,13 +192,15 @@ const DEFAULT_BG_BY_SCREEN: Record<GameScreen, BackgroundId> = {
   result: 'bg-5.webp',
 };
 
-type ExitDestination = 'category' | 'dashboard' | 'menu' | null;
+type ExitDestination = 'students' | 'category' | 'dashboard' | 'menu' | null;
 
 export const PictureWordMatchGame: React.FC = () => {
   const navigate = useNavigate();
-  const { sessionId, mode, currentTurnIndex, recordParticipantScore } = useGameSession();
+  const { sessionId, currentTurnIndex, recordParticipantScore } = useGameSession();
 
-  const [screen, setScreen] = useState<GameScreen>('dashboard');
+  const [screen, setScreen] = useState<GameScreen>('students');
+  const [selectedStudent, setSelectedStudent] = useState<StudentPlayer | null>(null);
+  const [roundHistory, setRoundHistory] = useState<StudentRoundRecord[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<AnimalCategoryId>('pets');
   const [enteredFromCategory, setEnteredFromCategory] = useState(false);
 
@@ -192,14 +219,23 @@ export const PictureWordMatchGame: React.FC = () => {
 
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [musicEnabled, setMusicEnabled] = useState(false);
-  const [autoSpeakWord, setAutoSpeakWord] = useState(true);
+  const [autoPlayAnimalSound, setAutoPlayAnimalSound] = useState(true);
+  const [animalAudioStatus, setAnimalAudioStatus] = useState<AnimalSoundPlaybackState>('ended');
   const [customBackground, setCustomBackground] = useState<BackgroundId | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [confirmExit, setConfirmExit] = useState<ExitDestination>(null);
 
   const scoreRecordedRef = useRef(false);
+  const roundSavedRef = useRef(false);
   const solvedRef = useRef(false);
   const nextLockRef = useRef(false);
+  const roundKeyRef = useRef(0);
+  const lastPlayedQuestionKeyRef = useRef<string | null>(null);
+
+  const studentRoster: StudentPlayer[] = useMemo(
+    () => MOCK_STUDENTS.map((item) => ({ id: item.id, name: item.name })),
+    [],
+  );
 
   useEffect(() => {
     setBackgroundMusicEnabled(musicEnabled);
@@ -208,7 +244,7 @@ export const PictureWordMatchGame: React.FC = () => {
   useEffect(() => {
     return () => {
       setBackgroundMusicEnabled(false);
-      stopSpeech();
+      stopAllAudio();
     };
   }, []);
 
@@ -222,6 +258,9 @@ export const PictureWordMatchGame: React.FC = () => {
   const activeBackgroundUrl = getBackgroundAssetUrl('games', activeBackgroundId);
 
   const currentQuestion: QuizQuestion | undefined = questions[currentIndex];
+  const currentAnimalHasAudio = currentQuestion
+    ? Boolean(resolveAnimalSoundUrl(currentQuestion.animal))
+    : false;
   const maxScore = (questions.length || selectedCategory.questionCount) * POINTS_PER_CORRECT;
 
   const dashboardShowcase = useMemo(
@@ -229,25 +268,75 @@ export const PictureWordMatchGame: React.FC = () => {
     [],
   );
 
+  // Automatically trigger animal sound once whenever a new question appears
+  useEffect(() => {
+    if (screen !== 'playing' || !currentQuestion) {
+      lastPlayedQuestionKeyRef.current = null;
+      stopAnimalSound();
+      return;
+    }
+
+    const questionKey = `${roundKeyRef.current}:${currentIndex}:${currentQuestion.animal.id}`;
+    if (lastPlayedQuestionKeyRef.current === questionKey) {
+      return;
+    }
+    lastPlayedQuestionKeyRef.current = questionKey;
+
+    if (soundEnabled && autoPlayAnimalSound) {
+      playAnimalSound(currentQuestion.animal, true, setAnimalAudioStatus);
+    } else {
+      stopAnimalSound();
+    }
+  }, [autoPlayAnimalSound, currentIndex, currentQuestion, screen, soundEnabled]);
+
   const handleToggleSound = () => {
+    unlockAudioPlayback();
     const next = !soundEnabled;
     setSoundEnabled(next);
     if (next) {
       playClickSound(true);
       speakText('Suara aktif', 'id-ID', true);
     } else {
-      stopSpeech();
+      stopAllAudio();
+      setAnimalAudioStatus('ended');
     }
   };
 
   const handleToggleMusic = () => {
+    unlockAudioPlayback();
     const next = !musicEnabled;
     setMusicEnabled(next);
     playClickSound(soundEnabled);
   };
 
+  const resetProgressState = () => {
+    stopAllAudio();
+    setAnimalAudioStatus('ended');
+    setQuestions([]);
+    setCurrentIndex(0);
+    setScore(0);
+    setCorrectCount(0);
+    setFirstTryCount(0);
+    setLearnedAnimals([]);
+    setWrongOptions([]);
+    setQuestionSolved(false);
+    setFeedback(null);
+    setLastWrongWord(null);
+    setConfirmExit(null);
+    scoreRecordedRef.current = false;
+    roundSavedRef.current = false;
+    solvedRef.current = false;
+    nextLockRef.current = false;
+    lastPlayedQuestionKeyRef.current = null;
+  };
+
   const startRound = (categoryId: AnimalCategoryId) => {
+    unlockAudioPlayback();
+    stopAllAudio();
+    setAnimalAudioStatus('ended');
     const built = buildQuestionsForCategory(categoryId);
+    roundKeyRef.current += 1;
+    lastPlayedQuestionKeyRef.current = null;
     setSelectedCategoryId(categoryId);
     setQuestions(built);
     setCurrentIndex(0);
@@ -261,12 +350,10 @@ export const PictureWordMatchGame: React.FC = () => {
     setLastWrongWord(null);
     setConfirmExit(null);
     scoreRecordedRef.current = false;
+    roundSavedRef.current = false;
     solvedRef.current = false;
     nextLockRef.current = false;
     setScreen('playing');
-    if (autoSpeakWord) {
-      speakText('Apa nama hewan ini?', 'id-ID', soundEnabled);
-    }
   };
 
   const handleSelectCategory = (categoryId: AnimalCategoryId) => {
@@ -280,6 +367,10 @@ export const PictureWordMatchGame: React.FC = () => {
     if (!currentQuestion || solvedRef.current || questionSolved || wrongOptions.includes(option)) {
       return;
     }
+
+    stopAnimalSound();
+    // Pronounce EVERY clicked animal option in clear English (right or wrong)
+    speakAnimalWord(option, soundEnabled);
 
     if (option === currentQuestion.animal.word) {
       solvedRef.current = true;
@@ -297,15 +388,11 @@ export const PictureWordMatchGame: React.FC = () => {
       setFeedback('correct');
       setLastWrongWord(null);
       playCorrectSound(soundEnabled);
-      if (autoSpeakWord) {
-        speakText(currentQuestion.animal.word, 'en-US', soundEnabled);
-      }
     } else {
       setWrongOptions((prev) => [...prev, option]);
       setLastWrongWord(option);
       setFeedback('wrong');
       playWrongSound(soundEnabled);
-      speakText('Belum tepat, ayo coba lagi!', 'id-ID', soundEnabled);
     }
   };
 
@@ -314,11 +401,23 @@ export const PictureWordMatchGame: React.FC = () => {
     setFeedback(null);
   };
 
+  const totalQuestionsInRound = questions.length || selectedCategory.questionCount;
+  const accuracyRatio = totalQuestionsInRound > 0 ? firstTryCount / totalQuestionsInRound : 0;
+  const earnedStars =
+    correctCount === 0
+      ? 0
+      : accuracyRatio >= 0.8 || correctCount === totalQuestionsInRound
+        ? 3
+        : accuracyRatio >= 0.4
+          ? 2
+          : 1;
+
   const handleNextQuestion = () => {
     if (nextLockRef.current || !solvedRef.current) {
       return;
     }
     nextLockRef.current = true;
+    stopAllAudio();
     playClickSound(soundEnabled);
     const nextIndex = currentIndex + 1;
     if (nextIndex >= questions.length) {
@@ -330,6 +429,22 @@ export const PictureWordMatchGame: React.FC = () => {
         scoreRecordedRef.current = true;
         recordParticipantScore(currentTurnIndex, score);
       }
+      if (selectedStudent && !roundSavedRef.current) {
+        roundSavedRef.current = true;
+        setRoundHistory((prev) => [
+          ...prev,
+          {
+            studentId: selectedStudent.id,
+            studentName: selectedStudent.name,
+            categoryName: selectedCategory.name,
+            score,
+            maxScore,
+            correctCount,
+            totalQuestions: questions.length,
+            stars: earnedStars,
+          },
+        ]);
+      }
       return;
     }
 
@@ -340,17 +455,24 @@ export const PictureWordMatchGame: React.FC = () => {
     setQuestionSolved(false);
     setFeedback(null);
     setLastWrongWord(null);
-    if (autoSpeakWord) {
-      speakText('Apa nama hewan ini?', 'id-ID', soundEnabled);
-    }
+  };
+
+  const handleNextStudentQueue = () => {
+    playClickSound(soundEnabled);
+    resetProgressState();
+    setSelectedStudent(null);
+    setScreen('students');
   };
 
   const executeExit = (destination: ExitDestination) => {
-    stopSpeech();
+    stopAllAudio();
     setFeedback(null);
     setConfirmExit(null);
     if (destination === 'menu') {
       navigate('/game-center');
+    } else if (destination === 'students') {
+      resetProgressState();
+      setScreen('students');
     } else if (destination === 'category') {
       setScreen('category');
     } else if (destination === 'dashboard') {
@@ -373,13 +495,15 @@ export const PictureWordMatchGame: React.FC = () => {
 
   const handleBackButton = () => {
     playClickSound(soundEnabled);
-    if (screen === 'dashboard') {
+    if (screen === 'students') {
       executeExit('menu');
+    } else if (screen === 'dashboard') {
+      executeExit('students');
     } else if (screen === 'category') {
-      executeExit('dashboard');
+      executeExit('students');
     } else if (screen === 'instructions') {
       setFeedback(null);
-      setScreen(enteredFromCategory ? 'category' : 'dashboard');
+      setScreen(enteredFromCategory ? 'category' : 'students');
     } else if (screen === 'playing') {
       setConfirmExit('category');
     } else if (screen === 'result') {
@@ -387,74 +511,86 @@ export const PictureWordMatchGame: React.FC = () => {
     }
   };
 
-  const totalQuestionsInRound = questions.length || selectedCategory.questionCount;
-  const accuracyRatio = totalQuestionsInRound > 0 ? firstTryCount / totalQuestionsInRound : 0;
-  const earnedStars =
-    correctCount === 0
-      ? 0
-      : accuracyRatio >= 0.8 || correctCount === totalQuestionsInRound
-        ? 3
-        : accuracyRatio >= 0.4
-          ? 2
-          : 1;
-
   return (
-    <div className="w-full flex flex-col items-center justify-center font-kid-body">
-      {sessionId && mode !== 'INDIVIDUAL' && <TurnCallBanner />}
+    <div
+      data-testid="picture-word-match-root"
+      onPointerDown={unlockAudioPlayback}
+      className="pwm-fullscreen-shell font-kid-body"
+    >
+      {/* Full-bleed underwater background covering 100% of 4K/IFP screen */}
+      {activeBackgroundUrl && (
+        <img
+          src={activeBackgroundUrl}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+        />
+      )}
 
-      <div
-        className="pwm-stage flex flex-col justify-between p-3 sm:p-4 lg:p-5"
-        style={
-          activeBackgroundUrl
-            ? {
-                backgroundImage: `url(${activeBackgroundUrl})`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-              }
-            : undefined
-        }
-      >
-        {/* Top Header Bar */}
-        <header className="relative z-20 flex items-center justify-between gap-2 sm:gap-3 shrink-0">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <BubbleIconButton
-              iconKey={ICON_ASSETS.back}
-              label={screen === 'dashboard' ? 'Kembali ke Menu Game' : 'Kembali'}
-              onClick={handleBackButton}
-              sizeClass="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11"
-            />
-            <div className="min-w-0">
-              <h1 className="pwm-title-stroke font-kid-display font-black text-base sm:text-xl md:text-2xl lg:text-3xl tracking-wide leading-none truncate">
-                Picture Word Match
-              </h1>
-              <p className="pwm-subtitle-stroke font-extrabold text-[11px] sm:text-xs md:text-sm tracking-wider uppercase mt-0.5 truncate">
-                Animals World
-                {screen !== 'dashboard' && screen !== 'category' && enteredFromCategory
-                  ? ` • ${selectedCategory.name}`
-                  : ''}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div className="pwm-stage">
+        {/* Top Header Bar aligned with Belajar Menulis HUD */}
+        <header className="relative z-20 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center justify-self-start gap-1.5 sm:gap-2">
             <BubbleIconButton
               iconKey={ICON_ASSETS.home}
               label={screen === 'dashboard' ? 'Kembali ke Menu Game' : 'Dashboard Game'}
               onClick={handleHomeButton}
-              sizeClass="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11"
+              sizeClass="pwm-bubble-size"
             />
+            <BubbleIconButton
+              iconKey={ICON_ASSETS.back}
+              label={screen === 'students' ? 'Kembali ke Menu Game' : 'Kembali'}
+              onClick={handleBackButton}
+              sizeClass="pwm-bubble-size"
+            />
+          </div>
+
+          {/* Center Glossy Title Plaque (frame-tittle.webp) */}
+          <div className="pwm-title-banner justify-self-center">
+            {getAssetUrl(DECORATION_ASSETS.titleFrame) && (
+              <img
+                src={getAssetUrl(DECORATION_ASSETS.titleFrame)}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="w-[100%] h-[215%] max-w-none shrink-0 object-contain drop-shadow-xl pointer-events-none"
+              />
+            )}
+            <h1
+              className="font-kid-display pointer-events-none absolute inset-0 flex items-center justify-center px-5 text-center font-bold tracking-wide text-white truncate"
+              style={{
+                fontSize: 'clamp(14px, 1.55 * var(--pwm-u), 54px)',
+                textShadow: '0 3px 0 #1e3a8a, 0 5px 12px rgba(15, 23, 42, 0.45)',
+              }}
+            >
+              {screen === 'students'
+                ? 'Daftar Murid'
+                : screen === 'category'
+                  ? 'Pilih Hewan'
+                  : screen === 'instructions'
+                    ? 'Petunjuk'
+                    : screen === 'playing'
+                      ? selectedCategory.name
+                      : screen === 'result'
+                        ? 'Hasil'
+                        : 'Animals World'}
+            </h1>
+          </div>
+
+          <div className="flex items-center justify-self-end gap-1 sm:gap-2 shrink-0">
             <BubbleIconButton
               iconKey={soundEnabled ? ICON_ASSETS.soundOn : ICON_ASSETS.soundOff}
               label={soundEnabled ? 'Suara ON (Klik untuk matikan)' : 'Suara OFF (Klik untuk nyalakan)'}
               onClick={handleToggleSound}
-              sizeClass="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11"
+              sizeClass="pwm-bubble-size"
             />
             <BubbleIconButton
               iconKey={ICON_ASSETS.music}
               label={musicEnabled ? 'Matikan Musik' : 'Nyalakan Musik'}
               onClick={handleToggleMusic}
               dimmed={!musicEnabled}
-              sizeClass="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11"
+              sizeClass="pwm-bubble-size"
             />
             <BubbleIconButton
               iconKey={ICON_ASSETS.settings}
@@ -463,26 +599,89 @@ export const PictureWordMatchGame: React.FC = () => {
                 playClickSound(soundEnabled);
                 setShowSettings(true);
               }}
-              sizeClass="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11"
+              sizeClass="pwm-bubble-size"
+            />
+            <BubbleIconButton
+              iconKey={ICON_ASSETS.studentList}
+              label="Daftar Murid"
+              onClick={() => {
+                playClickSound(soundEnabled);
+                if (screen === 'playing') {
+                  setConfirmExit('students');
+                } else {
+                  setScreen('students');
+                }
+              }}
+              sizeClass="pwm-bubble-size"
             />
           </div>
         </header>
 
         {/* Main Content Area */}
-        <div className="relative z-10 flex-1 min-h-0 my-2 sm:my-2.5 flex items-center justify-center">
+        <div
+          className="relative z-10 flex-1 min-h-0 flex items-center justify-center"
+          style={{ marginBlock: 'clamp(8px, 0.9 * var(--pwm-u), 34px)' }}
+        >
+          {/* S. PEMILIHAN NAMA SISWA & ANTREAN */}
+          {screen === 'students' && (
+            <StudentSelectScreen
+              students={studentRoster}
+              selectedStudent={selectedStudent}
+              roundHistory={roundHistory}
+              framePlayUrl={getAssetUrl(ICON_ASSETS.framePlay)}
+              onSelectStudent={(student) => {
+                unlockAudioPlayback();
+                playClickSound(soundEnabled);
+                setSelectedStudent(student);
+              }}
+              onClearSelectedStudent={() => {
+                playClickSound(soundEnabled);
+                setSelectedStudent(null);
+              }}
+              onConfirmStart={() => {
+                if (!selectedStudent) return;
+                unlockAudioPlayback();
+                playClickSound(soundEnabled);
+                setScreen('category');
+              }}
+              onResetQueue={() => {
+                playClickSound(soundEnabled);
+                setRoundHistory([]);
+                setSelectedStudent(null);
+              }}
+              onOpenInstructions={() => {
+                playClickSound(soundEnabled);
+                setEnteredFromCategory(false);
+                setScreen('instructions');
+              }}
+            />
+          )}
+
           {/* A. DASHBOARD GAME */}
           {screen === 'dashboard' && (
-            <div className="pwm-glass-panel pwm-pop w-full h-full rounded-[24px] px-4 py-3.5 sm:px-6 sm:py-4 lg:px-10 lg:py-5 flex flex-col justify-between items-center text-center">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/85 border-2 border-sky-200 text-sky-900 font-black text-xs shadow-sm">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span>Bahasa Inggris Anak TK &bull; 30 Hewan &bull; 7 Kategori</span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 lg:gap-4 w-full max-w-md sm:max-w-lg lg:max-w-2xl my-1">
+            <div
+              className="pwm-glass-panel pwm-pop w-full h-full flex flex-col justify-between items-center text-center"
+              style={{
+                padding: 'clamp(14px, 1.8 * var(--pwm-u), 64px) clamp(16px, 2.5 * var(--pwm-u), 88px)',
+              }}
+            >
+              <div
+                className="grid grid-cols-2 sm:grid-cols-4 w-full my-auto"
+                style={{
+                  gap: 'clamp(10px, 1.3 * var(--pwm-u), 44px)',
+                  maxWidth: 'min(92%, calc(56 * var(--pwm-u)))',
+                }}
+              >
                 {dashboardShowcase.map((animal, idx) => (
                   <div
                     key={animal.id}
-                    className={`flex flex-col items-center ${idx % 2 === 0 ? 'pwm-float' : ''}`}
+                    className={`flex flex-col items-center bg-white/90 border-2 border-white shadow-md ${
+                      idx % 2 === 0 ? 'pwm-float' : ''
+                    }`}
+                    style={{
+                      borderRadius: 'clamp(16px, 1.5 * var(--pwm-u), 52px)',
+                      padding: 'clamp(6px, 0.7 * var(--pwm-u), 24px)',
+                    }}
                   >
                     <AnimalPortrait
                       assetKey={animal.assetKey}
@@ -490,43 +689,55 @@ export const PictureWordMatchGame: React.FC = () => {
                       crop={animal.crop}
                       className="w-full"
                     />
-                    <span className="mt-1 px-2.5 py-0.5 rounded-full bg-sky-600/90 text-white text-[11px] sm:text-xs font-black tracking-wide shadow">
+                    <span
+                      className="mt-1.5 rounded-full bg-sky-600 text-white font-kid-display font-bold tracking-wide shadow"
+                      style={{
+                        padding: 'clamp(2px, 0.25 * var(--pwm-u), 10px) clamp(10px, 0.9 * var(--pwm-u), 32px)',
+                        fontSize: 'clamp(11px, 1 * var(--pwm-u), 36px)',
+                      }}
+                    >
                       {animal.word}
                     </span>
                   </div>
                 ))}
               </div>
 
-              <div className="max-w-xl">
-                <h2 className="font-kid-display text-lg sm:text-xl lg:text-2xl font-black text-sky-950">
-                  Ayo Cocokkan Gambar dan Nama Hewan!
+              <div>
+                <h2
+                  className="font-kid-display font-black text-sky-950"
+                  style={{ fontSize: 'clamp(20px, 2.2 * var(--pwm-u), 78px)', lineHeight: 1.15 }}
+                >
+                  Picture Word Match
                 </h2>
-                <p className="text-xs sm:text-sm font-bold text-sky-900/85 mt-0.5">
-                  Kenali 30 nama hewan dalam Bahasa Inggris dengan cara yang seru dan ceria!
+                <p
+                  className="font-bold text-sky-700 mt-0.5"
+                  style={{ fontSize: 'clamp(12px, 1.1 * var(--pwm-u), 40px)' }}
+                >
+                  Tebak nama hewan dalam Bahasa Inggris!
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 pt-1">
+              <div className="flex flex-wrap items-center justify-center gap-4 pt-1">
                 <FrameActionButton
                   frameKey={ICON_ASSETS.framePlay}
-                  label="PLAY"
+                  label="Main!"
+                  showPlayGlyph
                   onClick={() => {
+                    unlockAudioPlayback();
                     playClickSound(soundEnabled);
-                    setScreen('category');
+                    setScreen(selectedStudent ? 'category' : 'students');
                   }}
-                  className="w-40 sm:w-44 lg:w-52"
-                  textClassName="text-lg sm:text-xl"
+                  textClassName="text-[clamp(16px,1.5*var(--pwm-u),54px)]"
                 />
                 <FrameActionButton
                   frameKey={ICON_ASSETS.frameNext}
-                  label="PETUNJUK"
+                  label="Petunjuk"
                   onClick={() => {
                     playClickSound(soundEnabled);
                     setEnteredFromCategory(false);
                     setScreen('instructions');
                   }}
-                  className="w-40 sm:w-44 lg:w-52"
-                  textClassName="text-base sm:text-lg"
+                  textClassName="text-[clamp(14px,1.35*var(--pwm-u),48px)]"
                 />
               </div>
             </div>
@@ -534,80 +745,117 @@ export const PictureWordMatchGame: React.FC = () => {
 
           {/* B. PILIHAN KATEGORI HEWAN */}
           {screen === 'category' && (
-            <div className="pwm-glass-panel pwm-pop w-full h-full rounded-[24px] p-3.5 sm:p-4 lg:p-5 flex flex-col justify-between">
+            <div
+              className="pwm-glass-panel pwm-pop w-full h-full flex flex-col justify-between"
+              style={{
+                padding: 'clamp(12px, 1.5 * var(--pwm-u), 56px) clamp(16px, 2 * var(--pwm-u), 72px)',
+              }}
+            >
               <div className="text-center shrink-0">
-                <h2 className="font-kid-display text-lg sm:text-xl lg:text-2xl font-black text-sky-950">
+                <h2
+                  className="font-kid-display font-black text-sky-950"
+                  style={{ fontSize: 'clamp(18px, 2.05 * var(--pwm-u), 74px)', lineHeight: 1.1 }}
+                >
                   Pilih Kategori Hewan
                 </h2>
-                <p className="text-[11px] sm:text-xs lg:text-sm font-bold text-sky-900/80">
-                  Pilih Semua Hewan (30 soal) atau salah satu kategori (5 soal per kategori)
-                </p>
               </div>
 
-              <div className="flex-1 min-h-0 flex flex-col justify-center gap-2 lg:gap-2.5 mt-1">
+              <div
+                className="flex-1 min-h-0 flex flex-col justify-center mt-1"
+                style={{ gap: 'clamp(8px, 1 * var(--pwm-u), 34px)' }}
+              >
                 {(() => {
                   const allCat = ANIMAL_CATEGORIES[0];
                   return (
                     <button
                       type="button"
                       onClick={() => handleSelectCategory(allCat.id)}
-                      className="w-full bg-gradient-to-r from-sky-500 via-cyan-500 to-teal-500 hover:brightness-105 text-white rounded-2xl border-3 border-white shadow-lg px-3.5 py-2 flex items-center justify-between gap-3 transition-transform active:scale-[0.99] text-left cursor-pointer"
+                      className="w-full bg-gradient-to-r from-sky-500 via-cyan-500 to-teal-500 hover:brightness-105 text-white border-3 border-white shadow-lg flex items-center justify-between gap-3 transition-transform active:scale-[0.99] text-left cursor-pointer"
+                      style={{
+                        borderRadius: 'clamp(16px, 1.4 * var(--pwm-u), 48px)',
+                        padding: 'clamp(8px, 0.85 * var(--pwm-u), 30px) clamp(14px, 1.4 * var(--pwm-u), 48px)',
+                      }}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <AnimalPortrait
                           assetKey={allCat.previewAssetKey}
                           alt={allCat.name}
                           crop={allCat.previewCrop}
-                          className="w-12 sm:w-14 lg:w-16 shrink-0 rounded-xl border-2"
+                          className="w-[clamp(48px,5.2*var(--pwm-u),190px)] shrink-0 rounded-xl border-2"
                         />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-kid-display font-black text-sm sm:text-base lg:text-lg">
-                              {allCat.name}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-full bg-amber-300 text-amber-950 text-[11px] font-black">
-                              {allCat.questionCount} Soal &bull; Maks {allCat.maxScore} Poin
-                            </span>
-                          </div>
-                          <p className="text-[11px] sm:text-xs font-bold text-white/95 truncate">
-                            {allCat.description}
-                          </p>
+                        <div className="min-w-0 flex items-center gap-2.5 flex-wrap">
+                          <span
+                            className="font-kid-display font-black"
+                            style={{ fontSize: 'clamp(15px, 1.55 * var(--pwm-u), 56px)' }}
+                          >
+                            {allCat.name}
+                          </span>
+                          <span
+                            className="rounded-full bg-amber-300 text-amber-950 font-black"
+                            style={{
+                              padding: 'clamp(2px, 0.2 * var(--pwm-u), 8px) clamp(10px, 0.85 * var(--pwm-u), 28px)',
+                              fontSize: 'clamp(10px, 0.88 * var(--pwm-u), 32px)',
+                            }}
+                          >
+                            {allCat.questionCount} Soal
+                          </span>
                         </div>
                       </div>
                       <img
                         src={getAssetUrl(ICON_ASSETS.play)}
                         alt="Main"
-                        className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 object-contain"
+                        className="shrink-0 object-contain"
+                        style={{
+                          width: 'clamp(36px, 3.6 * var(--pwm-u), 130px)',
+                          height: 'clamp(36px, 3.6 * var(--pwm-u), 130px)',
+                        }}
                       />
                     </button>
                   );
                 })()}
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 lg:gap-2.5">
+                <div
+                  className="grid grid-cols-2 sm:grid-cols-3"
+                  style={{ gap: 'clamp(8px, 0.95 * var(--pwm-u), 32px)' }}
+                >
                   {ANIMAL_CATEGORIES.slice(1).map((cat) => (
                     <button
                       key={cat.id}
                       type="button"
                       onClick={() => handleSelectCategory(cat.id)}
-                      className="bg-white/92 hover:bg-white rounded-2xl border-2 sm:border-3 border-white shadow-md p-2 lg:p-2.5 flex items-center gap-2 sm:gap-2.5 text-left transition-all hover:-translate-y-0.5 active:scale-95 cursor-pointer"
+                      className="bg-white hover:bg-sky-50/90 border-2 sm:border-3 border-white shadow-md flex items-center gap-2.5 text-left transition-all hover:-translate-y-0.5 active:scale-95 cursor-pointer"
+                      style={{
+                        borderRadius: 'clamp(16px, 1.4 * var(--pwm-u), 48px)',
+                        padding: 'clamp(8px, 0.9 * var(--pwm-u), 32px) clamp(10px, 1.1 * var(--pwm-u), 38px)',
+                      }}
                     >
                       <AnimalPortrait
                         assetKey={cat.previewAssetKey}
                         alt={cat.name}
                         crop={cat.previewCrop}
-                        className="w-11 sm:w-12 lg:w-14 shrink-0 rounded-xl border-2"
+                        className="w-[clamp(44px,4.8*var(--pwm-u),174px)] shrink-0 rounded-xl border-2"
                       />
                       <div className="min-w-0 flex-1">
-                        <span className="font-kid-display block font-black text-xs sm:text-sm lg:text-base text-sky-950 leading-tight truncate">
+                        <span
+                          className="font-kid-display block font-black text-sky-950 leading-tight truncate"
+                          style={{ fontSize: 'clamp(13px, 1.28 * var(--pwm-u), 46px)' }}
+                        >
                           {cat.name}
                         </span>
-                        <span className="block text-[10px] sm:text-[11px] font-bold text-sky-700 truncate">
+                        <span
+                          className="block font-bold text-sky-700 truncate"
+                          style={{ fontSize: 'clamp(10px, 0.85 * var(--pwm-u), 30px)' }}
+                        >
                           {cat.indonesianLabel}
                         </span>
                         <span
-                          className={`inline-block mt-0.5 px-2 py-0.5 rounded-full bg-gradient-to-r ${cat.badgeColor} text-white text-[10px] font-black`}
+                          className={`inline-block mt-1 rounded-full bg-gradient-to-r ${cat.badgeColor} text-white font-black`}
+                          style={{
+                            padding: 'clamp(2px, 0.18 * var(--pwm-u), 6px) clamp(8px, 0.7 * var(--pwm-u), 24px)',
+                            fontSize: 'clamp(10px, 0.8 * var(--pwm-u), 28px)',
+                          }}
                         >
-                          {cat.questionCount} Soal &bull; {cat.maxScore} Poin
+                          {cat.questionCount} Soal
                         </span>
                       </div>
                     </button>
@@ -619,60 +867,77 @@ export const PictureWordMatchGame: React.FC = () => {
 
           {/* C. HALAMAN PETUNJUK */}
           {screen === 'instructions' && (
-            <div className="pwm-glass-panel pwm-pop w-full h-full rounded-[24px] p-4 sm:p-5 flex flex-col justify-between">
+            <div
+              className="pwm-glass-panel pwm-pop w-full h-full flex flex-col justify-between"
+              style={{
+                padding: 'clamp(14px, 1.7 * var(--pwm-u), 60px) clamp(16px, 2.2 * var(--pwm-u), 76px)',
+              }}
+            >
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div>
-                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-sky-600 text-white text-[11px] font-black uppercase tracking-wider">
-                    Petunjuk Permainan
-                  </span>
-                  <h2 className="font-kid-display text-lg sm:text-xl lg:text-2xl font-black text-sky-950 mt-0.5">
-                    {enteredFromCategory
-                      ? `Kategori: ${selectedCategory.name} (${selectedCategory.indonesianLabel})`
-                      : 'Cara Bermain Picture Word Match'}
-                  </h2>
-                </div>
+                <h2
+                  className="font-kid-display font-black text-sky-950"
+                  style={{ fontSize: 'clamp(18px, 2 * var(--pwm-u), 74px)' }}
+                >
+                  {enteredFromCategory
+                    ? `${selectedCategory.name} (${selectedCategory.questionCount} Soal)`
+                    : 'Cara Bermain'}
+                </h2>
 
-                <div className="flex items-center gap-2">
-                  {enteredFromCategory && (
-                    <span className="px-3 py-1 rounded-full bg-white border-2 border-sky-200 text-sky-900 font-black text-xs">
-                      {selectedCategory.questionCount} Soal &bull; Maks {selectedCategory.maxScore} Poin
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      speakText(
-                        'Petunjuk bermain. Satu, pilih kategori hewan yang ingin dimainkan. Dua, perhatikan gambar hewan yang muncul. Tiga, pilih nama hewan yang sesuai dengan gambar. Empat, jika jawaban benar kamu mendapatkan sepuluh poin. Lima, selesaikan semua soal untuk melihat hasil permainan.',
-                        'id-ID',
-                        soundEnabled,
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-300 hover:bg-amber-200 border-2 border-white text-amber-950 font-black text-xs shadow active:scale-95 cursor-pointer"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span>Dengarkan</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    speakText(
+                      'Petunjuk bermain. Satu, pilih hewan. Dua, lihat gambar dan dengar suara. Tiga, pilih nama bahasa Inggris. Empat, benar dapat sepuluh poin. Lima, selesaikan semua soal.',
+                      'id-ID',
+                      soundEnabled,
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-full bg-amber-300 hover:bg-amber-200 border-2 border-white text-amber-950 font-black shadow active:scale-95 cursor-pointer"
+                  style={{
+                    padding: 'clamp(4px, 0.4 * var(--pwm-u), 14px) clamp(12px, 1.1 * var(--pwm-u), 36px)',
+                    fontSize: 'clamp(11px, 0.95 * var(--pwm-u), 34px)',
+                  }}
+                >
+                  <Volume2 className="w-[1.2em] h-[1.2em]" />
+                  <span>Dengar</span>
+                </button>
               </div>
 
-              <ol className="grid grid-cols-1 sm:grid-cols-2 gap-2 my-1">
+              <ol
+                className="grid grid-cols-1 sm:grid-cols-2 my-1"
+                style={{ gap: 'clamp(8px, 0.95 * var(--pwm-u), 34px)' }}
+              >
                 {[
-                  'Pilih kategori hewan yang ingin dimainkan.',
-                  'Perhatikan gambar hewan yang muncul.',
-                  'Pilih nama hewan yang sesuai dengan gambar.',
-                  'Jika jawaban benar, kamu mendapatkan 10 poin.',
-                  'Selesaikan semua soal untuk melihat hasil permainan.',
+                  'Pilih kategori hewan.',
+                  'Lihat gambar & dengar suara hewan.',
+                  'Pilih nama hewan yang tepat.',
+                  'Jawaban benar mendapat 10 poin.',
+                  'Selesaikan semua soal!',
                 ].map((stepText, idx) => (
                   <li
                     key={stepText}
-                    className={`bg-white/92 rounded-xl p-2 sm:p-2.5 border-2 border-white shadow-sm flex items-center gap-2.5 ${
+                    className={`bg-white border-2 border-white shadow-sm flex items-center gap-3 ${
                       idx === 4 ? 'sm:col-span-2' : ''
                     }`}
+                    style={{
+                      borderRadius: 'clamp(16px, 1.2 * var(--pwm-u), 42px)',
+                      padding: 'clamp(8px, 0.9 * var(--pwm-u), 32px) clamp(12px, 1.2 * var(--pwm-u), 42px)',
+                    }}
                   >
-                    <span className="w-7 h-7 rounded-full bg-sky-500 text-white text-xs sm:text-sm font-black flex items-center justify-center shrink-0">
+                    <span
+                      className="rounded-full bg-sky-500 text-white font-black flex items-center justify-center shrink-0"
+                      style={{
+                        width: 'clamp(28px, 2.5 * var(--pwm-u), 92px)',
+                        height: 'clamp(28px, 2.5 * var(--pwm-u), 92px)',
+                        fontSize: 'clamp(12px, 1.15 * var(--pwm-u), 40px)',
+                      }}
+                    >
                       {idx + 1}
                     </span>
-                    <span className="text-xs sm:text-sm lg:text-base font-bold text-sky-950 leading-snug">
+                    <span
+                      className="font-bold text-sky-950 leading-snug"
+                      style={{ fontSize: 'clamp(13px, 1.25 * var(--pwm-u), 46px)' }}
+                    >
                       {stepText}
                     </span>
                   </li>
@@ -683,29 +948,36 @@ export const PictureWordMatchGame: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleBackButton}
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/92 hover:bg-white border-2 border-white text-sky-900 font-black text-xs sm:text-sm shadow active:scale-95 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-full bg-white hover:bg-sky-50 border-2 border-white text-sky-900 font-black shadow active:scale-95 cursor-pointer"
+                  style={{
+                    padding: 'clamp(6px, 0.55 * var(--pwm-u), 20px) clamp(14px, 1.3 * var(--pwm-u), 44px)',
+                    fontSize: 'clamp(12px, 1 * var(--pwm-u), 36px)',
+                  }}
                 >
                   <img
                     src={getAssetUrl(ICON_ASSETS.previous)}
                     alt=""
-                    className="w-6 h-6 object-contain"
+                    className="w-[1.45em] h-[1.45em] object-contain"
                   />
-                  <span>KEMBALI</span>
+                  <span>Kembali</span>
                 </button>
 
                 <FrameActionButton
                   frameKey={ICON_ASSETS.framePlay}
-                  label="MULAI"
+                  label="Mulai"
+                  showPlayGlyph
                   onClick={() => {
+                    unlockAudioPlayback();
                     playClickSound(soundEnabled);
-                    if (enteredFromCategory) {
+                    if (!selectedStudent) {
+                      setScreen('students');
+                    } else if (enteredFromCategory) {
                       startRound(selectedCategoryId);
                     } else {
                       setScreen('category');
                     }
                   }}
-                  className="w-40 sm:w-44 lg:w-52"
-                  textClassName="text-lg sm:text-xl"
+                  textClassName="text-[clamp(16px,1.5*var(--pwm-u),54px)]"
                 />
               </div>
             </div>
@@ -713,41 +985,82 @@ export const PictureWordMatchGame: React.FC = () => {
 
           {/* D. HALAMAN PERMAINAN */}
           {screen === 'playing' && currentQuestion && (
-            <div className="pwm-glass-panel pwm-pop w-full h-full rounded-[24px] px-4 py-3 sm:px-6 sm:py-4 flex flex-col justify-between items-center relative">
+            <div
+              className="pwm-glass-panel pwm-pop w-full h-full flex flex-col justify-between items-center relative"
+              style={{
+                padding: 'clamp(10px, 1.35 * var(--pwm-u), 48px) clamp(14px, 2 * var(--pwm-u), 72px)',
+              }}
+            >
               <div className="flex-1 min-h-0 w-full flex flex-col items-center justify-center">
                 <div className="relative flex items-center justify-center">
                   <AnimalPortrait
                     assetKey={currentQuestion.animal.assetKey}
                     alt="Gambar Hewan"
                     crop={currentQuestion.animal.crop}
-                    className="w-40 sm:w-44 md:w-48 lg:w-60 xl:w-64"
+                    className="pwm-playing-portrait"
                   />
                   <button
                     type="button"
+                    data-testid="pwm-animal-sound-btn"
                     onClick={() => {
-                      if (questionSolved) {
-                        speakText(currentQuestion.animal.word, 'en-US', soundEnabled);
-                      } else {
-                        speakText('Apa nama hewan ini?', 'id-ID', soundEnabled);
-                      }
+                      unlockAudioPlayback();
+                      if (!soundEnabled) return;
+                      playAnimalSound(currentQuestion.animal, true, setAnimalAudioStatus);
                     }}
                     title={
-                      questionSolved
-                        ? `Dengarkan kata ${currentQuestion.animal.word}`
-                        : 'Dengarkan pertanyaan'
+                      !soundEnabled
+                        ? 'Suara sedang dimatikan'
+                        : currentAnimalHasAudio
+                          ? `Dengarkan suara ${currentQuestion.animal.translation}`
+                          : `Rekaman suara ${currentQuestion.animal.translation} belum tersedia di aset`
                     }
-                    className="absolute -right-3 -bottom-2.5 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-sky-500 hover:bg-sky-400 border-3 border-white text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+                    aria-label="Dengarkan suara hewan"
+                    aria-disabled={!soundEnabled}
+                    className={`absolute -right-3 -bottom-2.5 rounded-full border-3 border-white text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer ${
+                      !soundEnabled
+                        ? 'bg-slate-400 opacity-75'
+                        : animalAudioStatus === 'blocked' || animalAudioStatus === 'error'
+                          ? 'bg-amber-500 hover:bg-amber-400 ring-4 ring-amber-200 animate-pulse'
+                          : animalAudioStatus === 'playing'
+                            ? 'bg-emerald-500 hover:bg-emerald-400 ring-4 ring-emerald-200'
+                            : 'bg-sky-500 hover:bg-sky-400'
+                    }`}
+                    style={{
+                      width: 'clamp(36px, 3.6 * var(--pwm-u), 132px)',
+                      height: 'clamp(36px, 3.6 * var(--pwm-u), 132px)',
+                    }}
                   >
-                    <Volume2 className="w-4 h-4 sm:w-5 sm:h-5" />
+                    <Volume2 className="w-[52%] h-[52%]" />
                   </button>
                 </div>
 
-                <h2 className="font-kid-display text-lg sm:text-xl lg:text-2xl font-black text-sky-950 mt-2 mb-1 text-center">
+                {(animalAudioStatus === 'blocked' || animalAudioStatus === 'error') && soundEnabled && (
+                  <span
+                    role="status"
+                    className="mt-1 px-3 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 font-bold"
+                    style={{ fontSize: 'clamp(10px, 0.85 * var(--pwm-u), 28px)' }}
+                  >
+                    {animalAudioStatus === 'blocked'
+                      ? 'Ketuk tombol speaker biru untuk memutar suara hewan'
+                      : 'Suara hewan gagal dimuat, ketuk tombol speaker untuk mencoba lagi'}
+                  </span>
+                )}
+
+                <h2
+                  className="font-kid-display pwm-question-heading font-black text-sky-950 text-center"
+                  style={{ marginTop: 'clamp(8px, 1 * var(--pwm-u), 34px)' }}
+                >
                   Apa nama hewan ini?
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 lg:gap-4 w-full max-w-4xl shrink-0">
+              <div
+                className="grid grid-cols-1 sm:grid-cols-3 w-full shrink-0"
+                style={{
+                  gap: 'clamp(10px, 1.25 * var(--pwm-u), 44px)',
+                  maxWidth: 'min(96%, calc(78 * var(--pwm-u)))',
+                }}
+              >
                 {currentQuestion.options.map((option) => {
                   const isWrongTried = wrongOptions.includes(option);
                   const isCorrectSolved = questionSolved && option === currentQuestion.animal.word;
@@ -756,17 +1069,24 @@ export const PictureWordMatchGame: React.FC = () => {
                     <button
                       key={option}
                       type="button"
+                      data-testid={`pwm-option-${option.toLowerCase().replace(/\s+/g, '-')}`}
                       disabled={questionSolved || isWrongTried}
                       onClick={() => handleSelectOption(option)}
-                      className={`pwm-option-btn rounded-2xl py-2.5 sm:py-3 lg:py-3.5 px-3 font-black text-base sm:text-lg lg:text-2xl tracking-wide touch-target-large flex items-center justify-center ${
+                      className={`pwm-option-btn font-black tracking-wide touch-target-large flex items-center justify-center ${
                         isCorrectSolved
                           ? 'pwm-option-btn-correct'
                           : isWrongTried
                             ? 'pwm-option-btn-wrong opacity-75 cursor-not-allowed'
                             : ''
                       }`}
+                      style={{
+                        gap: 'clamp(8px, 0.9 * var(--pwm-u), 32px)',
+                        paddingInline: 'clamp(12px, 1.2 * var(--pwm-u), 42px)',
+                        paddingBlock: 'clamp(8px, 0.85 * var(--pwm-u), 30px)',
+                      }}
                     >
-                      <span className="mt-1">{option}</span>
+                      <AnimalSilhouette word={option} />
+                      <span className="pwm-option-label mt-0.5 truncate">{option}</span>
                     </button>
                   );
                 })}
@@ -774,66 +1094,98 @@ export const PictureWordMatchGame: React.FC = () => {
 
               {/* E & F. FEEDBACK BENAR / SALAH */}
               {feedback && (
-                <div className="absolute inset-0 z-30 rounded-[25px] bg-sky-950/35 backdrop-blur-[2px] flex items-center justify-center p-4">
+                <div className="absolute inset-0 z-30 rounded-[inherit] bg-sky-950/35 backdrop-blur-[2px] flex items-center justify-center p-4">
                   <div
-                    className={`pwm-pop max-w-md w-full rounded-3xl p-5 md:p-6 border-4 border-white shadow-2xl text-center ${
+                    className={`pwm-pop w-full rounded-3xl border-4 border-white shadow-2xl text-center ${
                       feedback === 'correct'
                         ? 'bg-gradient-to-b from-emerald-50 to-teal-100 text-emerald-950'
                         : 'bg-gradient-to-b from-rose-50 to-amber-50 text-rose-950'
                     }`}
+                    style={{
+                      maxWidth: 'clamp(340px, 34 * var(--pwm-u), 1240px)',
+                      padding: 'clamp(18px, 2 * var(--pwm-u), 72px)',
+                    }}
                   >
                     <div className="flex justify-center mb-2">
                       {feedback === 'correct' ? (
-                        <div className="w-16 h-16 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg border-4 border-white animate-bounce">
-                          <CheckCircle2 className="w-10 h-10" />
+                        <div
+                          className="rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg border-4 border-white animate-bounce"
+                          style={{
+                            width: 'clamp(56px, 5 * var(--pwm-u), 180px)',
+                            height: 'clamp(56px, 5 * var(--pwm-u), 180px)',
+                          }}
+                        >
+                          <CheckCircle2 className="w-[62%] h-[62%]" />
                         </div>
                       ) : (
-                        <div className="w-16 h-16 rounded-full bg-rose-500 text-white flex items-center justify-center shadow-lg border-4 border-white">
-                          <XCircle className="w-10 h-10" />
+                        <div
+                          className="rounded-full bg-rose-500 text-white flex items-center justify-center shadow-lg border-4 border-white"
+                          style={{
+                            width: 'clamp(56px, 5 * var(--pwm-u), 180px)',
+                            height: 'clamp(56px, 5 * var(--pwm-u), 180px)',
+                          }}
+                        >
+                          <XCircle className="w-[62%] h-[62%]" />
                         </div>
                       )}
                     </div>
 
                     {feedback === 'correct' ? (
                       <>
-                        <h3 className="font-kid-display text-2xl md:text-3xl font-black text-emerald-800">
+                        <h3
+                          className="font-kid-display font-black text-emerald-800"
+                          style={{ fontSize: 'clamp(22px, 2.2 * var(--pwm-u), 80px)' }}
+                        >
                           Hebat! Jawaban kamu benar!
                         </h3>
-                        <p className="text-base md:text-lg font-bold text-slate-700 mt-1">
+                        <p
+                          className="font-bold text-slate-700 mt-1"
+                          style={{ fontSize: 'clamp(15px, 1.35 * var(--pwm-u), 48px)' }}
+                        >
                           <span className="text-sky-700 font-black">
                             {currentQuestion.animal.word}
                           </span>{' '}
                           ({currentQuestion.animal.translation})
                         </p>
-                        <div className="inline-block mt-2 px-4 py-1 rounded-full bg-amber-300 text-amber-950 font-black text-sm border-2 border-white shadow">
+                        <div
+                          className="inline-block mt-2 rounded-full bg-amber-300 text-amber-950 font-black border-2 border-white shadow"
+                          style={{
+                            padding: 'clamp(4px, 0.4 * var(--pwm-u), 14px) clamp(14px, 1.4 * var(--pwm-u), 48px)',
+                            fontSize: 'clamp(13px, 1.15 * var(--pwm-u), 42px)',
+                          }}
+                        >
                           +10 Poin!
                         </div>
-                        <div className="mt-4 flex justify-center">
+                        <div className="mt-5 flex justify-center">
                           <FrameActionButton
-                            frameKey={ICON_ASSETS.frameNext}
-                            label={currentIndex + 1 >= questions.length ? 'LIHAT HASIL' : 'LANJUT'}
+                            frameKey={ICON_ASSETS.framePlay}
+                            label={currentIndex + 1 >= questions.length ? 'Lihat Hasil' : 'Lanjut'}
+                            showPlayGlyph
                             onClick={handleNextQuestion}
-                            className="w-48 md:w-52"
-                            textClassName="text-lg md:text-xl"
+                            textClassName="text-[clamp(15px,1.45*var(--pwm-u),52px)]"
                           />
                         </div>
                       </>
                     ) : (
                       <>
-                        <h3 className="font-kid-display text-2xl md:text-3xl font-black text-rose-700">
+                        <h3
+                          className="font-kid-display font-black text-rose-700"
+                          style={{ fontSize: 'clamp(22px, 2.2 * var(--pwm-u), 80px)' }}
+                        >
                           Belum tepat, ayo coba lagi!
                         </h3>
-                        <p className="text-sm md:text-base font-bold text-slate-700 mt-1">
-                          Gambar ini bukan <span className="font-black">{lastWrongWord}</span>. Poin
-                          tidak berkurang!
+                        <p
+                          className="font-bold text-slate-700 mt-1"
+                          style={{ fontSize: 'clamp(14px, 1.25 * var(--pwm-u), 44px)' }}
+                        >
+                          Bukan <span className="font-black">{lastWrongWord}</span>!
                         </p>
-                        <div className="mt-4 flex justify-center">
+                        <div className="mt-5 flex justify-center">
                           <FrameActionButton
-                            frameKey={ICON_ASSETS.framePlay}
-                            label="COBA LAGI"
+                            frameKey={ICON_ASSETS.frameNext}
+                            label="Coba Lagi"
                             onClick={handleRetryWrong}
-                            className="w-48 md:w-52"
-                            textClassName="text-lg md:text-xl"
+                            textClassName="text-[clamp(15px,1.45*var(--pwm-u),52px)]"
                           />
                         </div>
                       </>
@@ -846,65 +1198,164 @@ export const PictureWordMatchGame: React.FC = () => {
 
           {/* G. HALAMAN HASIL */}
           {screen === 'result' && (
-            <div className="pwm-glass-panel pwm-pop w-full h-full rounded-[24px] p-4 sm:p-5 flex flex-col justify-between items-center text-center">
+            <div
+              data-testid="pwm-result-screen"
+              className="pwm-glass-panel pwm-pop w-full h-full flex flex-col justify-between items-center text-center"
+              style={{
+                padding: 'clamp(12px, 1.4 * var(--pwm-u), 52px) clamp(16px, 2 * var(--pwm-u), 72px)',
+              }}
+            >
               <div className="flex flex-col items-center">
-                <div className="flex items-center gap-1.5 mb-0.5">
+                <div className="flex items-center gap-2 mb-1">
                   {Array.from({ length: 3 }).map((_, idx) => (
-                    <Star
+                    <img
                       key={idx}
-                      className={`w-7 h-7 sm:w-9 sm:h-9 lg:w-10 lg:h-10 ${
-                        idx < earnedStars
-                          ? 'fill-amber-400 text-amber-500 drop-shadow'
-                          : 'fill-slate-200 text-slate-300'
+                      src={getAssetUrl(ICON_ASSETS.star)}
+                      alt=""
+                      aria-hidden="true"
+                      draggable={false}
+                      className={`object-contain drop-shadow transition-all ${
+                        idx < earnedStars ? 'scale-105' : 'opacity-25 grayscale'
                       }`}
+                      style={{
+                        width: 'clamp(32px, 3.3 * var(--pwm-u), 116px)',
+                        height: 'clamp(32px, 3.3 * var(--pwm-u), 116px)',
+                      }}
                     />
                   ))}
                 </div>
-                <h2 className="font-kid-display text-xl sm:text-2xl lg:text-3xl font-black text-sky-950 flex items-center gap-2">
-                  <Trophy className="w-6 h-6 sm:w-7 sm:h-7 text-amber-500" />
-                  <span>Selamat! Permainan Selesai!</span>
+                <h2
+                  className="font-kid-display font-black text-sky-950"
+                  style={{ fontSize: 'clamp(18px, 2.05 * var(--pwm-u), 74px)' }}
+                >
+                  Hebat! Selesai!
                 </h2>
-                <p className="text-[11px] sm:text-xs lg:text-sm font-bold text-sky-900/80">
-                  Kategori {selectedCategory.name} &bull; Benar di percobaan pertama:{' '}
-                  {firstTryCount}/{totalQuestionsInRound}
-                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
+                  {selectedStudent && (
+                    <span
+                      data-testid="pwm-result-student-badge"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-sky-600 text-white font-black border-2 border-white shadow"
+                      style={{
+                        padding: 'clamp(2px, 0.25 * var(--pwm-u), 10px) clamp(12px, 1.1 * var(--pwm-u), 36px)',
+                        fontSize: 'clamp(11px, 0.95 * var(--pwm-u), 34px)',
+                      }}
+                    >
+                      <img
+                        src={getAssetUrl(
+                          resolveStudentAvatarAssetKey(selectedStudent.name, selectedStudent.id),
+                        )}
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                        className="w-[1.5em] h-[1.5em] object-contain"
+                      />
+                      <span>{selectedStudent.name}</span>
+                    </span>
+                  )}
+                  <span
+                    className="rounded-full bg-white/95 border border-sky-200 px-3 py-0.5 font-bold text-sky-900"
+                    style={{ fontSize: 'clamp(11px, 0.92 * var(--pwm-u), 32px)' }}
+                  >
+                    {selectedCategory.name}
+                  </span>
+                </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5 sm:gap-3 w-full max-w-2xl">
-                <div className="bg-white/92 rounded-2xl p-2 sm:p-2.5 border-2 border-white shadow">
-                  <span className="block text-[10px] sm:text-xs font-extrabold text-sky-700 uppercase">
-                    Total Skor
+              <div
+                className="grid grid-cols-3 w-full"
+                style={{
+                  gap: 'clamp(8px, 1 * var(--pwm-u), 36px)',
+                  maxWidth: 'min(92%, calc(56 * var(--pwm-u)))',
+                }}
+              >
+                <div
+                  className="bg-white border-2 border-sky-100 shadow-sm"
+                  style={{
+                    borderRadius: 'clamp(16px, 1.3 * var(--pwm-u), 44px)',
+                    padding: 'clamp(8px, 0.85 * var(--pwm-u), 30px)',
+                  }}
+                >
+                  <span
+                    className="block font-extrabold text-sky-700 uppercase"
+                    style={{ fontSize: 'clamp(10px, 0.82 * var(--pwm-u), 28px)' }}
+                  >
+                    Skor
                   </span>
-                  <span className="block text-xl sm:text-2xl lg:text-3xl font-black text-sky-950 mt-0.5">
-                    {score} <span className="text-xs sm:text-sm text-slate-500">/ {maxScore}</span>
+                  <span
+                    className="block font-black text-sky-950 mt-0.5"
+                    style={{ fontSize: 'clamp(18px, 2 * var(--pwm-u), 72px)' }}
+                  >
+                    {score}{' '}
+                    <span
+                      className="text-slate-400"
+                      style={{ fontSize: 'clamp(11px, 0.95 * var(--pwm-u), 34px)' }}
+                    >
+                      / {maxScore}
+                    </span>
                   </span>
                 </div>
-                <div className="bg-white/92 rounded-2xl p-2 sm:p-2.5 border-2 border-white shadow">
-                  <span className="block text-[10px] sm:text-xs font-extrabold text-emerald-700 uppercase">
-                    Jawaban Benar
+                <div
+                  className="bg-white border-2 border-emerald-100 shadow-sm"
+                  style={{
+                    borderRadius: 'clamp(16px, 1.3 * var(--pwm-u), 44px)',
+                    padding: 'clamp(8px, 0.85 * var(--pwm-u), 30px)',
+                  }}
+                >
+                  <span
+                    className="block font-extrabold text-emerald-700 uppercase"
+                    style={{ fontSize: 'clamp(10px, 0.82 * var(--pwm-u), 28px)' }}
+                  >
+                    Benar
                   </span>
-                  <span className="block text-xl sm:text-2xl lg:text-3xl font-black text-emerald-700 mt-0.5">
+                  <span
+                    className="block font-black text-emerald-700 mt-0.5"
+                    style={{ fontSize: 'clamp(18px, 2 * var(--pwm-u), 72px)' }}
+                  >
                     {correctCount}{' '}
-                    <span className="text-xs sm:text-sm text-slate-500">/ {totalQuestionsInRound}</span>
+                    <span
+                      className="text-slate-400"
+                      style={{ fontSize: 'clamp(11px, 0.95 * var(--pwm-u), 34px)' }}
+                    >
+                      / {totalQuestionsInRound}
+                    </span>
                   </span>
                 </div>
-                <div className="bg-white/92 rounded-2xl p-2 sm:p-2.5 border-2 border-white shadow">
-                  <span className="block text-[10px] sm:text-xs font-extrabold text-amber-700 uppercase">
-                    Hewan Dipelajari
+                <div
+                  className="bg-white border-2 border-amber-100 shadow-sm"
+                  style={{
+                    borderRadius: 'clamp(16px, 1.3 * var(--pwm-u), 44px)',
+                    padding: 'clamp(8px, 0.85 * var(--pwm-u), 30px)',
+                  }}
+                >
+                  <span
+                    className="block font-extrabold text-amber-700 uppercase"
+                    style={{ fontSize: 'clamp(10px, 0.82 * var(--pwm-u), 28px)' }}
+                  >
+                    Hewan
                   </span>
-                  <span className="block text-xl sm:text-2xl lg:text-3xl font-black text-amber-600 mt-0.5">
+                  <span
+                    className="block font-black text-amber-600 mt-0.5"
+                    style={{ fontSize: 'clamp(18px, 2 * var(--pwm-u), 72px)' }}
+                  >
                     {learnedAnimals.length}
                   </span>
                 </div>
               </div>
 
-              <div className="w-full max-w-3xl bg-white/78 rounded-2xl p-2 border-2 border-white overflow-y-auto max-h-24 lg:max-h-28">
+              <div
+                className="w-full bg-white/85 rounded-2xl border-2 border-white overflow-y-auto"
+                style={{
+                  maxWidth: 'min(94%, calc(66 * var(--pwm-u)))',
+                  maxHeight: 'clamp(76px, 9 * var(--pwm-u), 320px)',
+                  padding: 'clamp(6px, 0.65 * var(--pwm-u), 24px)',
+                }}
+              >
                 <div className="flex flex-wrap justify-center gap-2">
                   {learnedAnimals.map((animal) => (
                     <button
                       key={animal.id}
                       type="button"
-                      onClick={() => speakText(animal.word, 'en-US', soundEnabled)}
+                      onClick={() => speakAnimalWord(animal.word, soundEnabled)}
                       title={`Dengarkan: ${animal.word}`}
                       className="flex items-center gap-2 bg-white hover:bg-sky-50 px-2.5 py-1 rounded-xl border border-sky-200 shadow-sm text-left transition-transform active:scale-95 cursor-pointer"
                     >
@@ -912,49 +1363,73 @@ export const PictureWordMatchGame: React.FC = () => {
                         assetKey={animal.assetKey}
                         alt={animal.word}
                         crop={animal.crop}
-                        className="w-8 rounded-lg border"
+                        className="w-[clamp(28px,2.8*var(--pwm-u),96px)] rounded-lg border"
                       />
-                      <div className="leading-tight">
-                        <span className="block text-xs font-black text-sky-950">{animal.word}</span>
-                        <span className="block text-[10px] font-bold text-slate-500">
-                          {animal.translation}
-                        </span>
-                      </div>
+                      <span
+                        className="font-black text-sky-950"
+                        style={{ fontSize: 'clamp(11px, 0.9 * var(--pwm-u), 32px)' }}
+                      >
+                        {animal.word}
+                      </span>
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-4 pt-1">
+              <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 pt-1">
                 <FrameActionButton
                   frameKey={ICON_ASSETS.framePlay}
-                  label="MAIN LAGI"
+                  label="Main Lagi"
+                  showPlayGlyph
                   onClick={() => {
+                    unlockAudioPlayback();
                     playClickSound(soundEnabled);
                     startRound(selectedCategoryId);
                   }}
-                  className="w-44 md:w-48"
-                  textClassName="text-base md:text-lg"
+                  textClassName="text-[clamp(13px,1.25*var(--pwm-u),44px)]"
                 />
                 <FrameActionButton
                   frameKey={ICON_ASSETS.frameNext}
-                  label="KEMBALI KE KATEGORI"
+                  label="Pilih Hewan"
                   onClick={() => {
                     playClickSound(soundEnabled);
                     setScreen('category');
                   }}
-                  className="w-56 md:w-64"
-                  textClassName="text-xs md:text-sm"
+                  textClassName="text-[clamp(13px,1.2*var(--pwm-u),42px)]"
                 />
                 <button
                   type="button"
-                  onClick={() => {
-                    playClickSound(soundEnabled);
-                    executeExit('menu');
+                  data-testid="pwm-btn-next-student"
+                  onClick={handleNextStudentQueue}
+                  aria-label="Siswa Berikutnya"
+                  className="relative flex items-center justify-center cursor-pointer transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none"
+                  style={{
+                    width: 'clamp(204px, 20 * var(--pwm-u), 690px)',
+                    height: 'clamp(62px, 6.2 * var(--pwm-u), 216px)',
                   }}
-                  className="px-5 py-3 rounded-full bg-white/95 hover:bg-white border-2 border-white text-sky-950 font-black text-xs md:text-sm shadow-md active:scale-95 cursor-pointer"
                 >
-                  KEMBALI KE MENU GAME
+                  {getAssetUrl(ICON_ASSETS.textboxBlue) ? (
+                    <img
+                      src={getAssetUrl(ICON_ASSETS.textboxBlue)}
+                      alt=""
+                      aria-hidden="true"
+                      draggable={false}
+                      className="w-full h-full object-contain drop-shadow-md"
+                    />
+                  ) : (
+                    <span className="w-full h-full rounded-full bg-amber-300 border-2 border-white" />
+                  )}
+                  <span
+                    className="pointer-events-none absolute inset-x-0 flex -translate-y-1/2 items-center justify-center gap-1.5 font-kid-display font-bold text-white px-5"
+                    style={{
+                      top: '48.5%',
+                      fontSize: 'clamp(11px, 0.98 * var(--pwm-u), 34px)',
+                      textShadow: '0 2px 0 rgba(15, 23, 42, 0.65)',
+                    }}
+                  >
+                    <Users className="w-[1.1em] h-[1.1em] shrink-0" />
+                    <span>Siswa Berikutnya</span>
+                  </span>
                 </button>
               </div>
             </div>
@@ -963,28 +1438,36 @@ export const PictureWordMatchGame: React.FC = () => {
 
         {/* Bottom Status Bar */}
         <footer className="relative z-20 flex items-center justify-between gap-4 shrink-0">
-          <div className="pwm-status-pill px-5 py-1.5 rounded-full font-black text-sm md:text-base tracking-wide">
+          <div className="pwm-status-pill rounded-full font-black tracking-wide">
             Skor: {score}
           </div>
 
-          <div className="hidden sm:flex items-center gap-1.5 bg-white/85 px-3.5 py-1 rounded-full border-2 border-white text-sky-950 font-extrabold text-xs shadow">
-            {screen === 'playing' ? (
+          <div
+            className="hidden sm:flex items-center gap-2 bg-white/92 rounded-full border-2 border-white text-sky-950 font-extrabold shadow"
+            style={{
+              padding: 'clamp(4px, 0.42 * var(--pwm-u), 16px) clamp(14px, 1.3 * var(--pwm-u), 46px)',
+              fontSize: 'clamp(11px, 0.95 * var(--pwm-u), 34px)',
+            }}
+          >
+            {selectedStudent && (
               <>
-                <span>Kategori: {selectedCategory.name}</span>
+                <span className="text-sky-700 font-black">{selectedStudent.name}</span>
                 <span>&bull;</span>
-                <span>Benar: {correctCount}</span>
               </>
+            )}
+            {screen === 'playing' ? (
+              <span>{selectedCategory.name}</span>
             ) : (
-              <span>TIRTANUSA TK &bull; Picture Word Match</span>
+              <span>Picture Word Match</span>
             )}
           </div>
 
-          <div className="pwm-status-pill px-5 py-1.5 rounded-full font-black text-sm md:text-base tracking-wide">
+          <div className="pwm-status-pill rounded-full font-black tracking-wide">
             {screen === 'playing'
               ? `Soal: ${currentIndex + 1} / ${questions.length}`
               : screen === 'result'
-                ? `Selesai: ${correctCount} / ${totalQuestionsInRound}`
-                : `Total Hewan: ${ANIMALS_DATA.length}`}
+                ? `${correctCount} / ${totalQuestionsInRound} Benar`
+                : `30 Hewan`}
           </div>
         </footer>
 
@@ -1070,12 +1553,12 @@ export const PictureWordMatchGame: React.FC = () => {
 
                 <label className="flex items-center justify-between bg-white rounded-2xl p-3 border-2 border-sky-100 cursor-pointer">
                   <span className="font-bold text-sky-950 text-sm md:text-base">
-                    Ucapkan Kata Otomatis
+                    Putar Suara Hewan Otomatis
                   </span>
                   <input
                     type="checkbox"
-                    checked={autoSpeakWord}
-                    onChange={(e) => setAutoSpeakWord(e.target.checked)}
+                    checked={autoPlayAnimalSound}
+                    onChange={(e) => setAutoPlayAnimalSound(e.target.checked)}
                     className="w-5 h-5 accent-sky-600"
                   />
                 </label>

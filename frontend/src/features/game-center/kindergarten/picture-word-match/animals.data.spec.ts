@@ -3,9 +3,15 @@ import { hasAsset } from '@/utils/asset.util';
 import {
   ANIMAL_CATEGORIES,
   ANIMALS_DATA,
+  DECORATION_ASSETS,
   GAME_BACKGROUNDS,
   ICON_ASSETS,
+  STUDENT_AVATAR_ASSETS,
   buildQuestionsForCategory,
+  findAnimalByWord,
+  getExpectedAnimalSoundFilename,
+  resolveAnimalSoundUrl,
+  resolveStudentAvatarAssetKey,
 } from './animals.data';
 
 describe('Picture Word Match - Animals World Data & Assets', () => {
@@ -44,6 +50,19 @@ describe('Picture Word Match - Animals World Data & Assets', () => {
     for (const iconPath of Object.values(ICON_ASSETS)) {
       expect(hasAsset(iconPath)).toBe(true);
     }
+
+    for (const decoPath of Object.values(DECORATION_ASSETS)) {
+      expect(hasAsset(decoPath)).toBe(true);
+    }
+
+    for (const avatarPath of Object.values(STUDENT_AVATAR_ASSETS)) {
+      expect(hasAsset(avatarPath)).toBe(true);
+    }
+
+    expect(resolveStudentAvatarAssetKey('Aisyah Putri', 'stu-02')).toMatch(/characters\/people\/anak-/);
+    expect(resolveStudentAvatarAssetKey('Aditya Pratama', 'stu-01')).toBe(
+      STUDENT_AVATAR_ASSETS.boyShortHair,
+    );
   });
 
   it('generates non-repeating randomized questions with 3 unique English options', () => {
@@ -69,7 +88,24 @@ describe('Picture Word Match - Animals World Data & Assets', () => {
         expect(q.options).toHaveLength(3);
         expect(new Set(q.options).size).toBe(3);
         expect(q.options).toContain(q.animal.word);
+        for (const optionWord of q.options) {
+          expect(findAnimalByWord(optionWord)?.word).toBe(optionWord);
+        }
       }
     }
+  });
+
+  it('resolves unique verified local animal audio assets for all 30 animals', () => {
+    const resolvedUrls = new Set<string>();
+    for (const animal of ANIMALS_DATA) {
+      const matched = findAnimalByWord(animal.word.toLowerCase());
+      expect(matched?.id).toBe(animal.id);
+      expect(getExpectedAnimalSoundFilename(animal)).toMatch(/^\d{2}_[a-z]+\.wav$/);
+
+      const audioUrl = resolveAnimalSoundUrl(animal);
+      expect(audioUrl).toBeTruthy();
+      resolvedUrls.add(audioUrl as string);
+    }
+    expect(resolvedUrls.size).toBe(30);
   });
 });
