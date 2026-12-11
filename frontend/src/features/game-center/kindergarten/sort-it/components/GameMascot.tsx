@@ -24,10 +24,10 @@ export const GameMascot: React.FC<GameMascotProps> = ({
 
   const sizeClass =
     size === 'sm'
-      ? 'h-24 w-24 sm:h-28 sm:w-28 xl:h-32 xl:w-32'
+      ? 'h-22 w-22 sm:h-28 sm:w-28 xl:h-32 xl:w-32'
       : size === 'lg'
-        ? 'h-40 w-40 sm:h-48 sm:w-48'
-        : 'h-30 w-30 sm:h-34 sm:w-34 xl:h-38 xl:w-38'
+        ? 'h-30 w-30 sm:h-48 sm:w-48'
+        : 'h-26 w-26 sm:h-34 sm:w-34 xl:h-38 xl:w-38'
 
   // 5 gaya selebrasi ceria (selalu menghadap depan):
   // 0 = Lompat tinggi, 1 = Putar 360° tampak depan, 2 = Condong kanan-kiri + lompat,
@@ -284,7 +284,7 @@ export const GameMascot: React.FC<GameMascotProps> = ({
   )
 
   return (
-    <div className="flex min-w-0 items-center gap-3 pt-2.5 sm:gap-4 sm:pt-3">
+    <div className="flex max-w-full min-w-0 items-center gap-2.5 pt-2 sm:gap-4 sm:pt-3">
       <button
         type="button"
         className={`bimo-3d-viewport relative shrink-0 cursor-pointer rounded-full focus:outline-none active:scale-95 ${sizeClass}`}
@@ -305,7 +305,7 @@ export const GameMascot: React.FC<GameMascotProps> = ({
       {showBubble && message && (
         <div
           key={message}
-          className="animate-speech-pop ocean-panel relative min-w-0 max-w-xl rounded-[24px] px-4 py-2 sm:px-5 sm:py-2.5"
+          className="animate-speech-pop ocean-panel relative min-w-0 max-w-xl rounded-[24px] px-3.5 py-2 sm:px-5 sm:py-2.5"
         >
           <div className="flex items-center gap-2.5 sm:gap-3">
             <p

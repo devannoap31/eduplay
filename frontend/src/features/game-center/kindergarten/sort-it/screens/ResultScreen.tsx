@@ -19,7 +19,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
   onSpeak,
 }) => {
   return (
-    <section className="animate-screen-enter ifp-compact-y relative z-30 mx-auto flex h-full w-full max-w-4xl flex-col items-center justify-center px-4 pb-4 sm:px-8">
+    <section className="animate-screen-enter ifp-compact-y relative z-30 mx-auto flex min-h-full w-full max-w-4xl flex-col items-center justify-start px-3 pt-2 pb-20 sm:px-8 sm:pb-24 md:h-full md:justify-center md:pt-0 md:pb-4">
       <div className="animate-speech-pop ocean-panel flex w-full flex-col items-center rounded-[32px] p-4 text-center sm:p-6">
         <div className="mb-2 inline-flex items-center gap-2 rounded-full border-2 border-white bg-emerald-500 px-4 py-1 text-xs font-black text-white shadow-sm sm:text-sm">
           <svg viewBox="0 0 24 24" className="h-4 w-4 fill-amber-300" aria-hidden="true">

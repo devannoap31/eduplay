@@ -177,10 +177,10 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
   }
 
   return (
-    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex h-full w-full max-w-5xl flex-col justify-between px-4 pt-1 pb-3 sm:px-8 sm:pb-4 2xl:max-w-[1200px]">
-      <div className="flex flex-col items-center gap-3">
+    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col justify-between px-3 pt-1 pb-20 sm:px-8 sm:pb-24 md:h-full md:pb-4 2xl:max-w-[1200px]">
+      <div className="flex flex-col items-center gap-2.5 sm:gap-3">
         <div
-          className="ocean-card flex items-center gap-3 rounded-full px-5 py-2"
+          className="ocean-card flex items-center gap-1.5 rounded-full px-3 py-1.5 sm:gap-3 sm:px-5 sm:py-2"
           aria-label="Urutan pengenalan 4 warna"
         >
           {COLOR_LEARNING_CHALLENGES.map((item, idx) => (
@@ -210,7 +210,7 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
                 )}
               </button>
               {idx < COLOR_LEARNING_CHALLENGES.length - 1 && (
-                <span className="h-1 w-5 rounded-full bg-white/75" aria-hidden="true" />
+                <span className="h-1 w-3 rounded-full bg-white/75 sm:w-5" aria-hidden="true" />
               )}
             </React.Fragment>
           ))}
@@ -237,7 +237,7 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
             style={{ backgroundColor: currentChallenge.accentHex }}
           />
           <h2
-            className="text-xl font-black tracking-wide uppercase drop-shadow-[0_2px_0_rgba(255,255,255,0.9)] sm:text-2xl xl:text-3xl"
+            className="text-lg font-black tracking-wide uppercase drop-shadow-[0_2px_0_rgba(255,255,255,0.9)] sm:text-2xl xl:text-3xl"
             style={{ color: currentChallenge.accentHex }}
           >
             CARI WARNA {currentChallenge.targetLabel}!
@@ -256,7 +256,7 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
           />
         )}
 
-        <div className="grid grid-cols-2 gap-5 sm:grid-cols-4 sm:gap-8">
+        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 sm:gap-8">
           {shuffledChoices.map((choice, idx) => {
             const isTarget = choice.color === currentChallenge.targetColor
             return (
@@ -292,14 +292,14 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
                 )}
 
                 <div
-                  className={`animate-object-float object-bubble flex h-26 w-26 items-center justify-center rounded-full p-2.5 transition-all sm:h-32 sm:w-32 sm:p-3.5 xl:h-36 xl:w-36 ${
+                  className={`animate-object-float object-bubble flex h-24 w-24 items-center justify-center rounded-full p-2 transition-all sm:h-32 sm:w-32 sm:p-3.5 xl:h-36 xl:w-36 ${
                     isAnsweredCorrect && isTarget
                       ? 'ring-8 ring-emerald-300 shadow-2xl'
                       : 'hover:scale-105 active:scale-95'
                   }`}
                   style={{ animationDelay: `${idx * 0.35}s` }}
                 >
-                  <div className="h-18 w-18 sm:h-22 sm:w-22 xl:h-26 xl:w-26">
+                  <div className="h-17 w-17 sm:h-22 sm:w-22 xl:h-26 xl:w-26">
                     <ObjectIllustration variant={choice.variant} color={choice.color} />
                   </div>
                 </div>

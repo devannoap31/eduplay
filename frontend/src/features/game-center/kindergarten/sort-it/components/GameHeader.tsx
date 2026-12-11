@@ -30,12 +30,12 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
     gameState === 'retry'
 
   return (
-    <header className="relative z-30 flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-2">
+    <header className="relative z-30 flex flex-wrap items-center justify-between gap-1.5 px-3 py-1.5 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-2">
       {/* Kiri: Identitas Game */}
-      <div className="flex items-center gap-2.5">
+      <div className="flex max-w-full items-center gap-2.5">
         <button
           type="button"
-          className="ocean-card flex min-h-[46px] min-w-[185px] cursor-pointer items-center gap-3 rounded-full px-5 py-1.5 transition hover:scale-[1.03] active:scale-95 sm:min-h-[50px] sm:min-w-[210px] sm:px-6 xl:min-h-[54px] xl:min-w-[230px] xl:px-7"
+          className="ocean-card flex min-h-[44px] min-w-0 max-w-full cursor-pointer items-center gap-2.5 rounded-full px-3.5 py-1.5 transition hover:scale-[1.03] active:scale-95 sm:min-h-[50px] sm:min-w-[210px] sm:gap-3 sm:px-6 xl:min-h-[54px] xl:min-w-[230px] xl:px-7"
           onClick={gameState === 'welcome' && onExitGame ? onExitGame : onBackHome}
         >
           <span
@@ -54,9 +54,9 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
       </div>
 
       {/* Kanan: Progres Mutiara & Lencana Babak Aktif */}
-      <div className="flex items-center gap-2">
+      <div className="flex max-w-full items-center gap-2">
         {isInGameplay ? (
-          <div className="ocean-card flex min-h-[46px] items-center gap-2.5 rounded-full px-3.5 py-1.5 sm:min-h-[50px] sm:px-4 xl:min-h-[54px] xl:px-5">
+          <div className="ocean-card flex min-h-[44px] max-w-full flex-wrap items-center justify-center gap-1.5 rounded-full px-3 py-1.5 sm:min-h-[50px] sm:flex-nowrap sm:gap-2.5 sm:px-4 xl:min-h-[54px] xl:px-5">
             {levelBadge && (
               <span className="rounded-full border-2 border-white bg-sky-500 px-2.5 py-0.5 text-xs font-black text-white shadow-xs sm:text-sm">
                 {levelBadge}
@@ -96,16 +96,16 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             )}
           </div>
         ) : (
-          <div className="ocean-card flex min-h-[46px] items-center gap-2 rounded-full px-3.5 py-1.5 sm:min-h-[50px] sm:px-4 xl:min-h-[54px] xl:px-5">
+          <div className="ocean-card flex min-h-[44px] max-w-full items-center gap-2 rounded-full px-3 py-1.5 sm:min-h-[50px] sm:px-4 xl:min-h-[54px] xl:px-5">
             <span
-              className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-amber-400 shadow-xs sm:h-8 sm:w-8"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-white bg-amber-400 shadow-xs sm:h-8 sm:w-8"
               aria-hidden="true"
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white">
                 <path d="M12 2l2.4 6.2L21 9.4l-5 4.2 1.5 6.4L12 16.6 6.5 20l1.5-6.4-5-4.2 6.6-1.2L12 2z" />
               </svg>
             </span>
-            <span className="text-sm font-black text-sky-950 sm:text-base xl:text-lg">
+            <span className="max-w-[165px] truncate text-xs font-black text-sky-950 sm:max-w-none sm:text-base xl:text-lg">
               {gameState === 'completed'
                 ? `Misi Selesai • ${levelTitle}`
                 : levelBadge
