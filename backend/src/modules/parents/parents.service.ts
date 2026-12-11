@@ -204,7 +204,7 @@ export class ParentsService {
       throw new ForbiddenException('Anda tidak memiliki akses ke data anak ini');
     }
 
-    const [scores, learningProgress] = await Promise.all([
+    const [scores, learningProgress, observations] = await Promise.all([
       this.prisma.gameScore.findMany({
         where: { studentId },
         include: {
@@ -228,6 +228,11 @@ export class ParentsService {
         },
         orderBy: { lastStudied: 'desc' },
       }),
+      this.prisma.studentObservation.findMany({
+        where: { studentId, isShared: true },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      }),
     ]);
 
     return {
@@ -240,6 +245,7 @@ export class ParentsService {
       },
       recentGameScores: scores,
       learningProgress,
+      observations,
     };
   }
 }

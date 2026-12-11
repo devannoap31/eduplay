@@ -14,6 +14,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { TenantGuard } from '../../common/guards/tenant.guard.js';
 import {
+  CreateSchoolAdminDto,
   CreateSchoolDto,
   UpdateSchoolDto,
   UpdateSchoolStatusDto,
@@ -62,5 +63,15 @@ export class SchoolsController {
     @CurrentUser() user: CurrentUserData,
   ) {
     return this.schoolsService.updateStatus(id, dto.status, user.id);
+  }
+
+  @Post(':schoolId/admins')
+  @Roles(RoleType.ROOT)
+  createAdmin(
+    @Param('schoolId') schoolId: string,
+    @Body() dto: CreateSchoolAdminDto,
+    @CurrentUser() user: CurrentUserData,
+  ) {
+    return this.schoolsService.createSchoolAdmin(schoolId, dto, user.id);
   }
 }

@@ -5,8 +5,13 @@ import {
 } from '@nestjs/common';
 import { ActiveStatus, EducationStage, RoleType } from '@prisma/client';
 import { CurrentUserData } from '../../common/decorators/current-user.decorator.js';
+import { hashPassword } from '../../common/utils/crypto.util.js';
 import { PrismaService } from '../../database/prisma.service.js';
-import { CreateSchoolDto, UpdateSchoolDto } from './dto/schools.dto.js';
+import {
+  CreateSchoolAdminDto,
+  CreateSchoolDto,
+  UpdateSchoolDto,
+} from './dto/schools.dto.js';
 
 const DEFAULT_SCHOOL_MODULES = ['M04', 'M05', 'M07', 'M08', 'M09', 'M10', 'M11', 'M12'];
 
@@ -138,5 +143,71 @@ export class SchoolsService {
     });
 
     return updated;
+  }
+
+  async createSchoolAdmin(
+    schoolId: string,
+    dto: CreateSchoolAdminDto,
+    actorId: string,
+  ) {
+    await this.findOne(schoolId);
+
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+    if (existingUser) {
+      throw new ConflictException(`Email "${dto.email}" sudah terdaftar`);
+    }
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const adminRole = await tx.role.findUniqueOrThrow({
+        where: { name: RoleType.SCHOOL_ADMIN },
+      });
+
+      const user = await tx.user.create({
+        data: {
+          email: dto.email,
+          passwordHash: hashPassword(dto.password),
+          fullName: dto.fullName,
+          status: ActiveStatus.ACTIVE,
+        },
+      });
+
+      await tx.userRole.create({
+        data: {
+          userId: user.id,
+          roleId: adminRole.id,
+        },
+      });
+
+      await tx.schoolMembership.create({
+        data: {
+          userId: user.id,
+          schoolId,
+          roleType: RoleType.SCHOOL_ADMIN,
+          status: ActiveStatus.ACTIVE,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          schoolId,
+          actorId,
+          action: 'SCHOOL_ADMIN_CREATED',
+          target: user.id,
+          metadata: { email: user.email, fullName: user.fullName },
+        },
+      });
+
+      return {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        schoolId,
+        role: RoleType.SCHOOL_ADMIN,
+      };
+    });
+
+    return created;
   }
 }

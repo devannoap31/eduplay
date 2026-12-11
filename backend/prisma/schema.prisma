@@ -137,6 +137,10 @@ model School {
   gameSessions     GameSession[]
   kioskTokens      KioskAccessToken[]
   auditLogs        AuditLog[]
+  quizzes          Quiz[]
+  assignments      Assignment[]
+  observations     StudentObservation[]
+  mediaAssets      MediaAsset[]
 
   @@index([stage])
   @@index([status])
@@ -177,8 +181,10 @@ model Teacher {
 
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   school   School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  classes  Class[]  @relation("HomeroomTeacher")
-  materials LearningMaterial[]
+  classes      Class[]  @relation("HomeroomTeacher")
+  materials    LearningMaterial[]
+  quizzes      Quiz[]
+  observations StudentObservation[]
 
   @@index([schoolId])
   @@map("teachers")
@@ -210,6 +216,8 @@ model Student {
   gameParticipants  GameParticipant[]
   gameScores        GameScore[]
   progressRecords   LearningProgress[]
+  quizAttempts      QuizAttempt[]
+  observations      StudentObservation[]
 
   @@index([schoolId])
   @@index([classId])
@@ -267,6 +275,7 @@ model Class {
   students    Student[]
   sessions    GameSession[]
   kioskTokens KioskAccessToken[]
+  assignments Assignment[]
 
   @@index([schoolId])
   @@map("classes")
@@ -286,6 +295,7 @@ model Subject {
   school    School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   materials LearningMaterial[]
   games     Game[]
+  quizzes   Quiz[]
 
   @@unique([schoolId, code])
   @@index([schoolId])
@@ -567,4 +577,122 @@ model AuditLog {
   @@index([schoolId])
   @@index([actorId])
   @@map("audit_logs")
+}
+
+// ==========================================
+// 8. ASSESSMENT, ASSIGNMENTS & OBSERVATIONS (M09 & M10)
+// ==========================================
+
+model Quiz {
+  id          String       @id @default(uuid())
+  schoolId    String       @map("school_id")
+  subjectId   String?      @map("subject_id")
+  teacherId   String?      @map("teacher_id")
+  title       String
+  description String?      @db.Text
+  status      ActiveStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  school      School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  subject     Subject?       @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  teacher     Teacher?       @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  questions   QuizQuestion[]
+  attempts    QuizAttempt[]
+  assignments Assignment[]
+
+  @@index([schoolId])
+  @@index([subjectId])
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id           String   @id @default(uuid())
+  quizId       String   @map("quiz_id")
+  prompt       String   @db.Text
+  options      Json     // string[]
+  correctIndex Int      @map("correct_index")
+  orderIndex   Int      @default(0) @map("order_index")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId])
+  @@map("quiz_questions")
+}
+
+model QuizAttempt {
+  id             String   @id @default(uuid())
+  quizId         String   @map("quiz_id")
+  studentId      String   @map("student_id")
+  score          Int      @default(0)
+  totalQuestions Int      @map("total_questions")
+  correctCount   Int      @map("correct_count")
+  answers        Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  quiz    Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([quizId])
+  @@index([studentId])
+  @@map("quiz_attempts")
+}
+
+model Assignment {
+  id        String    @id @default(uuid())
+  schoolId  String    @map("school_id")
+  classId   String    @map("class_id")
+  quizId    String    @map("quiz_id")
+  title     String
+  dueAt     DateTime? @map("due_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  class  Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+  quiz   Quiz   @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId])
+  @@index([classId])
+  @@map("assignments")
+}
+
+model StudentObservation {
+  id          String   @id @default(uuid())
+  schoolId    String   @map("school_id")
+  studentId   String   @map("student_id")
+  teacherId   String?  @map("teacher_id")
+  category    String   @default("Umum")
+  note        String   @db.Text
+  isShared    Boolean  @default(true) @map("is_shared")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  school  School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  teacher Teacher? @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId])
+  @@index([studentId])
+  @@map("student_observations")
+}
+
+// ==========================================
+// 9. MEDIA ASSETS (M05)
+// ==========================================
+
+model MediaAsset {
+  id           String   @id @default(uuid())
+  schoolId     String   @map("school_id")
+  uploadedBy   String?  @map("uploaded_by")
+  originalName String   @map("original_name")
+  mimeType     String   @map("mime_type")
+  sizeBytes    Int      @map("size_bytes")
+  storageKey   String   @map("storage_key")
+  publicUrl    String   @map("public_url")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId])
+  @@map("media_assets")
 }

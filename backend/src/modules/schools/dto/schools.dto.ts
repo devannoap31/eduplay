@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  MinLength,
 } from 'class-validator';
 import { ActiveStatus, EducationStage } from '@prisma/client';
 
@@ -60,4 +61,17 @@ export class UpdateSchoolDto {
 export class UpdateSchoolStatusDto {
   @IsEnum(ActiveStatus)
   status!: ActiveStatus;
+}
+
+export class CreateSchoolAdminDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Nama lengkap admin wajib diisi' })
+  fullName!: string;
+
+  @IsEmail({}, { message: 'Format email admin tidak valid' })
+  email!: string;
+
+  @IsString()
+  @MinLength(6, { message: 'Password minimal 6 karakter' })
+  password!: string;
 }

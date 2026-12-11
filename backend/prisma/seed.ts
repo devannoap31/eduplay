@@ -154,8 +154,9 @@ async function main() {
   const existingClass = await prisma.class.findFirst({
     where: { schoolId: school.id, name: 'TK B Melati' },
   });
-  if (!existingClass) {
-    await prisma.class.create({
+  const tkClass =
+    existingClass ??
+    (await prisma.class.create({
       data: {
         schoolId: school.id,
         teacherId: teacherProfile.id,
@@ -164,6 +165,29 @@ async function main() {
         academicYear: '2026/2027',
         status: ActiveStatus.ACTIVE,
       },
+    }));
+
+  const studentCount = await prisma.student.count({
+    where: { schoolId: school.id, classId: tkClass.id },
+  });
+  if (studentCount === 0) {
+    const sampleStudents = [
+      { fullName: 'Aisyah Putri', nickname: 'Aisyah', studentNumber: '01', gender: 'P' },
+      { fullName: 'Bima Saputra', nickname: 'Bima', studentNumber: '02', gender: 'L' },
+      { fullName: 'Citra Maharani', nickname: 'Citra', studentNumber: '03', gender: 'P' },
+      { fullName: 'Daffa Akbar', nickname: 'Daffa', studentNumber: '04', gender: 'L' },
+      { fullName: 'Fajar Nugraha', nickname: 'Fajar', studentNumber: '05', gender: 'L' },
+    ];
+    await prisma.student.createMany({
+      data: sampleStudents.map((s) => ({
+        schoolId: school.id,
+        classId: tkClass.id,
+        fullName: s.fullName,
+        nickname: s.nickname,
+        studentNumber: s.studentNumber,
+        gender: s.gender,
+        status: ActiveStatus.ACTIVE,
+      })),
     });
   }
 
@@ -262,7 +286,66 @@ async function main() {
     });
   }
 
-  console.log('Seed TIRTANUSA selesai: roles, Root, TK Al Kautsar, guru, kelas, 3 mapel, dan 7 game awal siap.');
+  const mathSubject = await prisma.subject.findUnique({
+    where: { schoolId_code: { schoolId: school.id, code: 'MAT-TK' } },
+  });
+
+  if (mathSubject) {
+    const materialCount = await prisma.learningMaterial.count({
+      where: { subjectId: mathSubject.id },
+    });
+    if (materialCount === 0) {
+      await prisma.learningMaterial.create({
+        data: {
+          subjectId: mathSubject.id,
+          teacherId: teacherProfile.id,
+          title: 'Mengenal Angka 1–10',
+          description: 'Pengenalan angka dasar bersama gambar buah dan benda laut.',
+          status: ActiveStatus.ACTIVE,
+        },
+      });
+    }
+  }
+
+  const quizCount = await prisma.quiz.count({
+    where: { schoolId: school.id },
+  });
+  if (quizCount === 0) {
+    await prisma.quiz.create({
+      data: {
+        schoolId: school.id,
+        subjectId: mathSubject?.id,
+        teacherId: teacherProfile.id,
+        title: 'Kuis Berhitung Ceria',
+        description: 'Latihan penjumlahan dan pengurangan sederhana 1-10.',
+        status: ActiveStatus.ACTIVE,
+        questions: {
+          create: [
+            {
+              prompt: 'Berapakah hasil dari 2 + 3?',
+              options: ['4', '5', '6', '7'],
+              correctIndex: 1,
+              orderIndex: 0,
+            },
+            {
+              prompt: 'Berapakah hasil dari 8 - 3?',
+              options: ['5', '4', '6', '3'],
+              correctIndex: 0,
+              orderIndex: 1,
+            },
+            {
+              prompt: 'Ada 4 ikan lalu datang 2 ikan lagi. Berapa jumlah ikan sekarang?',
+              options: ['5', '7', '6', '8'],
+              correctIndex: 2,
+              orderIndex: 2,
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  console.log('Seed TIRTANUSA selesai: roles, Root, TK Al Kautsar, guru, kelas, siswa contoh, 3 mapel, materi, kuis, dan 7 game awal siap.');
 }
 
 main()
