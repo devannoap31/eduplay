@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { getAssetUrl, getAudioAssetUrl, getBackgroundAssetUrl } from '@/utils/asset.util';
 import { useAuthStore } from '../authentication/auth.store';
 import { useGameAudioSettings } from '../game-center/audio-settings.store';
+import { acquireThemeBgm, type ThemeBgmHandle } from '../game-center/bgm.util';
 import { LandingExitModal, LandingSettingsModal } from './components/LandingModals';
 import { scheduleSplashBubbleSfx } from './utils/bubbleSfx';
 import './landing.css';
@@ -143,7 +144,7 @@ export const LandingPage: React.FC = () => {
   const [isExitOpen, setIsExitOpen] = useState(false);
 
   const signPostRef = useRef<HTMLDivElement | null>(null);
-  const bgmRef = useRef<HTMLAudioElement | null>(null);
+  const bgmRef = useRef<ThemeBgmHandle | null>(null);
 
   // Preload aset landing agar transisi antar scene mulus tanpa jeda
   useEffect(() => {
@@ -187,57 +188,29 @@ export const LandingPage: React.FC = () => {
     };
   }, [phase]);
 
-  // Putar musik tema TIRTANUSA dengan sinkronisasi volume & autoplay fallback
+  // Putar musik tema TIRTANUSA dengan singleton controller agar tidak pernah ganda
   useEffect(() => {
-    if (!LANDING_ASSETS.themeSong) return undefined;
     const initial = useGameAudioSettings.getState();
-    const audio = new Audio(LANDING_ASSETS.themeSong);
-    audio.loop = true;
-    audio.preload = 'auto';
-    audio.volume = initial.volume;
-    audio.muted = initial.muted || initial.volume <= 0;
-    bgmRef.current = audio;
-
-    let started = false;
-    const tryPlay = () => {
-      if (started) return;
-      audio
-        .play()
-        .then(() => {
-          started = true;
-        })
-        .catch(() => {
-          // Menunggu interaksi sentuh/klik pertama di browser IFP
-        });
-    };
-
-    tryPlay();
-    window.addEventListener('pointerdown', tryPlay, { once: true });
-    window.addEventListener('keydown', tryPlay, { once: true });
+    const handle = acquireThemeBgm(LANDING_ASSETS.themeSong, initial);
+    bgmRef.current = handle;
 
     return () => {
-      window.removeEventListener('pointerdown', tryPlay);
-      window.removeEventListener('keydown', tryPlay);
-      audio.pause();
-      audio.currentTime = 0;
-      audio.src = '';
-      bgmRef.current = null;
+      handle.release();
+      if (bgmRef.current === handle) {
+        bgmRef.current = null;
+      }
     };
   }, []);
 
   useEffect(() => {
-    const audio = bgmRef.current;
-    if (!audio) return;
-    audio.volume = volume;
-    audio.muted = muted || volume <= 0;
+    bgmRef.current?.syncSettings(volume, muted);
   }, [volume, muted]);
 
   const handleToggleSound = () => {
     const wasOff = isSoundOff;
     toggleMuted();
-    const audio = bgmRef.current;
-    if (wasOff && audio && audio.paused) {
-      audio.play().catch(() => {});
+    if (wasOff) {
+      bgmRef.current?.forcePlay();
     }
   };
 

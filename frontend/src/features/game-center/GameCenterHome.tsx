@@ -7,6 +7,7 @@ import { KindergartenCardArt } from './components/KindergartenCardArt';
 import { getAllRegisteredGames } from './game.registry';
 import { useGameSession } from './session-manager/useGameSession';
 import { captureKioskTokenFromUrl } from '../../services/kiosk.service';
+import { acquireThemeBgm, type ThemeBgmHandle } from './bgm.util';
 
 const OCEAN_THEME_ASSETS = {
   backdrop: getAssetUrl('backgrounds/games/bg-2.webp'),
@@ -89,7 +90,7 @@ export const GameCenterHome: React.FC = () => {
   const { initSession } = useGameSession();
   const decorRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
-  const bgmRef = useRef<HTMLAudioElement | null>(null);
+  const bgmRef = useRef<ThemeBgmHandle | null>(null);
 
   const isMuted = useGameAudioSettings((s) => s.muted);
   const volume = useGameAudioSettings((s) => s.volume);
@@ -102,66 +103,31 @@ export const GameCenterHome: React.FC = () => {
     captureKioskTokenFromUrl();
   }, []);
 
-  // Play TIRTANUSA theme song cleanly on /game-center with browser autoplay fallback
+  // Play TIRTANUSA theme song cleanly on /game-center (singleton prevents overlapping audio)
   useEffect(() => {
-    if (!OCEAN_THEME_ASSETS.themeSong) return;
-
     const initial = useGameAudioSettings.getState();
-    const audio = new Audio(OCEAN_THEME_ASSETS.themeSong);
-    audio.loop = true;
-    audio.preload = 'auto';
-    audio.volume = initial.volume;
-    audio.muted = initial.muted || initial.volume <= 0;
-    bgmRef.current = audio;
-
-    let unlocked = false;
-    const tryPlay = () => {
-      if (unlocked) return;
-      audio
-        .play()
-        .then(() => {
-          unlocked = true;
-        })
-        .catch(() => {
-          // Will unlock on first pointer or keyboard gesture
-        });
-    };
-
-    tryPlay();
-
-    const onFirstGesture = () => {
-      tryPlay();
-    };
-
-    window.addEventListener('pointerdown', onFirstGesture, { once: true });
-    window.addEventListener('keydown', onFirstGesture, { once: true });
+    const handle = acquireThemeBgm(OCEAN_THEME_ASSETS.themeSong, initial);
+    bgmRef.current = handle;
 
     return () => {
-      window.removeEventListener('pointerdown', onFirstGesture);
-      window.removeEventListener('keydown', onFirstGesture);
-      audio.pause();
-      audio.currentTime = 0;
-      audio.src = '';
-      bgmRef.current = null;
+      handle.release();
+      if (bgmRef.current === handle) {
+        bgmRef.current = null;
+      }
     };
   }, []);
 
   // Sync mute & volume slider dynamically
   useEffect(() => {
-    const audio = bgmRef.current;
-    if (!audio) return;
-    audio.muted = isMuted || volume === 0;
-    audio.volume = volume;
+    bgmRef.current?.syncSettings(volume, isMuted);
   }, [isMuted, volume]);
 
   const handleToggleSound = () => {
     const wasMuted = isMuted || volume === 0;
     toggleMuted();
 
-    const audio = bgmRef.current;
-    if (audio && wasMuted) {
-      audio.muted = false;
-      void audio.play().catch(() => {});
+    if (wasMuted) {
+      bgmRef.current?.forcePlay();
     }
   };
 
@@ -390,10 +356,8 @@ export const GameCenterHome: React.FC = () => {
                     onChange={(e) => {
                       const nextVol = Number(e.target.value) / 100;
                       setVolume(nextVol);
-                      const audio = bgmRef.current;
-                      if (audio && nextVol > 0) {
-                        audio.muted = false;
-                        void audio.play().catch(() => {});
+                      if (nextVol > 0) {
+                        bgmRef.current?.forcePlay();
                       }
                     }}
                     className="h-3 w-full cursor-pointer accent-amber-500"

@@ -31,6 +31,12 @@ interface ChildProgress {
       game?: { title: string; category: string };
     };
   }>;
+  observations?: Array<{
+    id: string;
+    category: string;
+    note: string;
+    createdAt: string;
+  }>;
 }
 
 export const ParentPortalPage: React.FC = () => {
@@ -221,6 +227,22 @@ export const ParentPortalPage: React.FC = () => {
                 ))}
               </div>
             )}
+          </Card>
+        )}
+
+        {progress?.observations && progress.observations.length > 0 && (
+          <Card className="p-5 space-y-3">
+            <h2 className="font-bold text-slate-900">Catatan Observasi Guru</h2>
+            <div className="space-y-2">
+              {progress.observations.map((obs) => (
+                <div key={obs.id} className="p-3 rounded-2xl bg-amber-50 border border-amber-100">
+                  <p className="text-xs font-bold text-amber-700">
+                    {obs.category} &bull; {new Date(obs.createdAt).toLocaleDateString('id-ID')}
+                  </p>
+                  <p className="text-sm text-slate-800 mt-0.5">{obs.note}</p>
+                </div>
+              ))}
+            </div>
           </Card>
         )}
       </main>

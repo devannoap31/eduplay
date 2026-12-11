@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { fetchKioskStudents, submitKioskGameResult } from '../../../../services/kiosk.service';
 
 /* =========================================================================
    KONFIGURASI ASET PROYEK (eduplay-devano/frontend/src/assets)
@@ -356,9 +357,26 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
   const [screen, setScreen] = useState<ScreenView>('modes');
   const [gameType, setGameType] = useState<GameType>('sort');
   const [playMode, setPlayMode] = useState<PlayMode>('individual');
-  const [students] = useState<StudentProfile[]>(DEFAULT_STUDENTS);
+  const [students, setStudents] = useState<StudentProfile[]>(DEFAULT_STUDENTS);
   const [playedStudentIds, setPlayedStudentIds] = useState<string[]>([]);
   const [activePlayerIds, setActivePlayerIds] = useState<[string, string]>(['s1', 's2']);
+
+  useEffect(() => {
+    let active = true;
+    fetchKioskStudents().then((kioskList) => {
+      if (!active || !kioskList || kioskList.length === 0) return;
+      const mapped: StudentProfile[] = kioskList.map((item, idx) => ({
+        id: item.id,
+        name: item.nickname || `Siswa ${idx + 1}`,
+        gender: idx % 2 === 0 ? 'girl' : 'boy',
+      }));
+      setStudents(mapped);
+      setActivePlayerIds([mapped[0].id, (mapped[1] ?? mapped[0]).id]);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [activePlayerTurn, setActivePlayerTurn] = useState<1 | 2>(1);
   const [playerScores, setPlayerScores] = useState<{ p1: number; p2: number }>({ p1: 0, p2: 0 });
   const [showRosterModal, setShowRosterModal] = useState<boolean>(false);
@@ -966,6 +984,20 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         if (onProgressSync) {
           Promise.resolve(onProgressSync(payload)).catch(() => { });
         }
+
+        void submitKioskGameResult({
+          gameSlug: 'number-ordering',
+          mode: playMode === 'individual' ? 'INDIVIDUAL' : 'COOPERATIVE',
+          durationSeconds: 30,
+          players: [
+            {
+              studentId: currentStudent.id,
+              score: earnedStars * 10,
+              correctCount: 1,
+              missCount: Math.max(0, nextAttempts - 1),
+            },
+          ],
+        });
 
         return {
           ...prev,

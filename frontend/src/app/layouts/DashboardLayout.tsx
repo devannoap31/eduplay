@@ -8,6 +8,10 @@ import {
   ArrowLeft,
   MonitorSmartphone,
   LogOut,
+  BookOpen,
+  ClipboardList,
+  Radio,
+  UserCheck,
 } from 'lucide-react';
 import { useAuthStore } from '../../features/authentication/auth.store';
 
@@ -21,7 +25,11 @@ export const DashboardLayout: React.FC = () => {
   const navItems = [
     { label: 'Ringkasan', path: '/dashboard', icon: BarChart3 },
     ...(isRoot ? [{ label: 'Sekolah & Modul', path: '/dashboard/schools', icon: School }] : []),
+    { label: 'Guru & Mapel', path: '/dashboard/teachers', icon: UserCheck },
     { label: 'Kelas & Siswa', path: '/dashboard/classes', icon: Users },
+    { label: 'Materi Belajar', path: '/dashboard/materials', icon: BookOpen },
+    { label: 'Kuis & Laporan', path: '/dashboard/quizzes', icon: ClipboardList },
+    { label: 'Live Session', path: '/dashboard/live', icon: Radio },
     { label: 'Token Kiosk IFP', path: '/dashboard/kiosk', icon: MonitorSmartphone },
   ];
 

@@ -6,6 +6,7 @@ import { useGameSession } from '../../session-manager/useGameSession';
 import { MOCK_STUDENTS } from '../number-rush/students.mock';
 import { AnimalSilhouette } from './AnimalSilhouette';
 import { StudentSelectScreen } from './StudentSelectScreen';
+import { fetchKioskStudents, submitKioskGameResult } from '../../../../services/kiosk.service';
 import {
   ANIMAL_CATEGORIES,
   ANIMALS_DATA,
@@ -232,10 +233,25 @@ export const PictureWordMatchGame: React.FC = () => {
   const roundKeyRef = useRef(0);
   const lastPlayedQuestionKeyRef = useRef<string | null>(null);
 
-  const studentRoster: StudentPlayer[] = useMemo(
-    () => MOCK_STUDENTS.map((item) => ({ id: item.id, name: item.name })),
-    [],
+  const [studentRoster, setStudentRoster] = useState<StudentPlayer[]>(() =>
+    MOCK_STUDENTS.map((item) => ({ id: item.id, name: item.name })),
   );
+
+  useEffect(() => {
+    let active = true;
+    fetchKioskStudents().then((kioskList) => {
+      if (!active || !kioskList || kioskList.length === 0) return;
+      setStudentRoster(
+        kioskList.map((item, idx) => ({
+          id: item.id,
+          name: item.nickname || `Siswa ${idx + 1}`,
+        })),
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     setBackgroundMusicEnabled(musicEnabled);
@@ -444,6 +460,19 @@ export const PictureWordMatchGame: React.FC = () => {
             stars: earnedStars,
           },
         ]);
+        void submitKioskGameResult({
+          gameSlug: 'picture-word-match',
+          mode: 'INDIVIDUAL',
+          durationSeconds: 60,
+          players: [
+            {
+              studentId: selectedStudent.id,
+              score,
+              correctCount,
+              missCount: Math.max(0, questions.length - correctCount),
+            },
+          ],
+        });
       }
       return;
     }

@@ -43,6 +43,26 @@ const SchoolsModulesPage = lazy(() =>
     default: m.SchoolsModulesPage,
   })),
 );
+const MaterialsPage = lazy(() =>
+  import('../../features/dashboard/MaterialsPage').then((m) => ({
+    default: m.MaterialsPage,
+  })),
+);
+const TeachersSubjectsPage = lazy(() =>
+  import('../../features/dashboard/TeachersSubjectsPage').then((m) => ({
+    default: m.TeachersSubjectsPage,
+  })),
+);
+const QuizzesReportsPage = lazy(() =>
+  import('../../features/dashboard/QuizzesReportsPage').then((m) => ({
+    default: m.QuizzesReportsPage,
+  })),
+);
+const LiveSessionPage = lazy(() =>
+  import('../../features/game-center/LiveSessionPage').then((m) => ({
+    default: m.LiveSessionPage,
+  })),
+);
 const GameCenterHome = lazy(() =>
   import('../../features/game-center/GameCenterHome').then((m) => ({ default: m.GameCenterHome })),
 );
@@ -73,6 +93,22 @@ export const router = createBrowserRouter([
     element: (
       <Suspense fallback={<LoadingFallback />}>
         <GameCenterHome />
+      </Suspense>
+    ),
+  },
+  {
+    path: '/live',
+    element: (
+      <Suspense fallback={<LoadingFallback />}>
+        <LiveSessionPage isHost={false} />
+      </Suspense>
+    ),
+  },
+  {
+    path: '/live/:sessionId',
+    element: (
+      <Suspense fallback={<LoadingFallback />}>
+        <LiveSessionPage isHost={false} />
       </Suspense>
     ),
   },
@@ -148,6 +184,38 @@ export const router = createBrowserRouter([
             element: (
               <Suspense fallback={<LoadingFallback />}>
                 <KioskTokensPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'materials',
+            element: (
+              <Suspense fallback={<LoadingFallback />}>
+                <MaterialsPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'teachers',
+            element: (
+              <Suspense fallback={<LoadingFallback />}>
+                <TeachersSubjectsPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'quizzes',
+            element: (
+              <Suspense fallback={<LoadingFallback />}>
+                <QuizzesReportsPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'live',
+            element: (
+              <Suspense fallback={<LoadingFallback />}>
+                <LiveSessionPage isHost />
               </Suspense>
             ),
           },

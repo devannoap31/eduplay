@@ -20,6 +20,7 @@ import {
 import { SCREEN_TITLES, STORAGE_KEYS } from './constants';
 import { audioManager } from './audio/AudioManager';
 import { studentService } from './services/studentService';
+import { submitKioskGameResult } from '../../../../services/kiosk.service';
 import { guidedWritingService } from './services/guidedWritingService';
 import {
   createNumberBag,
@@ -572,6 +573,18 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
   const handleAdvanceNextStudents = useCallback(() => {
     if (!activeClassId || activePlayers.length === 0) return;
     audioManager.playSfx('next');
+
+    void submitKioskGameResult({
+      gameSlug: 'guided-writing',
+      mode: playMode === 'multiplayer' ? 'COOPERATIVE' : 'INDIVIDUAL',
+      durationSeconds: 45,
+      players: activePlayers.map((player) => ({
+        studentId: player.id,
+        score: 100,
+        correctCount: 1,
+        missCount: 0,
+      })),
+    });
 
     const prevCompleted = completedMapByMode[writingMode][activeClassId] ?? [];
     const nextCompletedForClass = Array.from(
