@@ -368,6 +368,20 @@ export const LandingPage: React.FC = () => {
                 type="button"
                 data-testid={plank.testId}
                 aria-label={plank.label}
+                onPointerEnter={
+                  plank.id === 'game-center'
+                    ? () => {
+                        void import('../game-center/GameCenterHome');
+                      }
+                    : undefined
+                }
+                onFocus={
+                  plank.id === 'game-center'
+                    ? () => {
+                        void import('../game-center/GameCenterHome');
+                      }
+                    : undefined
+                }
                 onClick={() => handlePlankAction(plank.id)}
                 style={{
                   ...plank.box,

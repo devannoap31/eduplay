@@ -1,12 +1,41 @@
-import React from 'react';
+import React, { lazy } from 'react';
 import { GameDefinition } from '../../types';
-import { NumberOrderingGame } from './kindergarten/number-ordering/NumberOrderingGame';
-import { PictureWordMatchGame } from './kindergarten/picture-word-match/PictureWordMatchGame';
-import { GuidedWritingGame } from './kindergarten/guided-writing/GuidedWritingGame';
-import { SortItGame } from './kindergarten/sort-it/SortItGame';
-import { NumberRushGame } from './kindergarten/number-rush/NumberRushGame';
-import { MathQuestGame } from './standalone/MathQuestGame';
-import { MonsterTavernGame } from './standalone/MonsterTavernGame';
+
+const NumberOrderingGame = lazy(() =>
+  import('./kindergarten/number-ordering/NumberOrderingGame').then((m) => ({
+    default: m.NumberOrderingGame,
+  })),
+);
+const PictureWordMatchGame = lazy(() =>
+  import('./kindergarten/picture-word-match/PictureWordMatchGame').then((m) => ({
+    default: m.PictureWordMatchGame,
+  })),
+);
+const GuidedWritingGame = lazy(() =>
+  import('./kindergarten/guided-writing/GuidedWritingGame').then((m) => ({
+    default: m.GuidedWritingGame,
+  })),
+);
+const SortItGame = lazy(() =>
+  import('./kindergarten/sort-it/SortItGame').then((m) => ({
+    default: m.SortItGame,
+  })),
+);
+const NumberRushGame = lazy(() =>
+  import('./kindergarten/number-rush/NumberRushGame').then((m) => ({
+    default: m.NumberRushGame,
+  })),
+);
+const MathQuestGame = lazy(() =>
+  import('./standalone/MathQuestGame').then((m) => ({
+    default: m.MathQuestGame,
+  })),
+);
+const MonsterTavernGame = lazy(() =>
+  import('./standalone/MonsterTavernGame').then((m) => ({
+    default: m.MonsterTavernGame,
+  })),
+);
 
 export interface RegisteredGame {
   definition: GameDefinition;
