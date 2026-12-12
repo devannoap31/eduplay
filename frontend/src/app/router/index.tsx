@@ -4,6 +4,8 @@ import { RootLayout } from '../layouts/RootLayout';
 import { GameLayout } from '../layouts/GameLayout';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { ProtectedRoute } from '../../features/authentication/ProtectedRoute';
+import { GameCenterHome } from '../../features/game-center/GameCenterHome';
+import { GameRunner } from '../../features/game-center/GameRunner';
 
 // Lazy loaded feature pages
 const LandingPage = lazy(() =>
@@ -63,12 +65,6 @@ const LiveSessionPage = lazy(() =>
     default: m.LiveSessionPage,
   })),
 );
-const GameCenterHome = lazy(() =>
-  import('../../features/game-center/GameCenterHome').then((m) => ({ default: m.GameCenterHome })),
-);
-const GameRunner = lazy(() =>
-  import('../../features/game-center/GameRunner').then((m) => ({ default: m.GameRunner })),
-);
 
 const LoadingFallback = () => (
   <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -90,11 +86,7 @@ export const router = createBrowserRouter([
   },
   {
     path: '/game-center',
-    element: (
-      <Suspense fallback={<LoadingFallback />}>
-        <GameCenterHome />
-      </Suspense>
-    ),
+    element: <GameCenterHome />,
   },
   {
     path: '/live',
@@ -140,11 +132,7 @@ export const router = createBrowserRouter([
     children: [
       {
         path: ':slug',
-        element: (
-          <Suspense fallback={<LoadingFallback />}>
-            <GameRunner />
-          </Suspense>
-        ),
+        element: <GameRunner />,
       },
     ],
   },

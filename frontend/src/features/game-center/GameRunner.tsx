@@ -1,4 +1,4 @@
-import React, { Component, Suspense } from 'react';
+import React, { Component } from 'react';
 import { useParams, Navigate, Link } from 'react-router-dom';
 import { getRegisteredGame } from './game.registry';
 
@@ -50,15 +50,6 @@ class GameLoadErrorBoundary extends Component<
   }
 }
 
-const GameLoadingFallback: React.FC<{ title: string }> = ({ title }) => (
-  <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-sky-100 to-cyan-50 p-6">
-    <div className="flex flex-col items-center gap-4 bg-white/90 px-8 py-6 rounded-3xl border-4 border-sky-300 shadow-md">
-      <div className="w-12 h-12 border-4 border-sky-500 border-t-transparent rounded-full animate-spin" />
-      <p className="text-base font-extrabold text-sky-900">Memuat {title}...</p>
-    </div>
-  </div>
-);
-
 export const GameRunner: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
 
@@ -83,9 +74,7 @@ export const GameRunner: React.FC = () => {
 
   return (
     <GameLoadErrorBoundary gameTitle={registered.definition.title}>
-      <Suspense fallback={<GameLoadingFallback title={registered.definition.title} />}>
-        <GameComponent />
-      </Suspense>
+      <GameComponent />
     </GameLoadErrorBoundary>
   );
 };
