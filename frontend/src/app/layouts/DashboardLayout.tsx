@@ -21,11 +21,12 @@ export const DashboardLayout: React.FC = () => {
   const { user, logout } = useAuthStore();
 
   const isRoot = user?.roles.includes('ROOT');
+  const isAdmin = Boolean(isRoot || user?.roles.includes('SCHOOL_ADMIN'));
 
   const navItems = [
     { label: 'Ringkasan', path: '/dashboard', icon: BarChart3 },
     ...(isRoot ? [{ label: 'Sekolah & Modul', path: '/dashboard/schools', icon: School }] : []),
-    { label: 'Guru & Mapel', path: '/dashboard/teachers', icon: UserCheck },
+    ...(isAdmin ? [{ label: 'Guru & Mapel', path: '/dashboard/teachers', icon: UserCheck }] : []),
     { label: 'Kelas & Siswa', path: '/dashboard/classes', icon: Users },
     { label: 'Materi Belajar', path: '/dashboard/materials', icon: BookOpen },
     { label: 'Kuis & Laporan', path: '/dashboard/quizzes', icon: ClipboardList },

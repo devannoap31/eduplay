@@ -196,12 +196,17 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: 'teachers',
-            element: (
-              <Suspense fallback={<LoadingFallback />}>
-                <TeachersSubjectsPage />
-              </Suspense>
-            ),
+            element: <ProtectedRoute allowedRoles={['ROOT', 'SCHOOL_ADMIN']} />,
+            children: [
+              {
+                path: 'teachers',
+                element: (
+                  <Suspense fallback={<LoadingFallback />}>
+                    <TeachersSubjectsPage />
+                  </Suspense>
+                ),
+              },
+            ],
           },
           {
             path: 'quizzes',
