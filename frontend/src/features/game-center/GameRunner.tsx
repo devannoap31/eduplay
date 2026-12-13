@@ -1,6 +1,8 @@
-import React, { Component } from 'react';
+import React, { Component, Suspense } from 'react';
 import { useParams, Navigate, Link } from 'react-router-dom';
+import { Lock } from 'lucide-react';
 import { getRegisteredGame } from './game.registry';
+import { getStoredGameAccessContext, getStoredGameCode } from '../../services/kiosk.service';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -58,6 +60,12 @@ export const GameRunner: React.FC = () => {
   }
 
   const registered = getRegisteredGame(slug);
+  const storedCode = getStoredGameCode();
+  const storedContext = getStoredGameAccessContext();
+
+  if (!storedCode || !storedContext) {
+    return <Navigate to="/game-center" replace />;
+  }
 
   if (!registered) {
     return (
@@ -70,11 +78,42 @@ export const GameRunner: React.FC = () => {
     );
   }
 
+  if (storedContext.disabledGameSlugs.includes(slug)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-sky-50 p-6">
+        <div className="max-w-md w-full text-center p-8 bg-white rounded-3xl border-4 border-slate-300 shadow-lg">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-600">
+            <Lock className="h-8 w-8" />
+          </div>
+          <h2 className="text-2xl font-black text-slate-800">Permainan Terkunci</h2>
+          <p className="text-slate-600 mt-2 font-medium">
+            Permainan <strong>{registered.definition.title}</strong> sedang dinonaktifkan untuk{' '}
+            <strong>{storedContext.schoolName}</strong>.
+          </p>
+          <Link
+            to="/game-center"
+            className="mt-6 inline-block px-5 py-2.5 rounded-2xl bg-sky-600 text-white font-bold hover:bg-sky-700 transition"
+          >
+            Kembali ke Game Center
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const GameComponent = registered.component;
 
   return (
     <GameLoadErrorBoundary gameTitle={registered.definition.title}>
-      <GameComponent />
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-sky-50">
+            <div className="w-10 h-10 border-4 border-sky-500 border-t-transparent rounded-full animate-spin" />
+          </div>
+        }
+      >
+        <GameComponent />
+      </Suspense>
     </GameLoadErrorBoundary>
   );
 };

@@ -35,9 +35,9 @@ const ClassesStudentsPage = lazy(() =>
     default: m.ClassesStudentsPage,
   })),
 );
-const KioskTokensPage = lazy(() =>
-  import('../../features/dashboard/KioskTokensPage').then((m) => ({
-    default: m.KioskTokensPage,
+const AccountSettingsPage = lazy(() =>
+  import('../../features/dashboard/AccountSettingsPage').then((m) => ({
+    default: m.AccountSettingsPage,
   })),
 );
 const SchoolsModulesPage = lazy(() =>
@@ -168,10 +168,10 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: 'kiosk',
+            path: 'account',
             element: (
               <Suspense fallback={<LoadingFallback />}>
-                <KioskTokensPage />
+                <AccountSettingsPage />
               </Suspense>
             ),
           },

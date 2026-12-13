@@ -9,12 +9,34 @@ import {
 
 export type UserRole = 'ROOT' | 'SCHOOL_ADMIN' | 'TEACHER' | 'STUDENT' | 'PARENT';
 
+export interface SchoolSubscriptionDto {
+  plan: 'TRIAL_7_DAYS' | 'MONTH_1' | 'MONTH_3' | 'MONTH_6' | 'YEAR_1' | 'UNLIMITED';
+  status: 'UNLIMITED' | 'ACTIVE' | 'GRACE_PERIOD' | 'EXPIRED';
+  startsAt: string | null;
+  expiresAt: string | null;
+  graceEndsAt: string | null;
+  daysRemaining: number | null;
+  graceDaysRemaining: number | null;
+  isAccessAllowed: boolean;
+  isGameCenterAllowed: boolean;
+  isGracePeriod: boolean;
+}
+
+export interface SchoolContextDto {
+  schoolId: string;
+  schoolName: string;
+  schoolCode: string;
+  subscription: SchoolSubscriptionDto;
+  enabledModules: string[];
+}
+
 export interface AuthUser {
   id: string;
   email: string | null;
   fullName: string;
   roles: UserRole[];
   schoolId: string | null;
+  schoolContext?: SchoolContextDto | null;
 }
 
 export interface QuickAccessStudent {
@@ -56,6 +78,8 @@ interface AuthState {
   studentQuickLogin: (schoolCode: string, code: string) => Promise<QuickAccessStudent>;
   registerParent: (payload: RegisterParentPayload) => Promise<AuthUser>;
   logout: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+  setUser: (user: AuthUser) => void;
   clearError: () => void;
 }
 
@@ -183,6 +207,19 @@ export const useAuthStore = create<AuthState>()(
       },
 
       clearError: () => set({ error: null }),
+      setUser: (user) => set({ user }),
+      refreshProfile: async () => {
+        const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+        if (!token) return;
+        try {
+          const me = (await apiClient.get('/auth/me')) as unknown as AuthUser;
+          if (me?.id) {
+            set({ user: me });
+          }
+        } catch {
+          // ignore silent background refresh failure
+        }
+      },
     }),
     {
       name: 'tirtanusa-auth-store',

@@ -1,14 +1,29 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, School, UserPlus } from 'lucide-react';
+import { CalendarClock, Gamepad2, Plus, School, UserPlus } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { apiClient, getApiErrorMessage } from '../../services/api.client';
+import type { SchoolSubscriptionDto } from '../authentication/auth.store';
+
+type SubscriptionPlanType =
+  | 'TRIAL_7_DAYS'
+  | 'MONTH_1'
+  | 'MONTH_3'
+  | 'MONTH_6'
+  | 'YEAR_1'
+  | 'UNLIMITED';
 
 interface SchoolModuleItem {
   id: string;
   moduleCode: string;
+  isEnabled: boolean;
+}
+
+interface SchoolGameAccessItem {
+  id: string;
+  gameSlug: string;
   isEnabled: boolean;
 }
 
@@ -18,8 +33,30 @@ interface SchoolItem {
   name: string;
   stage: string;
   status: string;
+  subscriptionPlan: SubscriptionPlanType;
+  subscription?: SchoolSubscriptionDto;
   schoolModules: SchoolModuleItem[];
+  gameAccesses?: SchoolGameAccessItem[];
 }
+
+const SUBSCRIPTION_OPTIONS: Array<{ value: SubscriptionPlanType; label: string }> = [
+  { value: 'TRIAL_7_DAYS', label: '7 Hari Percobaan Gratis' },
+  { value: 'MONTH_1', label: '1 Bulan' },
+  { value: 'MONTH_3', label: '3 Bulan' },
+  { value: 'MONTH_6', label: '6 Bulan' },
+  { value: 'YEAR_1', label: '1 Tahun' },
+  { value: 'UNLIMITED', label: 'Selamanya Terbuka (Mitra)' },
+];
+
+const GAME_ITEMS: Array<{ slug: string; label: string }> = [
+  { slug: 'number-ordering', label: 'Susun Angka' },
+  { slug: 'picture-word-match', label: 'Pasangkan Gambar & Kata' },
+  { slug: 'guided-writing', label: 'Belajar Menulis' },
+  { slug: 'sort-it', label: 'Kelompokkan Benda' },
+  { slug: 'number-rush', label: 'Number Rush' },
+  { slug: 'mathquest', label: 'MathQuest 3D' },
+  { slug: 'monster-tavern', label: 'Kedai Pantai Ceria' },
+];
 
 const MODULE_LABELS: Record<string, string> = {
   M04: 'Materi Belajar',
@@ -42,6 +79,7 @@ export const SchoolsModulesPage: React.FC = () => {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [stage, setStage] = useState<'TK' | 'SD' | 'SMP'>('TK');
+  const [subscriptionPlan, setSubscriptionPlan] = useState<SubscriptionPlanType>('TRIAL_7_DAYS');
 
   const [adminSchoolId, setAdminSchoolId] = useState('');
   const [adminName, setAdminName] = useState('');
@@ -76,6 +114,7 @@ export const SchoolsModulesPage: React.FC = () => {
         code: code.trim().toUpperCase(),
         name: name.trim(),
         stage,
+        subscriptionPlan,
       })) as SchoolItem;
       setCode('');
       setName('');
@@ -115,6 +154,33 @@ export const SchoolsModulesPage: React.FC = () => {
       await loadSchools();
     } catch (err) {
       setError(getApiErrorMessage(err, 'Gagal memperbarui status modul'));
+    }
+  };
+
+  const handleUpdateSubscription = async (schoolId: string, plan: SubscriptionPlanType) => {
+    try {
+      setError(null);
+      await apiClient.patch(`/schools/${schoolId}/subscription`, { plan });
+      setSuccessMsg('Masa aktif sekolah berhasil diperbarui.');
+      await loadSchools();
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Gagal memperbarui masa aktif sekolah'));
+    }
+  };
+
+  const handleToggleGame = async (
+    schoolId: string,
+    gameSlug: string,
+    currentEnabled: boolean,
+  ) => {
+    try {
+      setError(null);
+      await apiClient.patch(`/schools/${schoolId}/games/${gameSlug}`, {
+        isEnabled: !currentEnabled,
+      });
+      await loadSchools();
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Gagal memperbarui akses game'));
     }
   };
 
@@ -166,7 +232,18 @@ export const SchoolsModulesPage: React.FC = () => {
               <option value="SD">Jenjang: SD</option>
               <option value="SMP">Jenjang: SMP</option>
             </select>
-            <Button type="submit" variant="primary" size="md" className="gap-1.5">
+            <select
+              value={subscriptionPlan}
+              onChange={(e) => setSubscriptionPlan(e.target.value as SubscriptionPlanType)}
+              className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
+            >
+              {SUBSCRIPTION_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  Masa Aktif: {opt.label}
+                </option>
+              ))}
+            </select>
+            <Button type="submit" variant="primary" size="md" className="gap-1.5 sm:col-span-2">
               <Plus className="w-4 h-4" />
               <span>Daftarkan Sekolah</span>
             </Button>
@@ -221,37 +298,111 @@ export const SchoolsModulesPage: React.FC = () => {
       </div>
 
       <div className="space-y-4">
-        {schools.map((school) => (
-          <Card key={school.id} className="p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="font-black text-slate-900">{school.name}</h3>
-                <p className="text-xs text-slate-500">
-                  Kode: {school.code} &bull; Jenjang: {school.stage}
-                </p>
-              </div>
-              <Badge variant="primary">{school.status}</Badge>
-            </div>
+        {schools.map((school) => {
+          const sub = school.subscription;
+          return (
+            <Card key={school.id} className="p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-black text-slate-900">{school.name}</h3>
+                  <p className="text-xs text-slate-500">
+                    Kode: {school.code} &bull; Jenjang: {school.stage}
+                  </p>
+                </div>
 
-            <div className="flex flex-wrap gap-2">
-              {school.schoolModules.map((mod) => (
-                <button
-                  key={mod.id}
-                  type="button"
-                  onClick={() => handleToggleModule(school.id, mod)}
-                  title={`Kode modul: ${mod.moduleCode}`}
-                  className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors ${
-                    mod.isEnabled
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                      : 'bg-slate-100 text-slate-500 border-slate-200'
-                  }`}
-                >
-                  {getModuleLabel(mod.moduleCode)}: {mod.isEnabled ? 'Aktif' : 'Nonaktif'}
-                </button>
-              ))}
-            </div>
-          </Card>
-        ))}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+                    <CalendarClock className="w-4 h-4 text-indigo-600" />
+                    <select
+                      value={school.subscriptionPlan}
+                      onChange={(e) =>
+                        handleUpdateSubscription(
+                          school.id,
+                          e.target.value as SubscriptionPlanType,
+                        )
+                      }
+                      aria-label={`Masa aktif ${school.name}`}
+                      className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
+                    >
+                      {SUBSCRIPTION_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {sub && (
+                    <Badge
+                      variant={
+                        sub.status === 'UNLIMITED' || sub.status === 'ACTIVE'
+                          ? 'success'
+                          : 'warning'
+                      }
+                    >
+                      {sub.status === 'UNLIMITED'
+                        ? 'Selamanya'
+                        : sub.status === 'ACTIVE'
+                          ? `Sisa ${sub.daysRemaining ?? 0} Hari`
+                          : sub.status === 'GRACE_PERIOD'
+                            ? `Tenggang ${sub.graceDaysRemaining ?? 0} Hari`
+                            : 'Kedaluwarsa'}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  Modul Dashboard (Admin Sekolah &amp; Guru)
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {school.schoolModules.map((mod) => (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      onClick={() => handleToggleModule(school.id, mod)}
+                      title={`Kode modul: ${mod.moduleCode}`}
+                      className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                        mod.isEnabled
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                          : 'bg-slate-100 text-slate-500 border-slate-200'
+                      }`}
+                    >
+                      {getModuleLabel(mod.moduleCode)}: {mod.isEnabled ? 'Aktif' : 'Nonaktif'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                  <Gamepad2 className="w-3.5 h-3.5 text-sky-600" />
+                  <span>Akses Game Center (7 Game)</span>
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {GAME_ITEMS.map((g) => {
+                    const record = school.gameAccesses?.find((ga) => ga.gameSlug === g.slug);
+                    const isEnabled = record ? record.isEnabled : true;
+                    return (
+                      <button
+                        key={g.slug}
+                        type="button"
+                        onClick={() => handleToggleGame(school.id, g.slug, isEnabled)}
+                        className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                          isEnabled
+                            ? 'bg-sky-50 text-sky-700 border-sky-300'
+                            : 'bg-rose-50 text-rose-600 border-rose-200'
+                        }`}
+                      >
+                        {g.label}: {isEnabled ? 'Aktif' : 'Terkunci'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </Card>
+          );
+        })}
       </div>
     </div>
   );

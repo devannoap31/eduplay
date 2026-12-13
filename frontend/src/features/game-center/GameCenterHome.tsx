@@ -1,12 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { animate, stagger } from 'animejs';
+import { KeyRound, Lock, LogOut } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getAssetUrl, getAudioAssetUrl, getGameAssetUrl } from '@/utils/asset.util';
 import { useGameAudioSettings } from './audio-settings.store';
 import { KindergartenCardArt } from './components/KindergartenCardArt';
 import { getAllRegisteredGames } from './game.registry';
 import { useGameSession } from './session-manager/useGameSession';
-import { captureKioskTokenFromUrl } from '../../services/kiosk.service';
+import {
+  clearGameAccessSession,
+  getStoredGameAccessContext,
+  getStoredGameCode,
+  verifyGameAccessCode,
+  type VerifiedGameAccessContext,
+} from '../../services/kiosk.service';
 import './game-center.css';
 
 const OCEAN_THEME_ASSETS = {
@@ -93,10 +100,72 @@ export const GameCenterHome: React.FC = () => {
   const toggleMuted = useGameAudioSettings((s) => s.toggleMuted);
   const [isVolumeModalOpen, setIsVolumeModalOpen] = useState(false);
 
-  // Capture kioskToken when IFP opens /game-center?kioskToken=...
+  const [accessContext, setAccessContext] = useState<VerifiedGameAccessContext | null>(() =>
+    getStoredGameAccessContext(),
+  );
+  const [isCheckingStoredCode, setIsCheckingStoredCode] = useState<boolean>(() =>
+    Boolean(getStoredGameCode()),
+  );
+  const [codeInput, setCodeInput] = useState('');
+  const [gateError, setGateError] = useState<string | null>(null);
+  const [isSubmittingCode, setIsSubmittingCode] = useState(false);
+
+  // Re-validate stored 6-digit code on mount so game locks & expiry stay fresh
   useEffect(() => {
-    captureKioskTokenFromUrl();
+    const stored = getStoredGameCode();
+    if (!stored) {
+      setIsCheckingStoredCode(false);
+      return;
+    }
+    let active = true;
+    verifyGameAccessCode(stored)
+      .then((ctx) => {
+        if (active) {
+          setAccessContext(ctx);
+          setGateError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          clearGameAccessSession();
+          setAccessContext(null);
+          setGateError(err instanceof Error ? err.message : 'Kode unik sudah tidak berlaku');
+        }
+      })
+      .finally(() => {
+        if (active) setIsCheckingStoredCode(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const handleSubmitCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = codeInput.trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(cleaned)) {
+      setGateError('Kode unik harus terdiri dari 6 karakter huruf atau angka.');
+      return;
+    }
+    setIsSubmittingCode(true);
+    setGateError(null);
+    try {
+      const ctx = await verifyGameAccessCode(cleaned);
+      setAccessContext(ctx);
+      setCodeInput('');
+    } catch (err: unknown) {
+      setGateError(err instanceof Error ? err.message : 'Gagal memverifikasi kode unik');
+    } finally {
+      setIsSubmittingCode(false);
+    }
+  };
+
+  const handleChangeCode = () => {
+    clearGameAccessSession();
+    setAccessContext(null);
+    setCodeInput('');
+    setGateError(null);
+  };
 
   // Play TIRTANUSA theme song cleanly on /game-center with browser autoplay fallback
   useEffect(() => {
@@ -281,9 +350,26 @@ export const GameCenterHome: React.FC = () => {
           <h1 className="font-kid-display text-xl leading-tight font-bold tracking-tight text-[#0C4A6E] sm:text-3xl lg:text-[2rem] 2xl:text-5xl">
             Dunia Bermain Laut
           </h1>
-          <p className="mt-0.5 text-xs font-extrabold text-[#0284C7] sm:text-sm lg:text-[0.92rem] 2xl:text-xl">
-            Ayo belajar sambil bermain dan menjelajahi dunia laut!
-          </p>
+          {accessContext ? (
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-2 text-xs font-extrabold text-[#0284C7] sm:text-sm 2xl:text-lg">
+              <span>
+                {accessContext.schoolName} ({accessContext.ownerName}) • Kode:{' '}
+                <strong className="tracking-wider text-[#0C4A6E]">{accessContext.code}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={handleChangeCode}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-900 hover:bg-amber-200 transition"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Ganti Kode
+              </button>
+            </div>
+          ) : (
+            <p className="mt-0.5 text-xs font-extrabold text-[#0284C7] sm:text-sm lg:text-[0.92rem] 2xl:text-xl">
+              Masukkan kode unik 6 digit dari Guru atau Admin untuk mulai bermain!
+            </p>
+          )}
         </div>
 
         {/* Tombol Suara ON/OFF & Volume */}
@@ -322,30 +408,111 @@ export const GameCenterHome: React.FC = () => {
         </div>
       </header>
 
-      {/* Zona Scroll Khusus Daftar Menu Game (Halus Tanpa Scrollbar Samping Kanan) */}
-      <div className="gc-games-scroll relative z-20 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className="mx-auto max-w-[1120px] px-4 pt-3 pb-6 sm:px-6 md:pt-4 lg:px-8 2xl:max-w-[1620px] 2xl:px-14 2xl:pt-5 2xl:pb-10">
-          {/* 6 Card Pertama (3 Atas + 3 Bawah) Muat Rapi di 1 Layar Fullscreen */}
-          <div
-            ref={gridRef}
-            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 md:gap-4 lg:gap-4.5 2xl:gap-7"
-          >
-            {games.map(({ definition }, idx) => {
-              const palette =
-                CARD_PALETTES[definition.slug] ?? CARD_PALETTES['number-ordering'];
-              const shortSummary =
-                KID_FRIENDLY_SUMMARIES[definition.slug] ?? definition.description;
-              const centerLastSingle =
-                idx === games.length - 1 && games.length % 3 === 1 ? 'md:col-start-2' : '';
+      {/* Zona Scroll Khusus Daftar Menu Game atau Gerbang Kode Unik */}
+      {!accessContext ? (
+        <div className="relative z-20 flex flex-1 items-center justify-center px-4 pb-8">
+          <div className="w-full max-w-md rounded-[2rem] border-4 border-[#F59E0B] bg-[#FFFDF7] p-6 text-center shadow-[0_10px_0_#D97706,0_20px_40px_rgba(7,46,79,0.38)] sm:p-8 2xl:max-w-xl 2xl:p-10">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-100 text-sky-700 2xl:h-20 2xl:w-20">
+              <KeyRound className="h-8 w-8 2xl:h-10 2xl:w-10" />
+            </div>
+            <h2 className="font-kid-display text-2xl font-bold text-[#0C4A6E] 2xl:text-4xl">
+              {isCheckingStoredCode ? 'Memeriksa Kode...' : 'Masuk Game Center'}
+            </h2>
+            <p className="mt-2 text-sm font-bold text-[#336B87] 2xl:text-lg">
+              Masukkan 6 digit kode unik (huruf & angka) yang dibuat di dashboard Guru / Admin.
+            </p>
 
-              return (
-                <Link
-                  key={definition.slug}
-                  to={`/game-center/play/${definition.slug}`}
-                  onClick={() => handleStartGame(definition.slug)}
-                  data-testid={`game-card-${definition.slug}`}
-                  className={`ocean-game-card group flex flex-col justify-between rounded-[1.55rem] border-4 bg-[#FFFDF7] p-2.5 transition-transform duration-150 hover:-translate-y-1.5 active:translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300 md:p-3 2xl:rounded-[2rem] 2xl:p-4 ${palette.shellBorder} ${palette.bottomShadow} ${centerLastSingle}`}
+            {!isCheckingStoredCode && (
+              <form onSubmit={handleSubmitCode} className="mt-5 space-y-4">
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={codeInput}
+                  onChange={(e) =>
+                    setCodeInput(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())
+                  }
+                  placeholder="CONTOH: SINTA1"
+                  aria-label="Kode Unik 6 Digit"
+                  className="w-full rounded-2xl border-4 border-sky-300 bg-sky-50 px-4 py-3.5 text-center font-mono text-2xl font-black tracking-[0.35em] text-[#0C4A6E] uppercase placeholder:text-base placeholder:tracking-normal placeholder:font-bold placeholder:text-sky-400 focus:border-sky-500 focus:outline-none 2xl:py-5 2xl:text-4xl"
+                />
+                {gateError && (
+                  <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700 border border-rose-200">
+                    {gateError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={isSubmittingCode || codeInput.length !== 6}
+                  className="w-full cursor-pointer rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-6 py-3.5 font-kid-display text-lg font-bold text-white shadow-[0_5px_0_#15803D] transition hover:brightness-105 active:translate-y-1 disabled:cursor-not-allowed disabled:opacity-50 2xl:py-5 2xl:text-2xl"
                 >
+                  {isSubmittingCode ? 'Memverifikasi...' : 'Masuk Bermain'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="gc-games-scroll relative z-20 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className="mx-auto max-w-[1120px] px-4 pt-3 pb-6 sm:px-6 md:pt-4 lg:px-8 2xl:max-w-[1620px] 2xl:px-14 2xl:pt-5 2xl:pb-10">
+            {/* 6 Card Pertama (3 Atas + 3 Bawah) Muat Rapi di 1 Layar Fullscreen */}
+            <div
+              ref={gridRef}
+              className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 md:gap-4 lg:gap-4.5 2xl:gap-7"
+            >
+              {games.map(({ definition }, idx) => {
+                const palette =
+                  CARD_PALETTES[definition.slug] ?? CARD_PALETTES['number-ordering'];
+                const shortSummary =
+                  KID_FRIENDLY_SUMMARIES[definition.slug] ?? definition.description;
+                const centerLastSingle =
+                  idx === games.length - 1 && games.length % 3 === 1 ? 'md:col-start-2' : '';
+                const isLocked = accessContext.disabledGameSlugs.includes(definition.slug);
+
+                if (isLocked) {
+                  return (
+                    <div
+                      key={definition.slug}
+                      data-testid={`game-card-${definition.slug}-locked`}
+                      aria-disabled="true"
+                      className={`ocean-game-card relative flex flex-col justify-between rounded-[1.55rem] border-4 border-slate-300 bg-slate-100/95 p-2.5 opacity-80 shadow-[0_10px_0_#94A3B8] select-none md:p-3 2xl:rounded-[2rem] 2xl:p-4 ${centerLastSingle}`}
+                    >
+                      <div className="relative h-24 w-full overflow-hidden rounded-[1.1rem] border-2 border-slate-300 grayscale sm:h-26 lg:h-[6.65rem] xl:h-[7.15rem] 2xl:h-44">
+                        <KindergartenCardArt slug={definition.slug} />
+                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/55 text-white">
+                          <Lock className="h-8 w-8 2xl:h-12 2xl:w-12" />
+                          <span className="mt-1 rounded-full bg-slate-900/80 px-3 py-0.5 text-xs font-extrabold uppercase tracking-wide 2xl:text-base">
+                            Terkunci
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="px-1.5 pt-2 pb-1 text-center 2xl:pt-4 2xl:pb-2">
+                        <h2 className="font-kid-display text-base leading-tight font-bold text-slate-600 sm:text-lg lg:text-[1.1rem] xl:text-[1.18rem] 2xl:text-3xl">
+                          {definition.title}
+                        </h2>
+                        <p className="mt-0.5 line-clamp-1 text-xs font-bold text-slate-500 lg:text-[0.8rem] 2xl:text-xl">
+                          Dinonaktifkan oleh administrator sekolah
+                        </p>
+                      </div>
+
+                      <div className="flex justify-center pt-1 pb-1">
+                        <span className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-300 px-5 py-2 text-sm font-extrabold text-slate-600 2xl:px-7 2xl:py-3 2xl:text-xl">
+                          <Lock className="h-4 w-4" />
+                          Nonaktif
+                        </span>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <Link
+                    key={definition.slug}
+                    to={`/game-center/play/${definition.slug}`}
+                    onClick={() => handleStartGame(definition.slug)}
+                    data-testid={`game-card-${definition.slug}`}
+                    className={`ocean-game-card group flex flex-col justify-between rounded-[1.55rem] border-4 bg-[#FFFDF7] p-2.5 transition-transform duration-150 hover:-translate-y-1.5 active:translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300 md:p-3 2xl:rounded-[2rem] 2xl:p-4 ${palette.shellBorder} ${palette.bottomShadow} ${centerLastSingle}`}
+                  >
                   {/* Bingkai Ilustrasi Permainan */}
                   <div className="h-24 w-full overflow-hidden rounded-[1.1rem] border-2 border-[#BAE6FD] shadow-inner sm:h-26 lg:h-[6.65rem] xl:h-[7.15rem] 2xl:h-44">
                     <KindergartenCardArt slug={definition.slug} />
@@ -389,6 +556,7 @@ export const GameCenterHome: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* Modal Pengaturan Volume Musik */}
       {isVolumeModalOpen && (
