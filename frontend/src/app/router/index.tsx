@@ -4,6 +4,8 @@ import { RootLayout } from '../layouts/RootLayout';
 import { GameLayout } from '../layouts/GameLayout';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { ProtectedRoute } from '../../features/authentication/ProtectedRoute';
+import { GameCenterHome } from '../../features/game-center/GameCenterHome';
+import { GameRunner } from '../../features/game-center/GameRunner';
 
 // Lazy loaded feature pages
 const LandingPage = lazy(() =>
@@ -33,9 +35,9 @@ const ClassesStudentsPage = lazy(() =>
     default: m.ClassesStudentsPage,
   })),
 );
-const KioskTokensPage = lazy(() =>
-  import('../../features/dashboard/KioskTokensPage').then((m) => ({
-    default: m.KioskTokensPage,
+const AccountSettingsPage = lazy(() =>
+  import('../../features/dashboard/AccountSettingsPage').then((m) => ({
+    default: m.AccountSettingsPage,
   })),
 );
 const SchoolsModulesPage = lazy(() =>
@@ -43,11 +45,25 @@ const SchoolsModulesPage = lazy(() =>
     default: m.SchoolsModulesPage,
   })),
 );
-const GameCenterHome = lazy(() =>
-  import('../../features/game-center/GameCenterHome').then((m) => ({ default: m.GameCenterHome })),
+const MaterialsPage = lazy(() =>
+  import('../../features/dashboard/MaterialsPage').then((m) => ({
+    default: m.MaterialsPage,
+  })),
 );
-const GameRunner = lazy(() =>
-  import('../../features/game-center/GameRunner').then((m) => ({ default: m.GameRunner })),
+const TeachersSubjectsPage = lazy(() =>
+  import('../../features/dashboard/TeachersSubjectsPage').then((m) => ({
+    default: m.TeachersSubjectsPage,
+  })),
+);
+const QuizzesReportsPage = lazy(() =>
+  import('../../features/dashboard/QuizzesReportsPage').then((m) => ({
+    default: m.QuizzesReportsPage,
+  })),
+);
+const LiveSessionPage = lazy(() =>
+  import('../../features/game-center/LiveSessionPage').then((m) => ({
+    default: m.LiveSessionPage,
+  })),
 );
 
 const LoadingFallback = () => (
@@ -70,9 +86,21 @@ export const router = createBrowserRouter([
   },
   {
     path: '/game-center',
+    element: <GameCenterHome />,
+  },
+  {
+    path: '/live',
     element: (
       <Suspense fallback={<LoadingFallback />}>
-        <GameCenterHome />
+        <LiveSessionPage isHost={false} />
+      </Suspense>
+    ),
+  },
+  {
+    path: '/live/:sessionId',
+    element: (
+      <Suspense fallback={<LoadingFallback />}>
+        <LiveSessionPage isHost={false} />
       </Suspense>
     ),
   },
@@ -104,11 +132,7 @@ export const router = createBrowserRouter([
     children: [
       {
         path: ':slug',
-        element: (
-          <Suspense fallback={<LoadingFallback />}>
-            <GameRunner />
-          </Suspense>
-        ),
+        element: <GameRunner />,
       },
     ],
   },
@@ -144,10 +168,47 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: 'kiosk',
+            path: 'account',
             element: (
               <Suspense fallback={<LoadingFallback />}>
-                <KioskTokensPage />
+                <AccountSettingsPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'materials',
+            element: (
+              <Suspense fallback={<LoadingFallback />}>
+                <MaterialsPage />
+              </Suspense>
+            ),
+          },
+          {
+            element: <ProtectedRoute allowedRoles={['ROOT', 'SCHOOL_ADMIN']} />,
+            children: [
+              {
+                path: 'teachers',
+                element: (
+                  <Suspense fallback={<LoadingFallback />}>
+                    <TeachersSubjectsPage />
+                  </Suspense>
+                ),
+              },
+            ],
+          },
+          {
+            path: 'quizzes',
+            element: (
+              <Suspense fallback={<LoadingFallback />}>
+                <QuizzesReportsPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'live',
+            element: (
+              <Suspense fallback={<LoadingFallback />}>
+                <LiveSessionPage isHost />
               </Suspense>
             ),
           },

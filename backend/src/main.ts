@@ -1,6 +1,8 @@
+import { join } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import express from 'express';
 import { AppModule } from './app.module.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor.js';
@@ -13,13 +15,19 @@ async function bootstrap() {
   const port = configService.get<number>('port') || 3000;
   const corsOrigin = configService.get<string>('corsOrigin') || 'http://localhost:5173';
 
-  // Enable CORS
+  // Enable CORS (supports comma-separated origins for dev & ArenHost production)
+  const allowedOrigins = corsOrigin
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
   app.enableCors({
-    origin: corsOrigin,
+    origin: allowedOrigins.length <= 1 ? allowedOrigins[0] || true : allowedOrigins,
     credentials: true,
   });
 
   // Global Prefix: /api/v1
+  app.use('/uploads', express.static(join(process.cwd(), 'uploads')));
   app.setGlobalPrefix('api/v1');
 
   // Global Validation

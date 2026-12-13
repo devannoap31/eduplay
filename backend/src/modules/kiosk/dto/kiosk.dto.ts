@@ -1,24 +1,27 @@
-import { IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
 
-export class CreateKioskTokenDto {
+export class UpsertMyAccessCodeDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Kode unik wajib diisi' })
+  @Matches(/^[A-Za-z0-9]{6}$/, {
+    message: 'Kode unik harus terdiri dari tepat 6 karakter huruf atau angka',
+  })
+  code!: string;
+
   @IsOptional()
   @IsString()
-  label?: string;
+  schoolId?: string;
 
   @IsOptional()
   @IsString()
-  @Matches(/^\d{4,6}$/, { message: 'PIN pendamping harus 4 sampai 6 digit angka' })
-  pin?: string;
-
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(365)
-  expiresInDays?: number;
+  classId?: string;
 }
 
-export class VerifyKioskPinDto {
+export class VerifyAccessCodeDto {
   @IsString()
-  @IsNotEmpty({ message: 'PIN pendamping wajib diisi' })
-  pin!: string;
+  @IsNotEmpty({ message: 'Kode unik wajib diisi' })
+  @Matches(/^[A-Za-z0-9]{6}$/, {
+    message: 'Kode unik harus terdiri dari tepat 6 karakter huruf atau angka',
+  })
+  code!: string;
 }

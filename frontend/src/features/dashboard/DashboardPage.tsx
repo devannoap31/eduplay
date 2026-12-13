@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen,
+  CalendarClock,
   Gamepad2,
-  MonitorSmartphone,
+  KeyRound,
   School,
   Users,
 } from 'lucide-react';
@@ -32,7 +33,9 @@ export const DashboardPage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
+    const isGracePeriod = user?.schoolContext?.subscription.isGracePeriod;
     async function loadSummary() {
+      if (isGracePeriod) return;
       try {
         const [classes, students, schools, games] = await Promise.all([
           apiClient.get('/classes') as Promise<unknown[]>,
@@ -56,7 +59,10 @@ export const DashboardPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user?.schoolContext?.subscription.isGracePeriod]);
+
+  const subscription = user?.schoolContext?.subscription;
+  const isRoot = user?.roles.includes('ROOT');
 
   return (
     <div className="space-y-6">
@@ -73,17 +79,19 @@ export const DashboardPage: React.FC = () => {
             ))}
           </div>
           <p className="text-sm text-slate-500 font-medium">
-            TIRTANUSA Portal &bull; Manajemen Sekolah, Kelas, Siswa, dan Kiosk IFP
+            TIRTANUSA Portal &bull; Manajemen Sekolah, Kelas, Siswa, dan Kode Unik Game Center
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Link to="/dashboard/kiosk">
-            <Button variant="primary" size="md" className="gap-2">
-              <MonitorSmartphone className="w-4 h-4" />
-              <span>Token Kiosk IFP</span>
-            </Button>
-          </Link>
+          {!subscription?.isGracePeriod && (
+            <Link to="/dashboard/account">
+              <Button variant="primary" size="md" className="gap-2">
+                <KeyRound className="w-4 h-4" />
+                <span>Kode Unik & Profil</span>
+              </Button>
+            </Link>
+          )}
           <Link to="/game-center">
             <Button variant="kid" size="md" className="gap-2">
               <Gamepad2 className="w-5 h-5" />
@@ -92,6 +100,46 @@ export const DashboardPage: React.FC = () => {
           </Link>
         </div>
       </div>
+
+      {!isRoot && subscription && (
+        <Card className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-4 border-l-sky-500">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-sky-100 text-sky-700">
+              <CalendarClock className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-bold text-slate-900">
+                Masa Aktif {user?.schoolContext?.schoolName ?? 'Sekolah'}
+              </h2>
+              <p className="text-xs text-slate-600 font-medium">
+                {subscription.status === 'UNLIMITED' &&
+                  'Aktif Selamanya (Mitra Resmi TIRTANUSA)'}
+                {subscription.status === 'ACTIVE' &&
+                  `Aktif hingga ${new Date(subscription.expiresAt!).toLocaleDateString('id-ID', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })} (Sisa ${subscription.daysRemaining ?? 0} hari)`}
+                {subscription.status === 'GRACE_PERIOD' &&
+                  `Masa aktif habis (Sisa masa tenggang ${subscription.graceDaysRemaining ?? 0} hari dari batas 5 hari)`}
+              </p>
+            </div>
+          </div>
+          <Badge
+            variant={
+              subscription.status === 'UNLIMITED' || subscription.status === 'ACTIVE'
+                ? 'success'
+                : 'warning'
+            }
+          >
+            {subscription.status === 'UNLIMITED'
+              ? 'Selamanya'
+              : subscription.status === 'ACTIVE'
+                ? `Sisa ${subscription.daysRemaining ?? 0} Hari`
+                : 'Masa Tenggang'}
+          </Badge>
+        </Card>
+      )}
 
       {error && (
         <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-800 font-medium">

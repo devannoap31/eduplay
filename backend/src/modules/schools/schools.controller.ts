@@ -14,9 +14,12 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { TenantGuard } from '../../common/guards/tenant.guard.js';
 import {
+  CreateSchoolAdminDto,
   CreateSchoolDto,
   UpdateSchoolDto,
+  UpdateSchoolGameAccessDto,
   UpdateSchoolStatusDto,
+  UpdateSchoolSubscriptionDto,
 } from './dto/schools.dto.js';
 import { SchoolsService } from './schools.service.js';
 
@@ -62,5 +65,36 @@ export class SchoolsController {
     @CurrentUser() user: CurrentUserData,
   ) {
     return this.schoolsService.updateStatus(id, dto.status, user.id);
+  }
+
+  @Post(':schoolId/admins')
+  @Roles(RoleType.ROOT)
+  createAdmin(
+    @Param('schoolId') schoolId: string,
+    @Body() dto: CreateSchoolAdminDto,
+    @CurrentUser() user: CurrentUserData,
+  ) {
+    return this.schoolsService.createSchoolAdmin(schoolId, dto, user.id);
+  }
+
+  @Patch(':id/subscription')
+  @Roles(RoleType.ROOT)
+  updateSubscription(
+    @Param('id') id: string,
+    @Body() dto: UpdateSchoolSubscriptionDto,
+    @CurrentUser() user: CurrentUserData,
+  ) {
+    return this.schoolsService.updateSubscription(id, dto.plan, user.id);
+  }
+
+  @Patch(':id/games/:gameSlug')
+  @Roles(RoleType.ROOT)
+  setGameAccess(
+    @Param('id') id: string,
+    @Param('gameSlug') gameSlug: string,
+    @Body() dto: UpdateSchoolGameAccessDto,
+    @CurrentUser() user: CurrentUserData,
+  ) {
+    return this.schoolsService.setGameAccess(id, gameSlug, dto.isEnabled, user.id);
   }
 }

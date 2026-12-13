@@ -1,20 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { animate, stagger } from 'animejs';
+import { KeyRound, Lock, LogOut } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getAssetUrl, getAudioAssetUrl, getGameAssetUrl } from '@/utils/asset.util';
 import { useGameAudioSettings } from './audio-settings.store';
 import { KindergartenCardArt } from './components/KindergartenCardArt';
 import { getAllRegisteredGames } from './game.registry';
 import { useGameSession } from './session-manager/useGameSession';
-import { captureKioskTokenFromUrl } from '../../services/kiosk.service';
+import {
+  clearGameAccessSession,
+  getStoredGameAccessContext,
+  getStoredGameCode,
+  verifyGameAccessCode,
+  type VerifiedGameAccessContext,
+} from '../../services/kiosk.service';
+import './game-center.css';
 
 const OCEAN_THEME_ASSETS = {
-  backdrop: getAssetUrl('backgrounds/games/bg-2.webp'),
-  oceanSurface: getGameAssetUrl(
-    'kindergarten',
-    'number-rush',
-    'Cartoon_ocean_surface_layer.png',
-  ),
+  backdrop: getAssetUrl('backgrounds/games/bg-1-hd.webp'),
   ship: getGameAssetUrl('kindergarten', 'number-rush', 'ship.png'),
   bubbleBlue: getGameAssetUrl('kindergarten', 'number-rush', 'bubble_blue.png'),
   bubblePink: getGameAssetUrl('kindergarten', 'number-rush', 'bubble_pink.png'),
@@ -39,37 +42,37 @@ interface CardPalette {
 const CARD_PALETTES: Record<string, CardPalette> = {
   'number-ordering': {
     shellBorder: 'border-[#F59E0B]',
-    bottomShadow: 'shadow-[0_10px_0_#D97706]',
+    bottomShadow: 'shadow-[0_8px_0_#D97706]',
     titleColor: 'text-[#0F3D5E]',
   },
   'picture-word-match': {
     shellBorder: 'border-[#14B8A6]',
-    bottomShadow: 'shadow-[0_10px_0_#0F766E]',
+    bottomShadow: 'shadow-[0_8px_0_#0F766E]',
     titleColor: 'text-[#0F3D5E]',
   },
   'guided-writing': {
     shellBorder: 'border-[#FB7185]',
-    bottomShadow: 'shadow-[0_10px_0_#E11D48]',
+    bottomShadow: 'shadow-[0_8px_0_#E11D48]',
     titleColor: 'text-[#0F3D5E]',
   },
   'sort-it': {
     shellBorder: 'border-[#22C55E]',
-    bottomShadow: 'shadow-[0_10px_0_#15803D]',
+    bottomShadow: 'shadow-[0_8px_0_#15803D]',
     titleColor: 'text-[#0F3D5E]',
   },
   'number-rush': {
     shellBorder: 'border-[#38BDF8]',
-    bottomShadow: 'shadow-[0_10px_0_#0284C7]',
+    bottomShadow: 'shadow-[0_8px_0_#0284C7]',
     titleColor: 'text-[#0F3D5E]',
   },
   mathquest: {
     shellBorder: 'border-[#0EA5E9]',
-    bottomShadow: 'shadow-[0_10px_0_#0369A1]',
+    bottomShadow: 'shadow-[0_8px_0_#0369A1]',
     titleColor: 'text-[#0F3D5E]',
   },
   'monster-tavern': {
     shellBorder: 'border-[#06B6D4]',
-    bottomShadow: 'shadow-[0_10px_0_#0E7490]',
+    bottomShadow: 'shadow-[0_8px_0_#0E7490]',
     titleColor: 'text-[#0F3D5E]',
   },
 };
@@ -97,10 +100,72 @@ export const GameCenterHome: React.FC = () => {
   const toggleMuted = useGameAudioSettings((s) => s.toggleMuted);
   const [isVolumeModalOpen, setIsVolumeModalOpen] = useState(false);
 
-  // Capture kioskToken when IFP opens /game-center?kioskToken=...
+  const [accessContext, setAccessContext] = useState<VerifiedGameAccessContext | null>(() =>
+    getStoredGameAccessContext(),
+  );
+  const [isCheckingStoredCode, setIsCheckingStoredCode] = useState<boolean>(() =>
+    Boolean(getStoredGameCode()),
+  );
+  const [codeInput, setCodeInput] = useState('');
+  const [gateError, setGateError] = useState<string | null>(null);
+  const [isSubmittingCode, setIsSubmittingCode] = useState(false);
+
+  // Re-validate stored 6-digit code on mount so game locks & expiry stay fresh
   useEffect(() => {
-    captureKioskTokenFromUrl();
+    const stored = getStoredGameCode();
+    if (!stored) {
+      setIsCheckingStoredCode(false);
+      return;
+    }
+    let active = true;
+    verifyGameAccessCode(stored)
+      .then((ctx) => {
+        if (active) {
+          setAccessContext(ctx);
+          setGateError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          clearGameAccessSession();
+          setAccessContext(null);
+          setGateError(err instanceof Error ? err.message : 'Kode unik sudah tidak berlaku');
+        }
+      })
+      .finally(() => {
+        if (active) setIsCheckingStoredCode(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const handleSubmitCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = codeInput.trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(cleaned)) {
+      setGateError('Kode unik harus terdiri dari 6 karakter huruf atau angka.');
+      return;
+    }
+    setIsSubmittingCode(true);
+    setGateError(null);
+    try {
+      const ctx = await verifyGameAccessCode(cleaned);
+      setAccessContext(ctx);
+      setCodeInput('');
+    } catch (err: unknown) {
+      setGateError(err instanceof Error ? err.message : 'Gagal memverifikasi kode unik');
+    } finally {
+      setIsSubmittingCode(false);
+    }
+  };
+
+  const handleChangeCode = () => {
+    clearGameAccessSession();
+    setAccessContext(null);
+    setCodeInput('');
+    setGateError(null);
+  };
 
   // Play TIRTANUSA theme song cleanly on /game-center with browser autoplay fallback
   useEffect(() => {
@@ -226,89 +291,96 @@ export const GameCenterHome: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-dvh w-full overflow-hidden bg-[#0E7490] select-none font-kid-body">
-      {/* Illustrated Underwater Reef Stage */}
+    <div className="relative flex h-dvh w-screen flex-col overflow-hidden bg-[#0E7490] select-none font-kid-body">
+      {/* Latar Bawah Laut bg-1 HD Ringan Tetap Diam di Belakang */}
       <img
         src={OCEAN_THEME_ASSETS.backdrop}
         alt=""
         draggable={false}
-        className="absolute inset-0 w-full h-full object-cover object-bottom pointer-events-none"
-      />
-      <img
-        src={OCEAN_THEME_ASSETS.oceanSurface}
-        alt=""
-        draggable={false}
-        className="absolute top-0 inset-x-0 w-full h-[24%] object-cover object-bottom opacity-85 pointer-events-none"
+        className="pointer-events-none fixed inset-0 z-0 h-full w-full object-cover object-bottom"
       />
 
-      {/* Ambient Floating Ocean Props */}
+      {/* Dekorasi Laut Mengambang Tetap Diam */}
       <div
         ref={decorRef}
-        className="absolute inset-0 pointer-events-none overflow-hidden"
+        className="pointer-events-none fixed inset-0 z-10 overflow-hidden"
         aria-hidden="true"
       >
         <img
           src={OCEAN_THEME_ASSETS.ship}
           alt=""
-          className="ocean-floater hidden md:block absolute top-4 left-[4%] w-24 h-24 lg:w-28 lg:h-28 2xl:w-44 2xl:h-44 object-contain opacity-95 drop-shadow-lg"
+          className="ocean-floater hidden md:block absolute top-24 left-[2.5%] h-20 w-20 object-contain opacity-95 drop-shadow-lg lg:h-24 lg:w-24 2xl:h-36 2xl:w-36"
         />
         <img
           src={OCEAN_THEME_ASSETS.bubbleBlue}
           alt=""
-          className="ocean-floater hidden sm:block absolute top-8 right-[6%] w-12 h-12 lg:w-16 lg:h-16 2xl:w-24 2xl:h-24 object-contain opacity-90"
+          className="ocean-floater hidden sm:block absolute top-24 right-[4.5%] h-11 w-11 object-contain opacity-90 lg:h-14 lg:w-14 2xl:h-20 2xl:w-20"
         />
         <img
           src={OCEAN_THEME_ASSETS.bubbleYellow}
           alt=""
-          className="ocean-floater hidden lg:block absolute top-24 right-[11%] w-9 h-9 lg:w-11 lg:h-11 2xl:w-16 2xl:h-16 object-contain opacity-85"
+          className="ocean-floater hidden lg:block absolute top-38 right-[8.5%] h-8 w-8 object-contain opacity-85 lg:h-10 lg:w-10 2xl:h-14 2xl:w-14"
         />
         <img
           src={OCEAN_THEME_ASSETS.bubblePink}
           alt=""
-          className="ocean-floater hidden md:block absolute bottom-10 left-[3%] w-14 h-14 2xl:w-24 2xl:h-24 object-contain opacity-80"
+          className="ocean-floater hidden md:block absolute bottom-10 left-[3%] h-12 w-12 object-contain opacity-80 2xl:h-20 2xl:w-20"
         />
       </div>
 
-      {/* Main Content Container (IFP Touch Friendly) */}
-      <div className="relative z-10 max-w-7xl 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-10 2xl:px-16 py-6 md:py-8 2xl:py-12 flex flex-col justify-center min-h-dvh">
-        {/* Top-Left Home Button back to Landing Activity Menu */}
-        <div className="hidden md:flex md:absolute md:top-5 md:left-6 lg:top-6 lg:left-10 2xl:top-10 2xl:left-16 z-30">
-          <Link
-            to="/"
-            aria-label="Kembali ke Menu Utama TIRTANUSA"
-            title="Kembali ke Menu Utama"
-            className="flex h-[68px] w-[68px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus:outline-none lg:h-[84px] lg:w-[84px] 2xl:h-[112px] 2xl:w-[112px]"
-          >
-            <img
-              src={OCEAN_THEME_ASSETS.home}
-              alt="Home"
-              draggable={false}
-              className="h-full w-full object-contain drop-shadow-lg"
-            />
-          </Link>
+      {/* Bar Navigasi & Judul Atas Tetap (Tidak Ikut Terscroll) */}
+      <header className="relative z-30 mx-auto flex w-full max-w-[1440px] shrink-0 items-center justify-between gap-3 px-4 pt-3 pb-3 sm:px-6 md:pt-4 md:pb-4 lg:px-10 2xl:max-w-[1860px] 2xl:px-14 2xl:pt-6 2xl:pb-6">
+        {/* Tombol Home Kembali ke Activity Menu */}
+        <Link
+          to="/"
+          aria-label="Kembali ke Menu Utama TIRTANUSA"
+          title="Kembali ke Menu Utama"
+          className="flex h-[56px] w-[56px] shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus:outline-none sm:h-[64px] sm:w-[64px] lg:h-[72px] lg:w-[72px] 2xl:h-[96px] 2xl:w-[96px]"
+        >
+          <img
+            src={OCEAN_THEME_ASSETS.home}
+            alt="Home"
+            draggable={false}
+            className="h-full w-full object-contain drop-shadow-lg"
+          />
+        </Link>
+
+        {/* Papan Judul Tengah */}
+        <div className="inline-block rounded-[1.5rem] border-4 border-[#F59E0B] bg-[#FFF8E7] px-5 py-2 text-center shadow-[0_7px_0_#D97706,0_14px_24px_rgba(7,46,79,0.32)] sm:px-8 sm:py-2.5 2xl:rounded-[2rem] 2xl:px-14 2xl:py-4">
+          <h1 className="font-kid-display text-xl leading-tight font-bold tracking-tight text-[#0C4A6E] sm:text-3xl lg:text-[2rem] 2xl:text-5xl">
+            Dunia Bermain Laut
+          </h1>
+          {accessContext ? (
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-2 text-xs font-extrabold text-[#0284C7] sm:text-sm 2xl:text-lg">
+              <span>
+                {accessContext.schoolName} ({accessContext.ownerName}) • Kode:{' '}
+                <strong className="tracking-wider text-[#0C4A6E]">{accessContext.code}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={handleChangeCode}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-900 hover:bg-amber-200 transition"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Ganti Kode
+              </button>
+            </div>
+          ) : (
+            <p className="mt-0.5 text-xs font-extrabold text-[#0284C7] sm:text-sm lg:text-[0.92rem] 2xl:text-xl">
+              Masukkan kode unik 6 digit dari Guru atau Admin untuk mulai bermain!
+            </p>
+          )}
         </div>
 
-        {/* Top-Right Audio Controls matching Guided Writing icon buttons */}
-        <div className="flex items-center justify-between md:justify-end -space-x-1 lg:space-x-0.5 mb-2 md:mb-0 md:absolute md:top-5 md:right-6 lg:top-6 lg:right-10 2xl:top-10 2xl:right-16 z-30">
-          <Link
-            to="/"
-            aria-label="Kembali ke Menu Utama TIRTANUSA"
-            className="flex md:hidden h-[68px] w-[68px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus:outline-none"
-          >
-            <img
-              src={OCEAN_THEME_ASSETS.home}
-              alt="Home"
-              draggable={false}
-              className="h-full w-full object-contain drop-shadow-lg"
-            />
-          </Link>
+        {/* Tombol Suara ON/OFF & Volume */}
+        <div className="flex shrink-0 items-center -space-x-1 lg:space-x-0.5">
           <button
             type="button"
             data-testid="btn-gamecenter-sound"
             onClick={handleToggleSound}
             aria-label={isMuted || volume === 0 ? 'Nyalakan musik tema' : 'Matikan musik tema'}
             title={isMuted || volume === 0 ? 'Nyalakan musik' : 'Matikan musik'}
-            className="flex h-[68px] w-[68px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus:outline-none lg:h-[84px] lg:w-[84px] 2xl:h-[112px] 2xl:w-[112px]"
+            className="flex h-[56px] w-[56px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus:outline-none sm:h-[64px] sm:w-[64px] lg:h-[72px] lg:w-[72px] 2xl:h-[96px] 2xl:w-[96px]"
           >
             <img
               src={isMuted || volume === 0 ? OCEAN_THEME_ASSETS.soundOff : OCEAN_THEME_ASSETS.soundOn}
@@ -324,7 +396,7 @@ export const GameCenterHome: React.FC = () => {
             onClick={() => setIsVolumeModalOpen((v) => !v)}
             aria-label="Atur volume musik"
             title="Atur volume musik"
-            className="flex h-[68px] w-[68px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus:outline-none lg:h-[84px] lg:w-[84px] 2xl:h-[112px] 2xl:w-[112px]"
+            className="flex h-[56px] w-[56px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus:outline-none sm:h-[64px] sm:w-[64px] lg:h-[72px] lg:w-[72px] 2xl:h-[96px] 2xl:w-[96px]"
           >
             <img
               src={OCEAN_THEME_ASSETS.settings}
@@ -334,151 +406,226 @@ export const GameCenterHome: React.FC = () => {
             />
           </button>
         </div>
+      </header>
 
-        {/* Volume Modal (Guided Writing Settings pattern) */}
-        {isVolumeModalOpen && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-6 backdrop-blur-xs"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Pengaturan Volume Musik"
-            onClick={() => setIsVolumeModalOpen(false)}
-          >
+      {/* Zona Scroll Khusus Daftar Menu Game atau Gerbang Kode Unik */}
+      {!accessContext ? (
+        <div className="relative z-20 flex flex-1 items-center justify-center px-4 pb-8">
+          <div className="w-full max-w-md rounded-[2rem] border-4 border-[#F59E0B] bg-[#FFFDF7] p-6 text-center shadow-[0_10px_0_#D97706,0_20px_40px_rgba(7,46,79,0.38)] sm:p-8 2xl:max-w-xl 2xl:p-10">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-100 text-sky-700 2xl:h-20 2xl:w-20">
+              <KeyRound className="h-8 w-8 2xl:h-10 2xl:w-10" />
+            </div>
+            <h2 className="font-kid-display text-2xl font-bold text-[#0C4A6E] 2xl:text-4xl">
+              {isCheckingStoredCode ? 'Memeriksa Kode...' : 'Masuk Game Center'}
+            </h2>
+            <p className="mt-2 text-sm font-bold text-[#336B87] 2xl:text-lg">
+              Masukkan 6 digit kode unik (huruf & angka) yang dibuat di dashboard Guru / Admin.
+            </p>
+
+            {!isCheckingStoredCode && (
+              <form onSubmit={handleSubmitCode} className="mt-5 space-y-4">
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={codeInput}
+                  onChange={(e) =>
+                    setCodeInput(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())
+                  }
+                  placeholder="CONTOH: SINTA1"
+                  aria-label="Kode Unik 6 Digit"
+                  className="w-full rounded-2xl border-4 border-sky-300 bg-sky-50 px-4 py-3.5 text-center font-mono text-2xl font-black tracking-[0.35em] text-[#0C4A6E] uppercase placeholder:text-base placeholder:tracking-normal placeholder:font-bold placeholder:text-sky-400 focus:border-sky-500 focus:outline-none 2xl:py-5 2xl:text-4xl"
+                />
+                {gateError && (
+                  <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700 border border-rose-200">
+                    {gateError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={isSubmittingCode || codeInput.length !== 6}
+                  className="w-full cursor-pointer rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-6 py-3.5 font-kid-display text-lg font-bold text-white shadow-[0_5px_0_#15803D] transition hover:brightness-105 active:translate-y-1 disabled:cursor-not-allowed disabled:opacity-50 2xl:py-5 2xl:text-2xl"
+                >
+                  {isSubmittingCode ? 'Memverifikasi...' : 'Masuk Bermain'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="gc-games-scroll relative z-20 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className="mx-auto max-w-[1120px] px-4 pt-3 pb-6 sm:px-6 md:pt-4 lg:px-8 2xl:max-w-[1620px] 2xl:px-14 2xl:pt-5 2xl:pb-10">
+            {/* 6 Card Pertama (3 Atas + 3 Bawah) Muat Rapi di 1 Layar Fullscreen */}
             <div
-              className="relative flex w-full max-w-[540px] flex-col items-center rounded-[36px] border-4 border-amber-400 bg-gradient-to-b from-amber-50 to-orange-50 px-7 py-8 shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
+              ref={gridRef}
+              className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 md:gap-4 lg:gap-4.5 2xl:gap-7"
             >
-              <button
-                type="button"
-                onClick={() => setIsVolumeModalOpen(false)}
-                aria-label="Tutup pengaturan volume"
-                className="absolute -top-6 -right-6 flex h-[76px] w-[76px] cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-90 focus:outline-none lg:h-[90px] lg:w-[90px]"
-              >
-                <img
-                  src={OCEAN_THEME_ASSETS.close}
-                  alt="Tutup"
-                  draggable={false}
-                  className="h-full w-full object-contain drop-shadow-xl"
-                />
-              </button>
+              {games.map(({ definition }, idx) => {
+                const palette =
+                  CARD_PALETTES[definition.slug] ?? CARD_PALETTES['number-ordering'];
+                const shortSummary =
+                  KID_FRIENDLY_SUMMARIES[definition.slug] ?? definition.description;
+                const centerLastSingle =
+                  idx === games.length - 1 && games.length % 3 === 1 ? 'md:col-start-2' : '';
+                const isLocked = accessContext.disabledGameSlugs.includes(definition.slug);
 
-              <h2 className="font-kid-display mb-6 text-center text-3xl font-bold text-amber-950">
-                Volume Musik
-              </h2>
+                if (isLocked) {
+                  return (
+                    <div
+                      key={definition.slug}
+                      data-testid={`game-card-${definition.slug}-locked`}
+                      aria-disabled="true"
+                      className={`ocean-game-card relative flex flex-col justify-between rounded-[1.55rem] border-4 border-slate-300 bg-slate-100/95 p-2.5 opacity-80 shadow-[0_10px_0_#94A3B8] select-none md:p-3 2xl:rounded-[2rem] 2xl:p-4 ${centerLastSingle}`}
+                    >
+                      <div className="relative h-24 w-full overflow-hidden rounded-[1.1rem] border-2 border-slate-300 grayscale sm:h-26 lg:h-[6.65rem] xl:h-[7.15rem] 2xl:h-44">
+                        <KindergartenCardArt slug={definition.slug} />
+                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/55 text-white">
+                          <Lock className="h-8 w-8 2xl:h-12 2xl:w-12" />
+                          <span className="mt-1 rounded-full bg-slate-900/80 px-3 py-0.5 text-xs font-extrabold uppercase tracking-wide 2xl:text-base">
+                            Terkunci
+                          </span>
+                        </div>
+                      </div>
 
-              <div className="flex w-full items-center gap-5 rounded-[28px] border-4 border-amber-200 bg-white px-6 py-5 shadow-sm">
-                <img
-                  src={OCEAN_THEME_ASSETS.btnMusic}
-                  alt="Volume Musik"
-                  draggable={false}
-                  className="h-[74px] w-[74px] shrink-0 object-contain drop-shadow lg:h-[88px] lg:w-[88px]"
-                />
-                <div className="flex flex-1 flex-col gap-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-kid-display text-xl font-bold text-slate-800">
-                      Musik Latar
-                    </span>
-                    <span className="font-kid-display text-xl font-bold text-amber-700 tabular-nums">
-                      {isMuted ? 0 : Math.round(volume * 100)}%
-                    </span>
+                      <div className="px-1.5 pt-2 pb-1 text-center 2xl:pt-4 2xl:pb-2">
+                        <h2 className="font-kid-display text-base leading-tight font-bold text-slate-600 sm:text-lg lg:text-[1.1rem] xl:text-[1.18rem] 2xl:text-3xl">
+                          {definition.title}
+                        </h2>
+                        <p className="mt-0.5 line-clamp-1 text-xs font-bold text-slate-500 lg:text-[0.8rem] 2xl:text-xl">
+                          Dinonaktifkan oleh administrator sekolah
+                        </p>
+                      </div>
+
+                      <div className="flex justify-center pt-1 pb-1">
+                        <span className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-300 px-5 py-2 text-sm font-extrabold text-slate-600 2xl:px-7 2xl:py-3 2xl:text-xl">
+                          <Lock className="h-4 w-4" />
+                          Nonaktif
+                        </span>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <Link
+                    key={definition.slug}
+                    to={`/game-center/play/${definition.slug}`}
+                    onClick={() => handleStartGame(definition.slug)}
+                    data-testid={`game-card-${definition.slug}`}
+                    className={`ocean-game-card group flex flex-col justify-between rounded-[1.55rem] border-4 bg-[#FFFDF7] p-2.5 transition-transform duration-150 hover:-translate-y-1.5 active:translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300 md:p-3 2xl:rounded-[2rem] 2xl:p-4 ${palette.shellBorder} ${palette.bottomShadow} ${centerLastSingle}`}
+                  >
+                  {/* Bingkai Ilustrasi Permainan */}
+                  <div className="h-24 w-full overflow-hidden rounded-[1.1rem] border-2 border-[#BAE6FD] shadow-inner sm:h-26 lg:h-[6.65rem] xl:h-[7.15rem] 2xl:h-44">
+                    <KindergartenCardArt slug={definition.slug} />
                   </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={isMuted ? 0 : Math.round(volume * 100)}
-                    onChange={(e) => {
-                      const nextVol = Number(e.target.value) / 100;
-                      setVolume(nextVol);
-                      const audio = bgmRef.current;
-                      if (audio && nextVol > 0) {
-                        audio.muted = false;
-                        void audio.play().catch(() => {});
-                      }
-                    }}
-                    className="h-3 w-full cursor-pointer accent-amber-500"
-                  />
+
+                  {/* Judul & Deskripsi Ringkas */}
+                  <div className="px-1.5 pt-2 pb-1 text-center 2xl:pt-4 2xl:pb-2">
+                    <h2
+                      className={`font-kid-display text-base leading-tight font-bold sm:text-lg lg:text-[1.1rem] xl:text-[1.18rem] 2xl:text-3xl ${palette.titleColor}`}
+                    >
+                      {definition.title}
+                    </h2>
+                    <p className="mt-0.5 line-clamp-1 text-xs font-bold text-[#336B87] lg:text-[0.8rem] 2xl:text-xl">
+                      {shortSummary}
+                    </p>
+                  </div>
+
+                  {/* Tombol Hijau EduPlay Main! */}
+                  <div className="flex justify-center pt-0.5 pb-0.5">
+                    <div className="relative inline-flex aspect-[2064/1152] w-36 items-center justify-center transition-transform duration-150 group-hover:scale-105 sm:w-38 lg:w-40 2xl:w-56">
+                      <img
+                        src={OCEAN_THEME_ASSETS.framePlay}
+                        alt=""
+                        draggable={false}
+                        className="absolute inset-0 h-full w-full object-contain drop-shadow-[0_4px_8px_rgba(12,74,110,0.28)]"
+                      />
+                      <span className="relative z-10 inline-flex items-center justify-center gap-1 pr-2 pb-[3%] font-kid-display text-base font-bold text-white drop-shadow-[0_2px_3px_rgba(0,0,0,0.55)] sm:text-[1.05rem] 2xl:text-2xl">
+                        <img
+                          src={OCEAN_THEME_ASSETS.playGlyph}
+                          alt=""
+                          draggable={false}
+                          className="-mx-2.5 h-9 w-9 object-contain sm:-mx-3 sm:h-10 sm:w-10 2xl:-mx-4 2xl:h-16 2xl:w-16"
+                        />
+                        <span>Main!</span>
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      )}
+
+      {/* Modal Pengaturan Volume Musik */}
+      {isVolumeModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-6 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pengaturan Volume Musik"
+          onClick={() => setIsVolumeModalOpen(false)}
+        >
+          <div
+            className="relative flex w-full max-w-[540px] flex-col items-center rounded-[36px] border-4 border-amber-400 bg-gradient-to-b from-amber-50 to-orange-50 px-7 py-8 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setIsVolumeModalOpen(false)}
+              aria-label="Tutup pengaturan volume"
+              className="absolute -top-6 -right-6 flex h-[76px] w-[76px] cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-90 focus:outline-none lg:h-[90px] lg:w-[90px]"
+            >
+              <img
+                src={OCEAN_THEME_ASSETS.close}
+                alt="Tutup"
+                draggable={false}
+                className="h-full w-full object-contain drop-shadow-xl"
+              />
+            </button>
+
+            <h2 className="font-kid-display mb-6 text-center text-3xl font-bold text-amber-950">
+              Volume Musik
+            </h2>
+
+            <div className="flex w-full items-center gap-5 rounded-[28px] border-4 border-amber-200 bg-white px-6 py-5 shadow-sm">
+              <img
+                src={OCEAN_THEME_ASSETS.btnMusic}
+                alt="Volume Musik"
+                draggable={false}
+                className="h-[74px] w-[74px] shrink-0 object-contain drop-shadow lg:h-[88px] lg:w-[88px]"
+              />
+              <div className="flex flex-1 flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-kid-display text-xl font-bold text-slate-800">
+                    Musik Latar
+                  </span>
+                  <span className="font-kid-display text-xl font-bold text-amber-700 tabular-nums">
+                    {isMuted ? 0 : Math.round(volume * 100)}%
+                  </span>
                 </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={isMuted ? 0 : Math.round(volume * 100)}
+                  onChange={(e) => {
+                    const nextVol = Number(e.target.value) / 100;
+                    setVolume(nextVol);
+                    const audio = bgmRef.current;
+                    if (audio && nextVol > 0) {
+                      audio.muted = false;
+                      void audio.play().catch(() => {});
+                    }
+                  }}
+                  className="h-3 w-full cursor-pointer accent-amber-500"
+                />
               </div>
             </div>
           </div>
-        )}
-
-        {/* Wooden / Sand Signboard Header */}
-        <header className="text-center mb-6 md:mb-8 2xl:mb-12">
-          <div className="inline-block px-7 sm:px-10 py-3.5 sm:py-4 2xl:px-16 2xl:py-6 rounded-[2rem] bg-[#FFF8E7] border-4 border-[#F59E0B] shadow-[0_10px_0_#D97706,0_18px_30px_rgba(7,46,79,0.35)]">
-            <h1 className="font-kid-display text-3xl sm:text-4xl lg:text-5xl 2xl:text-7xl font-bold text-[#0C4A6E] tracking-tight">
-              Taman Bermain Laut TK
-            </h1>
-            <p className="text-sm sm:text-base lg:text-lg 2xl:text-2xl font-extrabold text-[#0284C7] mt-1">
-              Sentuh gambar permainan untuk mulai belajar sambil bermain!
-            </p>
-          </div>
-        </header>
-
-        {/* Ocean Game Portal Cards */}
-        <div
-          ref={gridRef}
-          className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5 md:gap-6 lg:gap-7 2xl:gap-10"
-        >
-          {games.map(({ definition }, idx) => {
-            const palette =
-              CARD_PALETTES[definition.slug] ?? CARD_PALETTES['number-ordering'];
-            const shortSummary =
-              KID_FRIENDLY_SUMMARIES[definition.slug] ?? definition.description;
-            const centerLastSingle =
-              idx === games.length - 1 && games.length % 3 === 1 ? 'md:col-start-2' : '';
-
-            return (
-              <Link
-                key={definition.slug}
-                to={`/game-center/play/${definition.slug}`}
-                onClick={() => handleStartGame(definition.slug)}
-                data-testid={`game-card-${definition.slug}`}
-                className={`ocean-game-card group bg-[#FFFDF7] rounded-[2rem] p-3.5 md:p-4 2xl:p-6 border-4 ${palette.shellBorder} ${palette.bottomShadow} flex flex-col justify-between transition-transform duration-150 hover:-translate-y-1.5 active:translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300 ${centerLastSingle}`}
-              >
-                {/* Framed Illustration Window */}
-                <div className="w-full h-36 sm:h-40 lg:h-44 2xl:h-64 rounded-[1.4rem] overflow-hidden border-2 border-[#BAE6FD] shadow-inner">
-                  <KindergartenCardArt slug={definition.slug} />
-                </div>
-
-                {/* Short Title & Friendly Cue */}
-                <div className="text-center px-2 pt-3 pb-2 2xl:pt-5 2xl:pb-3">
-                  <h2
-                    className={`font-kid-display text-2xl lg:text-[1.7rem] 2xl:text-4xl font-bold leading-snug ${palette.titleColor}`}
-                  >
-                    {definition.title}
-                  </h2>
-                  <p className="text-sm lg:text-base 2xl:text-2xl font-bold text-[#336B87] mt-0.5 line-clamp-1">
-                    {shortSummary}
-                  </p>
-                </div>
-
-                {/* EduPlay Glossy Green Ocean Frame Play CTA */}
-                <div className="flex justify-center pt-1 pb-0.5">
-                  <div className="relative inline-flex items-center justify-center aspect-[2064/1152] w-44 sm:w-48 2xl:w-68 transition-transform duration-150 group-hover:scale-105">
-                    <img
-                      src={OCEAN_THEME_ASSETS.framePlay}
-                      alt=""
-                      draggable={false}
-                      className="absolute inset-0 w-full h-full object-contain drop-shadow-[0_4px_8px_rgba(12,74,110,0.28)]"
-                    />
-                    <span className="relative z-10 inline-flex items-center justify-center gap-1 pr-2 pb-[3%] font-kid-display text-white font-bold text-lg sm:text-xl 2xl:text-3xl drop-shadow-[0_2px_3px_rgba(0,0,0,0.55)]">
-                      <img
-                        src={OCEAN_THEME_ASSETS.playGlyph}
-                        alt=""
-                        draggable={false}
-                        className="-mx-3 sm:-mx-3.5 2xl:-mx-5 w-12 h-12 sm:w-14 sm:h-14 2xl:w-20 2xl:h-20 object-contain"
-                      />
-                      <span>Main!</span>
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
         </div>
-      </div>
+      )}
     </div>
   );
 };

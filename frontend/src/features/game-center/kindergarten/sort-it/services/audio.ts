@@ -67,8 +67,7 @@ class GameAudioService {
       this.stopSpeech()
     }
 
-    // Hangatkan AudioContext sejak interaksi pertama sebelum event click berjalan
-    this.attachPreUnlockListeners()
+    // Listener pre-unlock hanya dipasang saat SortItGame aktif (lewat unlock()), bukan saat modul di-import.
 
     if ('speechSynthesis' in window) {
       this.refreshVoices()
@@ -326,6 +325,7 @@ class GameAudioService {
 
   // Menghentikan seluruh musik latar & suara bicara sekaligus (dipanggil saat keluar dari SortItGame)
   public stopAll(): void {
+    this.detachPreUnlockListeners()
     this.stopBgmLoop()
     this.stopSpeech()
   }

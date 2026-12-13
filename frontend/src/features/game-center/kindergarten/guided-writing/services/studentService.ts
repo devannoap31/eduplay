@@ -1,4 +1,5 @@
 import { ClassRoom, Student } from '../types';
+import { fetchKioskStudents } from '../../../../../services/kiosk.service';
 
 const MOCK_CLASSES: ClassRoom[] = [
   { id: 'tk-a', name: 'Kelas A', description: 'Kelompok A' },
@@ -64,6 +65,16 @@ export const studentService = {
    * const res = await apiClient.get<Student[]>(`/classes/${classId}/students`);
    */
   async getStudents(classId = 'tk-a'): Promise<Student[]> {
+    const kioskList = await fetchKioskStudents();
+    if (kioskList && kioskList.length > 0) {
+      return kioskList.map((item, idx) => ({
+        id: item.id,
+        name: item.nickname || `Siswa ${idx + 1}`,
+        gender: idx % 2 === 0 ? 'P' : 'L',
+        classId,
+      }));
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 90));
     if (classId === 'gabungan') {
       return [

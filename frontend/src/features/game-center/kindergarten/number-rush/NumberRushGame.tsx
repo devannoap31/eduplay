@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { CountdownOverlay } from './components/CountdownOverlay';
+import { ExitConfirmModal } from './components/ExitConfirmModal';
 import { GameArena } from './components/GameArena';
 import { ResultsScreen } from './components/ResultsScreen';
 import { SettingsPauseModal } from './components/SettingsPauseModal';
@@ -41,12 +42,14 @@ export const NumberRushGame: React.FC = () => {
   const navigate = useNavigate();
 
   const [phase, setPhase] = useState<GamePhase>('setup');
-  const [setupStep, setSetupStep] = useState<SetupStep>('player-mode');
+  const [setupStep, setSetupStep] = useState<SetupStep>('tutorial');
+  const [isExitModalOpen, setIsExitModalOpen] = useState(false);
   const [playerMode, setPlayerMode] = useState<PlayerMode>('individual');
   const [availableStudents, setAvailableStudents] = useState<Student[]>(MOCK_STUDENTS);
   const [selectedStudents, setSelectedStudents] = useState<Student[]>([
     MOCK_STUDENTS[0],
   ]);
+  const [completedStudentIds, setCompletedStudentIds] = useState<string[]>([]);
   const [mathMode, setMathMode] = useState<MathMode>('number-shooting');
   const audioVolume = useGameAudioSettings((state) => state.volume);
   const audioMuted = useGameAudioSettings((state) => state.muted);
@@ -74,7 +77,7 @@ export const NumberRushGame: React.FC = () => {
       const mapped: Student[] = kioskList.map((item, idx) => ({
         id: item.id,
         name: item.nickname || `Siswa ${idx + 1}`,
-        avatar: '🐠',
+        gender: idx % 2 === 0 ? 'P' : 'L',
       }));
       setAvailableStudents(mapped);
       setSelectedStudents((prev) =>
@@ -117,21 +120,27 @@ export const NumberRushGame: React.FC = () => {
     toggleAudioMuted();
   }, [audioVolume, soundEnabled, toggleAudioMuted]);
 
-  const startRound = useCallback(() => {
-    const activePlayers =
-      playerMode === 'multiplayer'
-        ? selectedStudents.slice(0, 2)
-        : selectedStudents.slice(0, 1);
+  const startRoundWithPlayers = useCallback(
+    (playersOverride?: Student[]) => {
+      const source = playersOverride ?? selectedStudents;
+      const activePlayers =
+        playerMode === 'multiplayer' ? source.slice(0, 2) : source.slice(0, 1);
 
-    arenaStatsRef.current = activePlayers.map(buildInitialArenaStats);
-    setTimeLeft(GAME_DURATION_SECONDS);
-    setCountdownValue(COUNTDOWN_SECONDS);
-    setIsPaused(false);
-    setFinalSummary(null);
-    setSessionSeed((s) => s + 1);
-    setPhase('countdown');
-    numberRushAudio.countdown(soundEnabled, false);
-  }, [playerMode, selectedStudents, soundEnabled]);
+      arenaStatsRef.current = activePlayers.map(buildInitialArenaStats);
+      setTimeLeft(GAME_DURATION_SECONDS);
+      setCountdownValue(COUNTDOWN_SECONDS);
+      setIsPaused(false);
+      setFinalSummary(null);
+      setSessionSeed((s) => s + 1);
+      setPhase('countdown');
+      numberRushAudio.countdown(soundEnabled, false);
+    },
+    [playerMode, selectedStudents, soundEnabled],
+  );
+
+  const startRound = useCallback(() => {
+    startRoundWithPlayers();
+  }, [startRoundWithPlayers]);
 
   // 3-second pre-game countdown after clicking "Mulai Permainan" / "Main Lagi"
   useEffect(() => {
@@ -180,6 +189,11 @@ export const NumberRushGame: React.FC = () => {
 
     numberRushAudio.finish(soundEnabled);
     const snapshot = arenaStatsRef.current.map((item) => ({ ...item }));
+    setCompletedStudentIds((prev) => {
+      const set = new Set(prev);
+      snapshot.forEach((p) => set.add(p.playerId));
+      return Array.from(set);
+    });
     setFinalSummary({
       playerMode,
       mathMode,
@@ -211,6 +225,52 @@ export const NumberRushGame: React.FC = () => {
     navigate('/game-center');
   }, [navigate]);
 
+  const getNextTurnInfo = useCallback((): {
+    players: Student[];
+    shouldResetPool: boolean;
+  } => {
+    const completedSet = new Set(completedStudentIds);
+    const remaining = availableStudents.filter((s) => !completedSet.has(s.id));
+
+    if (playerMode === 'multiplayer') {
+      if (remaining.length >= 2) {
+        return { players: remaining.slice(0, 2), shouldResetPool: false };
+      }
+      if (remaining.length === 1) {
+        const partner =
+          availableStudents.find((s) => s.id !== remaining[0].id) ?? availableStudents[0];
+        return {
+          players: partner ? [remaining[0], partner] : [remaining[0]],
+          shouldResetPool: true,
+        };
+      }
+      return {
+        players: availableStudents.slice(0, 2),
+        shouldResetPool: true,
+      };
+    }
+
+    if (remaining.length >= 1) {
+      return { players: [remaining[0]], shouldResetPool: false };
+    }
+    return {
+      players: availableStudents.length > 0 ? [availableStudents[0]] : selectedStudents.slice(0, 1),
+      shouldResetPool: true,
+    };
+  }, [availableStudents, completedStudentIds, playerMode, selectedStudents]);
+
+  const handleNextTurn = useCallback(() => {
+    const { players, shouldResetPool } = getNextTurnInfo();
+    if (shouldResetPool) {
+      setCompletedStudentIds([]);
+    }
+    setSelectedStudents(players);
+    startRoundWithPlayers(players);
+  }, [getNextTurnInfo, startRoundWithPlayers]);
+
+  const nextTurnPreview = getNextTurnInfo();
+  const nextPlayersLabel = nextTurnPreview.players.map((p) => p.name).join(' & ');
+
   const mathModeTitle =
     MATH_MODE_OPTIONS.find((m) => m.id === mathMode)?.title ?? mathMode;
 
@@ -231,13 +291,15 @@ export const NumberRushGame: React.FC = () => {
           step={setupStep}
           playerMode={playerMode}
           students={availableStudents}
+          completedStudentIds={completedStudentIds}
           selectedStudents={selectedStudents}
           mathMode={mathMode}
           soundEnabled={soundEnabled}
           onToggleSound={handleToggleSound}
-          onExitToGameCenter={handleExitToGameCenter}
+          onRequestExitToGameCenter={() => setIsExitModalOpen(true)}
           onSelectPlayerMode={handleSelectPlayerMode}
           onSelectStudents={setSelectedStudents}
+          onResetCompleted={() => setCompletedStudentIds([])}
           onSelectMathMode={setMathMode}
           onGoToStep={setSetupStep}
           onStartGame={startRound}
@@ -252,13 +314,16 @@ export const NumberRushGame: React.FC = () => {
               <IconBubbleButton
                 icon="home"
                 label="Kembali ke Game Center"
-                sizeClass="h-[54px] w-[54px] md:h-[64px] md:w-[64px] 2xl:h-[92px] 2xl:w-[92px]"
-                onClick={handleExitToGameCenter}
+                sizeClass="h-[44px] w-[44px] sm:h-[54px] sm:w-[54px] md:h-[64px] md:w-[64px] 2xl:h-[92px] 2xl:w-[92px]"
+                onClick={() => {
+                  if (phase === 'playing') setIsPaused(true);
+                  setIsExitModalOpen(true);
+                }}
               />
               <IconBubbleButton
                 icon="previous"
                 label="Kembali ke Menu Number Rush"
-                sizeClass="h-[54px] w-[54px] md:h-[64px] md:w-[64px] 2xl:h-[92px] 2xl:w-[92px]"
+                sizeClass="h-[44px] w-[44px] sm:h-[54px] sm:w-[54px] md:h-[64px] md:w-[64px] 2xl:h-[92px] 2xl:w-[92px]"
                 onClick={handleBackToMenu}
               />
               <span className="hidden lg:inline-flex items-center ml-2 px-3.5 py-1 rounded-full bg-cyan-500/20 border border-cyan-300/35 text-xs md:text-sm 2xl:text-2xl font-extrabold text-cyan-200">
@@ -285,14 +350,14 @@ export const NumberRushGame: React.FC = () => {
               <IconBubbleButton
                 icon={soundEnabled ? 'soundOn' : 'soundOff'}
                 label={soundEnabled ? 'Matikan suara' : 'Aktifkan suara'}
-                sizeClass="h-[54px] w-[54px] md:h-[64px] md:w-[64px] 2xl:h-[92px] 2xl:w-[92px]"
+                sizeClass="h-[44px] w-[44px] sm:h-[54px] sm:w-[54px] md:h-[64px] md:w-[64px] 2xl:h-[92px] 2xl:w-[92px]"
                 onClick={handleToggleSound}
               />
               <IconBubbleButton
                 icon="settings"
                 label="Jeda dan pengaturan"
                 testId="btn-pause-toggle"
-                sizeClass="h-[54px] w-[54px] md:h-[64px] md:w-[64px] 2xl:h-[92px] 2xl:w-[92px]"
+                sizeClass="h-[44px] w-[44px] sm:h-[54px] sm:w-[54px] md:h-[64px] md:w-[64px] 2xl:h-[92px] 2xl:w-[92px]"
                 onClick={() => {
                   if (phase === 'playing') {
                     setIsPaused((p) => !p);
@@ -348,11 +413,18 @@ export const NumberRushGame: React.FC = () => {
       {phase === 'finished' && finalSummary && (
         <ResultsScreen
           summary={finalSummary}
-          onReplay={startRound}
+          nextPlayersLabel={nextPlayersLabel}
+          onNextTurn={handleNextTurn}
           onBackToMenu={handleBackToMenu}
-          onExitToGameCenter={handleExitToGameCenter}
+          onExitToGameCenter={() => setIsExitModalOpen(true)}
         />
       )}
+
+      <ExitConfirmModal
+        isOpen={isExitModalOpen}
+        onCancel={() => setIsExitModalOpen(false)}
+        onConfirm={handleExitToGameCenter}
+      />
     </div>
   );
 };

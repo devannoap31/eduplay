@@ -18,6 +18,7 @@ import { ResultScreen } from './screens/ResultScreen'
 import { TutorialScreen } from './screens/TutorialScreen'
 import { WelcomeScreen } from './screens/WelcomeScreen'
 import { gameAudio } from './services/audio'
+import { fetchKioskStudents, getStoredKioskToken, submitKioskGameResult } from '../../../../services/kiosk.service'
 import './sort-it.css'
 
 export interface SortItGameProps {
@@ -135,6 +136,31 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     gameAudio.unlock()
     return () => gameAudio.stopAll()
   }, [])
+
+  // Mengirim hasil permainan ke server Kiosk saat babak selesai (jika diakses dengan token kiosk)
+  useEffect(() => {
+    if (gameState !== 'completed' || !getStoredKioskToken()) return
+    let active = true
+    fetchKioskStudents().then((students) => {
+      if (!active || !students || students.length === 0) return
+      void submitKioskGameResult({
+        gameSlug: 'sort-it',
+        mode: 'INDIVIDUAL',
+        durationSeconds: 60,
+        players: [
+          {
+            studentId: students[0].id,
+            score: correctCount * 10,
+            correctCount,
+            missCount: 0,
+          },
+        ],
+      })
+    })
+    return () => {
+      active = false
+    }
+  }, [gameState, correctCount])
 
   // Penanda apakah sedang di tahap bermain aktif (ngaruh ke calmMode di WorldBackground & progres di GameHeader)
   const isGameplay =

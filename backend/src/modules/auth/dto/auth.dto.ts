@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class LoginDto {
   @IsString()
@@ -24,4 +24,24 @@ export class StudentQuickAccessLoginDto {
   @IsString()
   @IsNotEmpty({ message: 'Kode akses siswa wajib diisi' })
   code!: string;
+}
+
+export class UpdateProfileDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty({ message: 'Nama lengkap tidak boleh kosong' })
+  fullName?: string;
+
+  @IsOptional()
+  @IsEmail({}, { message: 'Format email tidak valid' })
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  currentPassword?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(6, { message: 'Password baru minimal 6 karakter' })
+  newPassword?: string;
 }

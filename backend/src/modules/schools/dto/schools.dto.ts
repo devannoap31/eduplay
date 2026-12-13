@@ -1,12 +1,14 @@
 import {
+  IsBoolean,
   IsEmail,
   IsEnum,
   IsNotEmpty,
   IsOptional,
   IsString,
   MaxLength,
+  MinLength,
 } from 'class-validator';
-import { ActiveStatus, EducationStage } from '@prisma/client';
+import { ActiveStatus, EducationStage, SubscriptionPlan } from '@prisma/client';
 
 export class CreateSchoolDto {
   @IsString()
@@ -33,6 +35,10 @@ export class CreateSchoolDto {
   @IsOptional()
   @IsEnum(EducationStage)
   stage?: EducationStage;
+
+  @IsOptional()
+  @IsEnum(SubscriptionPlan)
+  subscriptionPlan?: SubscriptionPlan;
 }
 
 export class UpdateSchoolDto {
@@ -55,9 +61,36 @@ export class UpdateSchoolDto {
   @IsOptional()
   @IsEnum(EducationStage)
   stage?: EducationStage;
+
+  @IsOptional()
+  @IsEnum(SubscriptionPlan)
+  subscriptionPlan?: SubscriptionPlan;
 }
 
 export class UpdateSchoolStatusDto {
   @IsEnum(ActiveStatus)
   status!: ActiveStatus;
+}
+
+export class CreateSchoolAdminDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Nama lengkap admin wajib diisi' })
+  fullName!: string;
+
+  @IsEmail({}, { message: 'Format email admin tidak valid' })
+  email!: string;
+
+  @IsString()
+  @MinLength(6, { message: 'Password minimal 6 karakter' })
+  password!: string;
+}
+
+export class UpdateSchoolSubscriptionDto {
+  @IsEnum(SubscriptionPlan)
+  plan!: SubscriptionPlan;
+}
+
+export class UpdateSchoolGameAccessDto {
+  @IsBoolean()
+  isEnabled!: boolean;
 }

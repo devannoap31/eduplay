@@ -1,8 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
-import { ActiveStatus } from '@prisma/client';
+import {
+  ExecutionContext,
+  ForbiddenException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ActiveStatus, RoleType, SubscriptionPlan } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service.js';
-import { hashToken } from '../utils/crypto.util.js';
 import { KioskGuard } from './kiosk.guard.js';
 
 function createContext(headers: Record<string, string | undefined>): {
@@ -19,7 +22,7 @@ function createContext(headers: Record<string, string | undefined>): {
 }
 
 describe('KioskGuard', () => {
-  it('rejects requests without x-kiosk-token header', async () => {
+  it('rejects requests without x-game-code header', async () => {
     const prisma = {} as PrismaService;
     const guard = new KioskGuard(prisma);
     const { ctx } = createContext({});
@@ -27,57 +30,87 @@ describe('KioskGuard', () => {
     await expect(guard.canActivate(ctx)).rejects.toThrow(UnauthorizedException);
   });
 
-  it('attaches kiosk context for an active valid token', async () => {
-    const rawToken = 'kiosk-secret-token';
+  it('attaches scoped context for an active 6-digit code (case-insensitive)', async () => {
     const prisma = {
-      kioskAccessToken: {
+      accountAccessCode: {
         findUnique: vi.fn().mockResolvedValue({
-          id: 'kt-1',
+          id: 'ac-1',
+          code: 'SINTA1',
           schoolId: 'school-1',
-          classId: 'class-1',
-          tokenHash: hashToken(rawToken),
-          status: ActiveStatus.ACTIVE,
-          revokedAt: null,
-          expiresAt: null,
-          school: { status: ActiveStatus.ACTIVE, deletedAt: null },
-          class: { status: ActiveStatus.ACTIVE },
+          classId: null,
+          user: {
+            id: 'u-1',
+            fullName: 'Ibu Sinta',
+            status: ActiveStatus.ACTIVE,
+            deletedAt: null,
+            userRoles: [{ role: { name: RoleType.TEACHER } }],
+            memberships: [{ schoolId: 'school-1' }],
+            teacherProfile: { classes: [{ id: 'class-tk-a' }] },
+          },
+          school: {
+            id: 'school-1',
+            name: 'TK Al Kautsar',
+            status: ActiveStatus.ACTIVE,
+            deletedAt: null,
+            subscriptionPlan: SubscriptionPlan.UNLIMITED,
+            subscriptionStartsAt: new Date(),
+            subscriptionExpiresAt: null,
+          },
         }),
-        update: vi.fn().mockResolvedValue({}),
       },
     } as unknown as PrismaService;
 
     const guard = new KioskGuard(prisma);
-    const { ctx, req } = createContext({ 'x-kiosk-token': rawToken });
+    const { ctx, req } = createContext({ 'x-game-code': 'sinta1' });
 
     const allowed = await guard.canActivate(ctx);
     expect(allowed).toBe(true);
     expect(req.kiosk).toEqual({
-      tokenId: 'kt-1',
+      codeId: 'ac-1',
+      code: 'SINTA1',
+      ownerUserId: 'u-1',
+      ownerName: 'Ibu Sinta',
+      ownerRole: RoleType.TEACHER,
       schoolId: 'school-1',
-      classId: 'class-1',
+      schoolName: 'TK Al Kautsar',
+      classIds: ['class-tk-a'],
     });
   });
 
-  it('rejects revoked kiosk tokens', async () => {
+  it('rejects when school subscription is expired', async () => {
+    const pastDate = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
     const prisma = {
-      kioskAccessToken: {
+      accountAccessCode: {
         findUnique: vi.fn().mockResolvedValue({
-          id: 'kt-1',
-          schoolId: 'school-1',
-          classId: 'class-1',
-          status: ActiveStatus.INACTIVE,
-          revokedAt: new Date(),
-          expiresAt: null,
-          school: { status: ActiveStatus.ACTIVE, deletedAt: null },
-          class: { status: ActiveStatus.ACTIVE },
+          id: 'ac-2',
+          code: 'EXPIRE',
+          schoolId: 'school-2',
+          classId: null,
+          user: {
+            id: 'u-2',
+            fullName: 'Admin Sekolah',
+            status: ActiveStatus.ACTIVE,
+            deletedAt: null,
+            userRoles: [{ role: { name: RoleType.SCHOOL_ADMIN } }],
+            memberships: [{ schoolId: 'school-2' }],
+            teacherProfile: null,
+          },
+          school: {
+            id: 'school-2',
+            name: 'TK Percobaan',
+            status: ActiveStatus.ACTIVE,
+            deletedAt: null,
+            subscriptionPlan: SubscriptionPlan.TRIAL_7_DAYS,
+            subscriptionStartsAt: new Date(Date.now() - 9 * 24 * 60 * 60 * 1000),
+            subscriptionExpiresAt: pastDate,
+          },
         }),
-        update: vi.fn(),
       },
     } as unknown as PrismaService;
 
     const guard = new KioskGuard(prisma);
-    const { ctx } = createContext({ 'x-kiosk-token': 'revoked-token' });
+    const { ctx } = createContext({ 'x-game-code': 'EXPIRE' });
 
-    await expect(guard.canActivate(ctx)).rejects.toThrow(UnauthorizedException);
+    await expect(guard.canActivate(ctx)).rejects.toThrow(ForbiddenException);
   });
 });

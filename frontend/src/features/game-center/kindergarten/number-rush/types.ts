@@ -4,13 +4,14 @@ export type MathMode = 'number-shooting' | 'addition' | 'subtraction' | 'mixed';
 
 export type QuestionKind = Exclude<MathMode, 'mixed'>;
 
-export type SetupStep = 'player-mode' | 'student-select' | 'math-mode';
+export type SetupStep = 'tutorial' | 'player-mode' | 'student-select' | 'math-mode';
 
 export type GamePhase = 'setup' | 'countdown' | 'playing' | 'finished';
 
 export interface Student {
   id: string;
   name: string;
+  gender?: 'L' | 'P';
 }
 
 export type BubbleColor = 'blue' | 'green' | 'pink' | 'purple' | 'yellow';
