@@ -32,7 +32,6 @@ import {
 import { GameStage } from './components/GameStage';
 import { HudBar } from './components/HudBar';
 import { SettingsModal } from './components/SettingsModal';
-import { ExitConfirmModal } from './components/ExitConfirmModal';
 import { ModeSelectScreen } from './components/ModeSelectScreen';
 import { MenuScreen } from './components/MenuScreen';
 import { ClassPickScreen } from './components/ClassPickScreen';
@@ -131,12 +130,14 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
     return saved ?? DEFAULT_SETTINGS;
   });
 
-  const [isExitOpen, setIsExitOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const completedByClass = completedMapByMode[writingMode];
   const activeClassId = selectedClass?.id ?? '';
   const completedStudentIds = activeClassId ? (completedByClass[activeClassId] ?? []) : [];
+  const completedStudentSet = new Set(completedStudentIds);
+  const doneStudentCount =
+    students.length - students.filter((s) => !completedStudentSet.has(s.id)).length;
 
   const loadClasses = useCallback(() => {
     setClassesLoading(true);
@@ -347,8 +348,7 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
     writingMode,
   ]);
 
-  const handleConfirmExit = useCallback(() => {
-    setIsExitOpen(false);
+  const handleExitToGameCenter = useCallback(() => {
     if (onExit) {
       onExit();
     } else if (routerFallbackExit) {
@@ -696,12 +696,13 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
         setScreen('modeSelect');
         break;
       case 'modeSelect':
-        setIsExitOpen(true);
+        handleExitToGameCenter();
         break;
     }
   }, [
     activePlayers.length,
     classPickPurpose,
+    handleExitToGameCenter,
     screen,
     screenBeforeStudentList,
     selectedClass?.id,
@@ -763,7 +764,11 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
       <HudBar
         title={SCREEN_TITLES[screen]}
         musicEnabled={settings.musicEnabled && settings.sfxEnabled}
-        onHomeClick={() => setIsExitOpen(true)}
+        studentProgressBadge={`${doneStudentCount}/${students.length}`}
+        onHomeClick={() => {
+          audioManager.playSfx('tap');
+          handleExitToGameCenter();
+        }}
         onBackClick={handleBackClick}
         onToggleMusic={() => {
           const nextEnabled = !(settings.musicEnabled && settings.sfxEnabled);
@@ -890,12 +895,6 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
           />
         )}
       </main>
-
-      <ExitConfirmModal
-        isOpen={isExitOpen}
-        onCancel={() => setIsExitOpen(false)}
-        onConfirm={handleConfirmExit}
-      />
 
       <SettingsModal
         isOpen={isSettingsOpen}
