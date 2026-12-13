@@ -1,3 +1,8 @@
+/**
+ * shapeAssets.ts — Peta gambar benda untuk babak Tebak Bentuk (Babak 2).
+ * Mengimpor 24 gambar .webp dari assets/shapes/ agar Vite membundelnya sebagai URL,
+ * lalu dipakai di gameLevels.ts (SHAPE_POOL & ikon babak) dan TutorialScreen.tsx.
+ */
 import beachballImg from '../assets/shapes/beachball.webp'
 import bookImg from '../assets/shapes/book.webp'
 import buttonImg from '../assets/shapes/button.webp'
@@ -23,6 +28,7 @@ import wandImg from '../assets/shapes/wand.webp'
 import watermelonImg from '../assets/shapes/watermelon.webp'
 import windowImg from '../assets/shapes/window.webp'
 
+/** Objek lookup kunci bentuk -> URL gambar (ngaruh ke imageSrc benda di Tebak Bentuk). */
 export const SHAPE_ASSET_MAP = {
   soccerball: soccerballImg,
   donut: donutImg,

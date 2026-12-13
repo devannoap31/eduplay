@@ -1,3 +1,8 @@
+/**
+ * ColorSortScreen.tsx — Layar permainan inti untuk 4 babak: Tebak Warna, Tebak Bentuk, Tebak Bayangan, & Tebak Tempat.
+ * Mengelola daftar benda mengambang (GameObject), keranjang/bayangan target (SortingBasket / ShapeShadowSlot),
+ * deteksi jatuhan drag & drop via koordinat layar, animasi benda terbang ke keranjang, dan popup selebrasi.
+ */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CorrectCelebrationPopup } from '../components/CorrectCelebrationPopup'
 import { GameMascot } from '../components/GameMascot'
@@ -97,11 +102,13 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   const isLastItemRef = useRef(false)
   const onAnimationCompleteRef = useRef(onAnimationComplete)
 
+  // Mengelola animasi saat gameState berubah: terbang ke keranjang (correct), goyang lembut (retry), atau fokus remote TV
   useEffect(() => {
     onAnimationCompleteRef.current = onAnimationComplete
     isLastItemRef.current = remainingObjects.length <= 1
   }, [onAnimationComplete, remainingObjects.length])
 
+  // Menentukan susunan kolom grid keranjang/bayangan bawah agar tetap rapi di HP, tablet, maupun IFP
   const basketGridClass = useMemo(() => {
     const count = baskets.length
     if (count === 3) return 'grid-cols-3 gap-2 sm:gap-6'
@@ -127,6 +134,7 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
     }
   }
 
+  // Mengecek apakah titik jari/kursor saat drag berada di atas salah satu keranjang/bayangan (toleransi pad 28px)
   const findBasketAtPoint = useCallback(
     (clientX: number, clientY: number): string | null => {
       for (const basket of baskets) {
@@ -155,6 +163,7 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
     [findBasketAtPoint]
   )
 
+  // Saat benda dilepas setelah digeser: jika jatuh di atas keranjang, langsung kirim ke submitSort di useSortGame
   const handleDragEnd = useCallback(
     (payload: { id: string; clientX: number; clientY: number }) => {
       const targetKey = findBasketAtPoint(payload.clientX, payload.clientY)
@@ -174,6 +183,7 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   )
 
   // Animasi masuk saat panggung game pertama muncul
+  // Mengelola animasi saat gameState berubah: terbang ke keranjang (correct), goyang lembut (retry), atau fokus remote TV
   useEffect(() => {
     if (hasPlayedEntranceRef.current || prefersReducedMotion()) {
       hasPlayedEntranceRef.current = true
@@ -199,6 +209,7 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   }, [])
 
   // Animasi benar / coba lagi + auto-fokus keranjang untuk remote TV
+  // Mengelola animasi saat gameState berubah: terbang ke keranjang (correct), goyang lembut (retry), atau fokus remote TV
   useEffect(() => {
     const prevSelectedId = prevSelectedIdRef.current
     prevSelectedIdRef.current = selectedObjectId

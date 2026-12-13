@@ -1,3 +1,8 @@
+/*
+ * sort-it.css — Stylesheet khusus game Sort It! (terisolasi di bawah .sort-it-root agar tidak memengaruhi halaman lain).
+ * Mengatur tampilan gelembung tombol, panel kaca laut, dan seluruh animasi keyframes
+ * (gelembung naik, ikan berenang, goyang Bimo, demo tutorial, dan popup selebrasi).
+ */
 @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap');
 
 /* Gaya khusus game Sort It! — terisolasi di bawah .sort-it-root */
@@ -244,6 +249,7 @@
   animation: screenEnter 0.26s ease-out forwards;
 }
 
+/* Animasi gelembung udara di WorldBackground.tsx naik dari dasar ke atas layar lalu memudar */
 @keyframes bubbleRise {
   0% {
     transform: translateY(0) translateX(0) scale(0.85);
@@ -282,6 +288,7 @@
   }
 }
 
+/* Animasi lintasan renang ikan dari kiri (-14vw) ke kanan (116vw) dan sebaliknya */
 @keyframes fishSwim {
   0% {
     transform: translateX(-14vw) translateY(0px);
@@ -566,6 +573,7 @@
   }
 }
 
+/* Animasi pose & tarian maskot Bimo di GameMascot.tsx sesuai mood/styleVariant */
 @keyframes bimoBounce {
   0% {
     transform: translateY(2px) rotateY(-8deg) rotateZ(-3deg) scale(1.02, 0.98);
@@ -840,6 +848,7 @@
   }
 }
 
+/* Animasi interaksi benda & keranjang di ColorSortScreen, GameObject, SortingBasket, dan GameFeedback */
 @keyframes objectIdleFloat {
 
   0%,

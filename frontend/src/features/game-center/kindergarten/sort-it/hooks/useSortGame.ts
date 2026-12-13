@@ -1,3 +1,8 @@
+/**
+ * useSortGame.ts — Otak utama (state machine & aturan permainan) Sort It!
+ * Mengatur perpindahan layar, pengacakan soal, validasi jawaban benar/salah,
+ * streak, kata kunci bantuan, teks & suara maskot Bimo, dan statistik sesi.
+ */
 import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   createNextAdditionQuestion,
@@ -39,6 +44,7 @@ function resolveLevelIndex(levelRef: number | string): number {
   return GAME_LEVELS.findIndex((level) => level.id === levelRef)
 }
 
+/** Menyusun kalimat tanya maskot sesuai mode babak ketika anak memilih sebuah benda. */
 function getQuestionSuffixForMode(mode: GameLevel['mode']): string {
   switch (mode) {
     case 'shape':
@@ -52,6 +58,7 @@ function getQuestionSuffixForMode(mode: GameLevel['mode']): string {
   }
 }
 
+/** Kalimat pembuka yang diucapkan Bimo setiap kali babak permainan dimulai. */
 function getIntroSpeechForMode(mode: GameLevel['mode']): string {
   switch (mode) {
     case 'shape':
@@ -68,6 +75,7 @@ function getIntroSpeechForMode(mode: GameLevel['mode']): string {
 }
 
 export function useSortGame() {
+  // State utama alur layar, pilihan babak, daftar benda/soal, skor, dan status UI
   const [gameState, setGameState] = useState<GameState>('welcome')
   const [currentLevelId, setCurrentLevelId] = useState<string>(GAME_LEVELS[0].id)
   const [colorCount, setColorCount] = useState<ColorCountOption>(4)
@@ -132,12 +140,14 @@ export function useSortGame() {
 
   const totalRoundItems = isEndlessAddition ? 0 : objects.length
 
+  // Mengunci interaksi sementara saat game dijeda atau sedang memutar animasi cek/selebrasi/retry
   const isLocked =
     isPaused ||
     gameState === 'checking' ||
     gameState === 'correct' ||
     gameState === 'retry'
 
+  // Mengelompokkan benda yang sudah masuk ke masing-masing keranjang (ngaruh ke isi visual di SortingBasket & ShapeShadowSlot)
   const sortedByBasket = useMemo<Record<string, GameObjectItem[]>>(() => {
     const grouped: Record<string, GameObjectItem[]> = {}
     for (const basket of currentLevel.baskets) {
@@ -177,6 +187,7 @@ export function useSortGame() {
     ]
   )
 
+  // Mengganti babak aktif dari WelcomeScreen sekaligus membunyikan suara judul babaknya
   const selectLevel = useCallback((levelRef: number | string) => {
     const index = resolveLevelIndex(levelRef)
     if (index < 0) return
@@ -186,6 +197,7 @@ export function useSortGame() {
     gameAudio.speak(targetLevel.title)
   }, [])
 
+  // Mengganti jumlah warna (4 atau 6) di babak Tebak Warna; jika sedang main, ronde langsung di-reset dengan pilihan warna baru
   const selectColorCount = useCallback(
     (count: ColorCountOption) => {
       setColorCount(count)
@@ -235,6 +247,7 @@ export function useSortGame() {
     [currentLevelId, gameState]
   )
 
+  // Mengganti rentang angka (1-5 atau 1-10) di babak Tambah Buah; jika sedang main, langsung membuat soal baru sesuai rentang
   const selectAdditionRange = useCallback(
     (range: AdditionRangeOption) => {
       setAdditionRange(range)
@@ -281,6 +294,7 @@ export function useSortGame() {
     [currentLevel.mode, gameState]
   )
 
+  // Masuk dari halaman Welcome ke layar Tutorial sesuai mode babak yang dipilih
   const startFromWelcome = useCallback(() => {
     gameAudio.unlock()
     gameAudio.playPop()
@@ -306,6 +320,7 @@ export function useSortGame() {
     setGameState('learning')
   }, [])
 
+  // Memulai permainan aktif: menyiapkan soal acak sesuai mode, preload klip MP3 suara, lalu reset skor & mulai gameState 'playing'
   const startGame = useCallback(
     (levelRef?: number | string) => {
       sessionTokenRef.current += 1
@@ -406,6 +421,7 @@ export function useSortGame() {
     startGame(currentLevelIndex + 1)
   }, [hasNextLevel, currentLevelIndex, startGame])
 
+  // Dipanggil saat anak mengetuk sebuah benda (GameObject.tsx): menandai benda aktif & membunyikan namanya
   const selectObject = useCallback(
     (objectId: string) => {
       if (gameState !== 'playing' || isLocked) return
@@ -438,6 +454,7 @@ export function useSortGame() {
     [gameState, isLocked, objects, selectedObjectId, currentLevel.mode]
   )
 
+  // Mengecek apakah benda yang dipilih/digeser cocok dengan targetKey keranjang (ngaruh ke animasi terbang/goyang & suara benar/salah)
   const submitSort = useCallback(
     (basketKey: string, explicitObjectId?: string): SortAnimationContext | null => {
       if (gameState !== 'playing' || isLocked) return null
@@ -537,6 +554,7 @@ export function useSortGame() {
     ]
   )
 
+  // Dipanggil setelah animasi benda masuk keranjang (atau goyang salah) selesai: menandai benda sorted, lanjut main atau selesai babak
   const completeSortAnimation = useCallback(() => {
     const ctx = activeAnimationRef.current
     if (!ctx) {
@@ -631,6 +649,7 @@ export function useSortGame() {
     setGameState('welcome')
   }, [])
 
+  // Mengecek jawaban angka pada mode Tambah Buah (AdditionScreen.tsx) & memicu hint otomatis jika salah 2x berturut-turut
   const submitAdditionAnswer = useCallback(
     (chosenNumber: number): boolean => {
       if (gameState !== 'playing' || isLocked || !activeAdditionQuestion) return false
@@ -686,6 +705,7 @@ export function useSortGame() {
     [gameState, isLocked, activeAdditionQuestion, currentStreak, correctCount]
   )
 
+  // Dipanggil setelah popup benar di Tambah Buah ditutup: menaikkan skor & menghasilkan soal berikutnya tanpa mengulang soal terakhir
   const completeAdditionStep = useCallback(
     (wasCorrect: boolean) => {
       if (wasCorrect) {
@@ -729,6 +749,7 @@ export function useSortGame() {
     gameAudio.speak(doneMsg)
   }, [])
 
+  // Mengaktifkan bantuan kata kunci: menyorot keranjang/angka jawaban dan membunyikan petunjuk Bimo
   const requestHint = useCallback(() => {
     if (gameState !== 'playing' || isLocked) return
 

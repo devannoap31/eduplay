@@ -1,3 +1,8 @@
+/**
+ * GameObject.tsx — Kartu benda mengambang di dalam gelembung kaca untuk ditebak anak.
+ * Dipakai oleh ColorSortScreen.tsx; mendukung 2 cara main via Pointer Events:
+ * 1) Geser & lepas (drag > 12px) langsung ke atas keranjang, atau 2) Ketuk memilih lalu ketuk keranjang.
+ */
 import React, { forwardRef, useRef, useState } from 'react'
 import type { GameObjectItem, SortColor } from '../types'
 import { ObjectIllustration } from './ObjectIllustration'
@@ -17,6 +22,7 @@ interface GameObjectProps {
 
 const TILTS = [-4, 3, -2, 4, -3, 2, -5, 3, -2]
 
+// Warna gradien radial bagian dalam gelembung sesuai warna benda (ngaruh ke tampilan tint gelembung)
 const TINT_RGB_BY_COLOR: Record<SortColor, { inner: string; mid: string; peak: number }> = {
   red: { inner: '239, 68, 68', mid: '254, 165, 165', peak: 0.56 },
   yellow: { inner: '250, 204, 21', mid: '254, 232, 110', peak: 0.6 },
@@ -56,6 +62,7 @@ export const GameObject = forwardRef<HTMLDivElement, GameObjectProps>(
     const tint = TINT_RGB_BY_COLOR[item.color]
     const tintBackground = `radial-gradient(circle at 50% 52%, rgba(${tint.inner}, ${tint.peak}) 0%, rgba(${tint.mid}, 0.4) 68%, rgba(255, 255, 255, 0.16) 100%)`
 
+    // Mengatur gaya saat benda sedang diseret (mengikuti posisi jari/kursor) vs diam mengambang dengan kemiringan acak
     const cardStyle: React.CSSProperties = isDragging
       ? {
           transform: `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0) scale(1.15) rotate(0deg)`,
@@ -73,6 +80,7 @@ export const GameObject = forwardRef<HTMLDivElement, GameObjectProps>(
       setDragOffset({ x: 0, y: 0 })
     }
 
+    // Menangkap pointer awal saat benda mulai disentuh/diklik (setPointerCapture agar drag tetap mulus walau kursor keluar elemen)
     const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
       if (isLocked || item.sorted) return
       if (event.button !== 0 && event.pointerType === 'mouse') return
@@ -84,6 +92,7 @@ export const GameObject = forwardRef<HTMLDivElement, GameObjectProps>(
       event.currentTarget.setPointerCapture(event.pointerId)
     }
 
+    // Membedakan ketukan biasa vs drag: jika jari bergerak > 12px, masuk mode seret dan laporkan koordinat ke ColorSortScreen
     const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>): void => {
       if (activePointerIdRef.current !== event.pointerId || isLocked) return
 
@@ -105,6 +114,7 @@ export const GameObject = forwardRef<HTMLDivElement, GameObjectProps>(
       }
     }
 
+    // Saat dilepas: jika tadi diseret panggil onDragEnd (cek jatuh di keranjang mana), jika hanya ketuk panggil onSelect
     const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>): void => {
       if (activePointerIdRef.current !== event.pointerId) return
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {

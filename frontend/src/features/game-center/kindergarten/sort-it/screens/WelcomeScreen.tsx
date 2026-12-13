@@ -1,3 +1,8 @@
+/**
+ * WelcomeScreen.tsx — Halaman pembuka game Sort It! (ditampilkan saat gameState === 'welcome').
+ * Tempat anak/guru memilih 1 dari 5 babak permainan dari GAME_LEVELS, mendengarkan Bimo,
+ * lalu masuk ke Tutorial (onStart) atau langsung bermain (onSkipToGame).
+ */
 import React from 'react'
 import { BubbleButton } from '../components/BubbleButton'
 import { GameMascot } from '../components/GameMascot'
@@ -22,6 +27,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   onSelectLevel,
   onSpeak,
 }) => {
+  // Menjamin audio terbuka di browser lalu langsung melompat ke layar bermain tanpa melewati tutorial
   const handleQuickPlay = (): void => {
     gameAudio.unlock()
     onSkipToGame()
@@ -38,6 +44,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         </p>
       </div>
 
+      {/* Maskot Bimo menyapa di tengah atas; klik untuk mengulang suara sapaan */}
       <div className="flex w-full max-w-2xl flex-col items-center justify-center">
         <GameMascot mood="wave" size="md" message={mascotMessage} onSpeak={onSpeak} />
       </div>
@@ -98,6 +105,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
         })}
       </div>
 
+      {/* Tombol utama masuk ke panduan cara main atau langsung memulai babak */}
       <div className="flex flex-wrap items-center justify-center gap-3.5">
         <BubbleButton
           variant="sun"

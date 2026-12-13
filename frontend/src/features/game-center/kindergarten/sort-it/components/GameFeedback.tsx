@@ -1,3 +1,7 @@
+/**
+ * GameFeedback.tsx — Lapisan umpan balik global (hujan konfeti saat babak selesai + modal jeda permainan).
+ * Dipakai di SortItGame.tsx; modal jeda memakai data-tv-modal="true" agar fokus remote TV terkunci di dalamnya.
+ */
 import React from 'react'
 import type { GameState } from '../types'
 import { BubbleButton } from './BubbleButton'
@@ -30,6 +34,7 @@ export const GameFeedback: React.FC<GameFeedbackProps> = ({
 }) => {
   return (
     <>
+      {/* Efek hujan konfeti warna-warni saat gameState mencapai 'completed' */}
       {gameState === 'completed' && (
         <div
           className="pointer-events-none fixed inset-0 z-20 overflow-hidden"
@@ -50,6 +55,7 @@ export const GameFeedback: React.FC<GameFeedbackProps> = ({
         </div>
       )}
 
+      {/* Modal Jeda saat tombol Back/Esc ditekan di tengah permainan */}
       {isPaused && (
         <div
           data-tv-modal="true"

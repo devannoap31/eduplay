@@ -1,3 +1,10 @@
+/**
+ * ShapeShadowSlot.tsx — Kotak slot bayangan target untuk mode Tebak Bentuk & Tebak Bayangan.
+ * Dipakai oleh ColorSortScreen.tsx & TutorialScreen.tsx:
+ * - Mode Bentuk: menggambar siluet bentuk SVG putus-putus (Lingkaran/Segitiga/Persegi/Bintang).
+ * - Mode Bayangan: menampilkan gambar bayangan .webp (basket.shadowImageSrc).
+ * Jika benda benar masuk, gambar bendanya menempel di tengah slot (plus lencana 2x jika >1 benda).
+ */
 import { forwardRef } from 'react'
 import type { BasketConfig, GameObjectItem, ShapeKind } from '../types'
 import { ObjectIllustration } from './ObjectIllustration'
@@ -16,6 +23,7 @@ interface ShapeShadowSlotProps {
   onSelectBasket: (targetKey: string) => void
 }
 
+/** Menggambar siluet bentuk geometri putus-putus untuk mode Tebak Bentuk. */
 function renderShapeSilhouette(shapeKind: ShapeKind | undefined) {
   switch (shapeKind) {
     case 'circle':

@@ -1,3 +1,8 @@
+/**
+ * LearningScreen.tsx — Tahap Pengenalan Warna interaktif sebelum bermain Tebak Warna (gameState === 'learning').
+ * Mengajak anak mengetuk benda berwarna Merah, Kuning, Biru, dan Hijau satu per satu;
+ * setelah 4 tantangan selesai (atau tombol Lewati diklik), otomatis lanjut ke permainan inti.
+ */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BubbleButton } from '../components/BubbleButton'
 import { CorrectCelebrationPopup } from '../components/CorrectCelebrationPopup'
@@ -31,6 +36,7 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
   const onPromptChangeRef = useRef(onPromptChange)
   const onStartGameRef = useRef(onStartGame)
 
+  // Saat layar terbuka pertama kali: preload seluruh file MP3 tantangan warna & ucapkan soal pertama
   useEffect(() => {
     onPromptChangeRef.current = onPromptChange
     onStartGameRef.current = onStartGame
@@ -50,6 +56,7 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
     }
   }, [])
 
+  // Menyiapkan tantangan warna ke-idx, mengacak posisi 4 pilihan benda, lalu membunyikan perintah Bimo
   const setupChallenge = useCallback(
     (idx: number) => {
       challengeRunIdRef.current += 1
@@ -66,6 +73,7 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
     [clearAdvanceTimer]
   )
 
+  // Saat layar terbuka pertama kali: preload seluruh file MP3 tantangan warna & ucapkan soal pertama
   useEffect(() => {
     const initialPrompt = COLOR_LEARNING_CHALLENGES[0].promptText
     onPromptChangeRef.current(initialPrompt)
@@ -97,6 +105,7 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
     setupChallenge(activeIndex + 1)
   }, [activeIndex, isLastChallenge, clearAdvanceTimer, setupChallenge])
 
+  // Mengecek pilihan anak: jika warna cocok tampilkan selebrasi + suara pintar, jika salah beri getar lembut & petunjuk
   const handleChoiceTap = useCallback(
     (choice: LearningChoiceItem): void => {
       gameAudio.unlock()

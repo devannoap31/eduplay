@@ -1,3 +1,7 @@
+/**
+ * useFullscreen.ts — Hook untuk memantau status & mengubah mode layar penuh browser.
+ * Dipakai oleh BottomQuickMenu.tsx agar tombol Layar Penuh selalu sinkron dengan status browser (termasuk jika ditekan Esc).
+ */
 import { useCallback, useEffect, useState } from 'react'
 import { gameAudio } from '../services/audio'
 
@@ -5,6 +9,7 @@ import { gameAudio } from '../services/audio'
 export function useFullscreen() {
   const [isFullscreen, setIsFullscreen] = useState(false)
 
+  // Sinkronkan state isFullscreen setiap kali browser masuk/keluar fullscreen
   useEffect(() => {
     const handleFullscreenChange = (): void => {
       setIsFullscreen(Boolean(document.fullscreenElement))
@@ -15,6 +20,7 @@ export function useFullscreen() {
     }
   }, [])
 
+  // Pemicu masuk/keluar mode layar penuh (dipanggil saat tombol Layar Penuh di BottomQuickMenu diklik)
   const toggleFullscreen = useCallback(async (): Promise<void> => {
     gameAudio.playPop()
     try {

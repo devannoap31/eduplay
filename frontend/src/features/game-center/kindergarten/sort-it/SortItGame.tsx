@@ -1,3 +1,8 @@
+/**
+ * SortItGame.tsx — Pintu masuk utama (root component) game Sort It!
+ * Menghubungkan state permainan (useSortGame), audio latar, navigasi keluar,
+ * latar laut (WorldBackground), header, menu cepat, dan seluruh layar babak.
+ */
 import React, { useCallback, useEffect, useState } from 'react'
 import { useInRouterContext, useNavigate } from 'react-router-dom'
 import { BottomQuickMenu } from './components/BottomQuickMenu'
@@ -19,6 +24,7 @@ export interface SortItGameProps {
   onExit?: () => void
 }
 
+/** Pengaman navigasi keluar ke /game-center jika SortItGame dipakai di dalam React Router. */
 const RouterExitHelper: React.FC<{ onBindNavigate: (fn: () => void) => void }> = ({
   onBindNavigate,
 }) => {
@@ -37,6 +43,7 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     setRouterFallbackExit(() => fn)
   }, [])
 
+  // Mematikan seluruh suara & BGM lalu kembali ke menu Game Center saat tombol keluar ditekan
   const handleExitGame = useCallback(() => {
     gameAudio.stopAll()
     if (onExit) {
@@ -48,6 +55,7 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
 
   const hasExitHandler = Boolean(onExit || routerFallbackExit)
 
+  // Mengambil seluruh state & aksi game dari hook pusat useSortGame (ngaruh ke semua screen anak)
   const {
     gameState,
     currentLevel,
@@ -95,6 +103,7 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     setMascotPrompt,
   } = useSortGame()
 
+  // Menentukan layar berikutnya setelah Tutorial: mode warna masuk Pengenalan Warna dulu, mode lain langsung main
   const handleTutorialNext = useCallback(() => {
     if (currentLevel.mode === 'color') {
       goToLearning()
@@ -103,6 +112,7 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     }
   }, [currentLevel.mode, goToLearning, startGame])
 
+  // Tombol Back/Esc pada keyboard atau remote TV: jeda saat main, kembali ke Welcome, atau keluar game
   const handleTvBack = useCallback(() => {
     if (
       gameState === 'playing' ||
@@ -120,11 +130,13 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
 
   useTvNavigation(handleTvBack)
 
+  // Mengaktifkan audio & BGM saat game dibuka, serta menghentikan semua suara saat game ditutup
   useEffect(() => {
     gameAudio.unlock()
     return () => gameAudio.stopAll()
   }, [])
 
+  // Penanda apakah sedang di tahap bermain aktif (ngaruh ke calmMode di WorldBackground & progres di GameHeader)
   const isGameplay =
     gameState === 'playing' ||
     gameState === 'checking' ||
@@ -138,8 +150,10 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     >
       {inRouter && !onExit && <RouterExitHelper onBindNavigate={bindRouterExit} />}
 
+      {/* Latar bawah laut penuh: ikan & karang keluar halus saat isGameplay = true (calmMode) */}
       <WorldBackground calmMode={isGameplay} />
 
+      {/* Bilah atas: logo Sort It!, babak aktif, dan indikator mutiara progres */}
       <GameHeader
         gameState={gameState}
         correctCount={correctCount}
@@ -151,6 +165,7 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
         onExitGame={hasExitHandler ? handleExitGame : undefined}
       />
 
+      {/* Panggung utama: merender 1 layar sesuai gameState saat ini */}
       <div className="relative flex-1 overflow-x-hidden overflow-y-auto md:overflow-hidden overscroll-none" data-tv-stage="true">
         {gameState === 'welcome' && (
           <WelcomeScreen
@@ -245,6 +260,7 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
         )}
       </div>
 
+      {/* Menu cepat mengambang pojok kanan bawah (suara, ulangi, keluar, layar penuh, home) */}
       <BottomQuickMenu
         gameState={gameState}
         onResetGame={resetGame}
@@ -252,6 +268,7 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
         onExitGame={hasExitHandler ? handleExitGame : undefined}
       />
 
+      {/* Efek konfeti saat selesai & modal jeda permainan */}
       <GameFeedback
         gameState={gameState}
         isPaused={isPaused}

@@ -1,3 +1,8 @@
+/**
+ * CorrectCelebrationPopup.tsx — Popup selebrasi layar penuh saat jawaban anak benar.
+ * Dipakai oleh LearningScreen, ColorSortScreen, dan AdditionScreen via createPortal ke document.body.
+ * Menampilkan maskot Bimo menari, gambar benda yang baru dijawab, dan kalimat pujian; bisa diketuk kapan saja untuk lanjut.
+ */
 import React, { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import type { ObjectVariant, SortColor } from '../types'
@@ -37,6 +42,7 @@ export const CorrectCelebrationPopup: React.FC<CorrectCelebrationPopupProps> = (
 }) => {
   const overlayRef = useRef<HTMLDivElement>(null)
 
+  // Memfokuskan overlay saat muncul agar pengguna keyboard/remote TV bisa menutup popup dengan Enter/Spasi
   useEffect(() => {
     if (onDismiss) {
       overlayRef.current?.focus({ preventScroll: true })
@@ -146,6 +152,7 @@ export const CorrectCelebrationPopup: React.FC<CorrectCelebrationPopupProps> = (
     </div>
   )
 
+  // Merender popup langsung ke document.body (via React Portal) agar selalu berada di atas seluruh elemen game
   if (typeof document !== 'undefined') {
     return createPortal(overlayNode, document.body)
   }

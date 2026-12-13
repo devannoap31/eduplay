@@ -1,3 +1,7 @@
+/**
+ * shadowAssets.ts — Pasangan gambar berwarna & siluet bayangannya untuk babak Tebak Bayangan (Babak 3).
+ * Dipakai oleh createShadowRound() di gameLevels.ts untuk menyusun soal & slot bayangan yang cocok.
+ */
 import backpackImg from '../assets/shadows/backpack.webp'
 import backpackShadowImg from '../assets/shadows/backpack-shadow.webp'
 import bananaImg from '../assets/shadows/banana.webp'
@@ -81,6 +85,7 @@ export interface ShadowPairItem {
   hint: string
 }
 
+/** Daftar lengkap 36 pasang gambar berwarna + bayangan beserta kalimat kata kunci bantuannya. */
 export const SHADOW_PAIRS: ShadowPairItem[] = [
   { key: 'cat', name: 'Kucing', color: 'orange', colorSrc: catImg, shadowSrc: catShadowImg, hint: 'Cari bayangan bertelinga lancip dan berekor panjang seperti kucing!' },
   { key: 'dog', name: 'Anjing', color: 'brown', colorSrc: dogImg, shadowSrc: dogShadowImg, hint: 'Cari bayangan bertelinga turun seperti anjing!' },
@@ -120,6 +125,7 @@ export const SHADOW_PAIRS: ShadowPairItem[] = [
   { key: 'piano', name: 'Piano', color: 'purple', colorSrc: pianoImg, shadowSrc: pianoShadowImg, hint: 'Cari bayangan papan tuts musik berbentuk persegi panjang!' },
 ]
 
+/** Peta akses cepat berdasarkan key (dipakai ikon babak & contoh tutorial di TutorialScreen.tsx). */
 export const SHADOW_PAIR_MAP: Record<string, ShadowPairItem> = Object.fromEntries(
   SHADOW_PAIRS.map((pair) => [pair.key, pair])
 )

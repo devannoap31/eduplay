@@ -1,3 +1,8 @@
+/**
+ * ObjectIllustration.tsx — Penyedia gambar visual benda (buah .webp dan puluhan SVG kustom).
+ * Dipakai oleh GameObject, SortingBasket, ShapeShadowSlot, LearningScreen, TutorialScreen, & CorrectCelebrationPopup
+ * setiap kali item tidak memiliki imageSrc khusus atau butuh ilustrasi buah/benda berwarna dinamis.
+ */
 import React, { useMemo } from 'react'
 import appleGreenImg from '../assets/fruits/apple-green.webp'
 import appleRedImg from '../assets/fruits/apple-red.webp'
@@ -24,6 +29,7 @@ interface ObjectIllustrationProps {
   unpainted?: boolean
 }
 
+/** Mengembalikan URL gambar .webp untuk varian buah sesuai warna (misal apel merah vs apel hijau). */
 function getFruitAssetSrc(variant: ObjectVariant, color: SortColor): string | null {
   switch (variant) {
     case 'apple':

@@ -1,3 +1,8 @@
+/**
+ * ResultScreen.tsx — Layar hasil akhir setelah seluruh benda dalam satu babak selesai dirapikan (gameState === 'completed').
+ * Menampilkan ringkasan sesi (nama permainan, jumlah benar, total percobaan), maskot Bimo menari,
+ * dan tombol untuk Main Lagi atau kembali memilih game lain.
+ */
 import React from 'react'
 import { BubbleButton } from '../components/BubbleButton'
 import { GameMascot } from '../components/GameMascot'
@@ -42,6 +47,7 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({
           />
         </div>
 
+        {/* Kartu statistik ringkas sesi permainan dari sessionSummary di useSortGame */}
         <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
           <div className="ocean-card rounded-2xl p-3">
             <p className="text-xs font-extrabold tracking-wide text-sky-700 uppercase">Permainan</p>

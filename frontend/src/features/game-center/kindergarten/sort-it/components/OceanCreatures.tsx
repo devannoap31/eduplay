@@ -1,3 +1,8 @@
+/**
+ * OceanCreatures.tsx — Kumpulan komponen SVG makhluk laut & rumput laut animasi
+ * (Paus, Lumba-lumba, Penyu, Ikan Badut, Blue Tang, Angelfish, Buntal, Ubur-ubur, Kuda Laut, Kepiting, Rumput Laut).
+ * Dipakai oleh WorldBackground.tsx; tiap bagian tubuh (ekor, sirip, capit, tentakel) dianimasikan lewat class CSS di sort-it.css.
+ */
 import React from 'react'
 
 interface CreatureProps {

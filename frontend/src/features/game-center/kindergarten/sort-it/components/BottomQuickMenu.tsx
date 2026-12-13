@@ -1,3 +1,8 @@
+/**
+ * BottomQuickMenu.tsx — Tombol menu cepat mengambang di pojok kanan bawah (dipakai di SortItGame.tsx).
+ * Menyediakan akses cepat: Matikan/Nyalakan Suara (audio.ts), Ulangi Aktivitas, Keluar Game,
+ * Layar Penuh (useFullscreen.ts), dan kembali ke Menu Utama, lengkap dengan backdrop blur saat dibuka.
+ */
 import React, { useEffect, useRef, useState } from 'react'
 import { useFullscreen } from '../hooks/useFullscreen'
 import { gameAudio, useAudioMuted } from '../services/audio'
@@ -31,6 +36,7 @@ export const BottomQuickMenu: React.FC<BottomQuickMenuProps> = ({
   const isMuted = useAudioMuted()
   const { isFullscreen, toggleFullscreen } = useFullscreen()
 
+  // Menutup menu cepat otomatis saat pengguna klik di luar menu atau menekan tombol Escape
   useEffect(() => {
     if (!isOpen) return
     const handlePointerDown = (event: PointerEvent): void => {
@@ -51,6 +57,7 @@ export const BottomQuickMenu: React.FC<BottomQuickMenuProps> = ({
     }
   }, [isOpen])
 
+  // Daftar tombol aksi dinamis sesuai layar & status gameState saat ini
   const actions: QuickActionItem[] = [
     {
       id: 'sound',
@@ -117,6 +124,7 @@ export const BottomQuickMenu: React.FC<BottomQuickMenuProps> = ({
 
   return (
     <>
+      {/* Lapisan backdrop redup + blur saat menu cepat terbuka agar tidak bertabrakan visual dengan kartu di belakangnya */}
       {isOpen && (
         <div
           className="fixed inset-0 z-[35] bg-sky-950/35 backdrop-blur-xs transition-opacity"
@@ -129,7 +137,8 @@ export const BottomQuickMenu: React.FC<BottomQuickMenuProps> = ({
         ref={containerRef}
         className="pointer-events-auto absolute right-[17px] bottom-[19px] z-40 flex flex-col items-end sm:right-[21px] sm:bottom-[23px]"
       >
-        {isOpen && (
+        {/* Lapisan backdrop redup + blur saat menu cepat terbuka agar tidak bertabrakan visual dengan kartu di belakangnya */}
+      {isOpen && (
           <div
             className="animate-quick-menu-up mb-2.5 flex max-h-[65dvh] flex-col items-end gap-2 overflow-y-auto overscroll-contain px-1.5 py-1"
             role="menu"

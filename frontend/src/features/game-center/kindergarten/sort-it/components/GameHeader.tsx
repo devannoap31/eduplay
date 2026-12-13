@@ -1,3 +1,8 @@
+/**
+ * GameHeader.tsx — Bilah header atas pada game Sort It! (dipanggil langsung oleh SortItGame.tsx).
+ * Kiri: kapsul identitas game (klik untuk kembali ke menu Welcome atau keluar ke Game Center).
+ * Kanan: indikator mutiara progres (saat bermain) atau lencana babak aktif.
+ */
 import React from 'react'
 import type { GameState } from '../types'
 
@@ -23,6 +28,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
   onExitGame,
 }) => {
 
+  // Menentukan apakah pemain sedang berada di layar bermain aktif (ngaruh ke tampilan titik progres vs lencana babak)
   const isInGameplay =
     gameState === 'playing' ||
     gameState === 'checking' ||

@@ -1,5 +1,11 @@
+/**
+ * voiceManifest.ts — Penghubung teks kalimat Bimo dengan file rekaman suara MP3 di assets/voice/.
+ * Dipakai oleh audio.ts (preloadVoiceTexts & speak) agar suara narasi berbunyi instan tanpa delay TTS browser.
+ */
+// Muat otomatis seluruh file MP3 di folder assets/voice/ menjadi peta path -> URL Vite
 const voiceModules = import.meta.glob<string>('../assets/voice/*.mp3', { query: '?url', import: 'default', eager: true })
 
+// Kamus pencocokan kalimat (huruf kecil) -> nama file hash MP3
 const HASH_BY_TEXT: Record<string, string> = {
   '1': 'v_356a192b79',
   '1 ditambah 1 sama dengan 2!': 'v_ed1dd9df9c',
@@ -886,12 +892,17 @@ const HASH_BY_TEXT: Record<string, string> = {
   'yuk tempelkan gambar ke bayangan bentuk yang cocok!': 'v_fbf9a38dac',
 }
 
+/** Mencari URL file MP3 untuk 1 kalimat utuh dari kamus HASH_BY_TEXT. */
 export function getVoiceClipUrl(text: string): string | null {
   const hash = HASH_BY_TEXT[text.trim().toLowerCase()]
   if (!hash) return null
   return voiceModules[`../assets/voice/${hash}.mp3`] ?? null
 }
 
+/**
+ * Mengambil daftar URL MP3 untuk suatu teks; jika teks terdiri dari beberapa kalimat (dipisah ! atau ?),
+ * masing-masing kalimat dicari MP3-nya agar bisa diputar berurutan di audio.ts.
+ */
 export function getVoiceClipUrls(text: string): string[] | null {
   const single = getVoiceClipUrl(text)
   if (single) return [single]

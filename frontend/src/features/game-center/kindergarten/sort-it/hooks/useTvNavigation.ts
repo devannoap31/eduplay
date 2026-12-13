@@ -1,3 +1,7 @@
+/**
+ * useTvNavigation.ts — Hook navigasi tombol arah (D-pad remote TV / arrow keyboard) & tombol kembali.
+ * Dipanggil di SortItGame.tsx agar anak atau guru bisa mengoperasikan game lewat remote TV tanpa layar sentuh.
+ */
 import { useEffect, useRef } from 'react'
 
 type Direction = 'up' | 'down' | 'left' | 'right'
@@ -9,6 +13,7 @@ const KEY_TO_DIRECTION: Record<string, Direction> = {
   ArrowRight: 'right',
 }
 
+/** Mengumpulkan seluruh tombol yang terlihat & bisa difokus; jika ada modal terbuka (data-tv-modal), fokus dikunci di modal itu. */
 function getFocusableElements(): HTMLElement[] {
   const modal = document.querySelector<HTMLElement>('[data-tv-modal="true"]')
   const root: ParentNode = modal ?? document.querySelector('.sort-it-root') ?? document
@@ -25,6 +30,7 @@ function getFocusableElements(): HTMLElement[] {
   })
 }
 
+/** Menghitung tombol terdekat searah panah yang ditekan agar perpindahan fokus terasa alami di grid/baris. */
 function findNextElement(current: HTMLElement, candidates: HTMLElement[], dir: Direction): HTMLElement | null {
   const curRect = current.getBoundingClientRect()
   const curX = curRect.left + curRect.width / 2
@@ -77,6 +83,7 @@ function findNextElement(current: HTMLElement, candidates: HTMLElement[], dir: D
   return best
 }
 
+/** Mendaftarkan listener keydown global untuk tombol kembali (Esc/Backspace) dan tombol arah (ArrowKeys). */
 export function useTvNavigation(onBack: () => void): void {
   const onBackRef = useRef(onBack)
 

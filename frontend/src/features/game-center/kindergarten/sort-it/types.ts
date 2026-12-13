@@ -1,3 +1,10 @@
+/**
+ * types.ts — Pusat definisi tipe TypeScript untuk seluruh game Sort It!
+ * Mengontrol bentuk data status layar, mode permainan, benda, keranjang, soal, dan ringkasan hasil
+ * yang dipakai bersama oleh useSortGame, semua screen, dan komponen UI.
+ */
+
+/** Tahapan layar aktif (ngaruh ke screen mana yang dirender di SortItGame.tsx). */
 export type GameState =
   | 'welcome'
   | 'tutorial'
@@ -8,10 +15,13 @@ export type GameState =
   | 'retry'
   | 'completed'
 
+/** 5 mode babak permainan (ngaruh ke aturan main, keranjang, dan screen yang tampil). */
 export type GameMode = 'color' | 'shape' | 'shadow' | 'habitat' | 'addition'
 
+/** Pilihan jumlah warna di babak Tebak Warna (ngaruh ke jumlah keranjang & item soal). */
 export type ColorCountOption = 4 | 6
 
+/** Pilihan rentang angka di babak Tambah Buah (ngaruh ke batas penjumlahan soal). */
 export type AdditionRangeOption = '1-5' | '1-10'
 
 export type SortColor =
@@ -30,6 +40,7 @@ export type CategoryKind = 'fruit' | 'animal' | 'school'
 
 export type HabitatKind = 'sea' | 'land' | 'sky'
 
+/** Daftar variasi gambar SVG/buah yang dikenali oleh ObjectIllustration.tsx. */
 export type ObjectVariant =
   | 'ball'
   | 'cup'
@@ -78,8 +89,10 @@ export type ObjectVariant =
   | 'bird'
   | 'balloon'
 
+/** Ekspresi & animasi tubuh maskot Bimo di GameMascot.tsx. */
 export type MascotMood = 'wave' | 'point' | 'happy' | 'encourage' | 'dance'
 
+/** Struktur 1 benda yang ditebak anak di GameObject.tsx & ColorSortScreen.tsx. */
 export interface GameObjectItem {
   id: string
   name: string
@@ -96,6 +109,7 @@ export interface GameObjectItem {
   sorted: boolean
 }
 
+/** Konfigurasi target keranjang/slot bayangan (dipakai SortingBasket.tsx & ShapeShadowSlot.tsx). */
 export interface BasketConfig {
   id: string
   targetKey: string
@@ -129,6 +143,7 @@ export interface ColorLearningChallenge {
   choices: LearningChoiceItem[]
 }
 
+/** Konfigurasi 1 babak permainan di WelcomeScreen dan data gameLevels.ts. */
 export interface GameLevel {
   id: string
   mode: GameMode
@@ -144,6 +159,7 @@ export interface GameLevel {
   itemPool: Omit<GameObjectItem, 'sorted'>[]
 }
 
+/** Struktur 1 soal penjumlahan di AdditionScreen.tsx (dibuat di additionQuestions.ts). */
 export interface AdditionQuestion {
   id: string
   leftCount: number
@@ -162,6 +178,7 @@ export interface AdditionQuestion {
   answered: boolean
 }
 
+/** Ringkasan statistik sesi untuk ditampilkan di ResultScreen.tsx saat babak selesai. */
 export interface SessionSummary {
   activityName: string
   levelTitle: string

@@ -1,3 +1,8 @@
+/**
+ * SortingBasket.tsx — Wadah/keranjang target untuk mode Tebak Warna dan Tebak Tempat (Laut, Darat, Udara).
+ * Dipakai di ColorSortScreen.tsx & TutorialScreen.tsx; menampung ikon benda yang sudah berhasil masuk,
+ * efek sorot saat benda diseret di atasnya (isHighlighted), animasi jelly saat benar, dan petunjuk hint.
+ */
 import { forwardRef } from 'react'
 import appleRedImg from '../assets/fruits/apple-red.webp'
 import bananaImg from '../assets/fruits/banana.webp'
@@ -57,6 +62,7 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
         }}
         onClick={() => onSelectBasket(basket.targetKey)}
       >
+        {/* Balon pujian "Yey!/Hebat!" melayang di atas keranjang saat benda benar baru saja masuk */}
         {isCelebrating && (
           <div
             className="pointer-events-none absolute -top-11 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center whitespace-nowrap"
@@ -80,6 +86,7 @@ export const SortingBasket = forwardRef<HTMLButtonElement, SortingBasketProps>(
           </span>
         )}
 
+        {/* Daftar miniatur benda yang sudah berhasil dimasukkan ke keranjang ini */}
         {sortedItems.length > 0 && (
           <div className="pointer-events-none mb-1 flex flex-wrap items-center justify-center gap-1">
             {sortedItems.map((item) => (

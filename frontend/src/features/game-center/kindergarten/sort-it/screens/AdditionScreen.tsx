@@ -1,3 +1,8 @@
+/**
+ * AdditionScreen.tsx — Layar permainan Babak 5 (Tambah Buah) saat mode === 'addition'.
+ * Menampilkan dua kotak buah (kiri + kanan), kotak target jawaban [?], dan 4 gelembung angka yang bisa diketuk atau diseret.
+ * Terhubung ke useSortGame.ts (submitAdditionAnswer, completeAdditionStep, finishAdditionSession).
+ */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { CorrectCelebrationPopup } from '../components/CorrectCelebrationPopup'
 import { GameMascot } from '../components/GameMascot'
@@ -44,6 +49,7 @@ interface NumberBubbleProps {
   onDragDropPoint: (num: number, clientX: number, clientY: number) => void
 }
 
+/** Gelembung angka pilihan jawaban yang mendukung ketuk langsung maupun seret ke kotak [?]. */
 const NumberBubble: React.FC<NumberBubbleProps> = ({
   value,
   styleClass,
@@ -164,6 +170,7 @@ interface FruitGroupBoxProps {
   accentBgClass: string
 }
 
+/** Kotak berisi kumpulan buah yang bisa diketuk anak sambil berhitung (mengeluarkan efek bunyi pop & memantul). */
 const FruitGroupBox: React.FC<FruitGroupBoxProps> = ({
   count,
   fruitName,
@@ -247,10 +254,12 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
   const dismissRef = useRef<(() => void) | null>(null)
   const onStepCompleteRef = useRef(onStepComplete)
 
+  // Mengatur kemunculan popup selebrasi saat jawaban benar dan jeda animasi goyang saat jawaban salah
   useEffect(() => {
     onStepCompleteRef.current = onStepComplete
   }, [onStepComplete])
 
+  // Mengecek apakah jari/kursor saat menyeret angka sudah menyentuh area kotak jawaban [?]
   const checkPointInDropZone = useCallback((clientX: number, clientY: number): boolean => {
     const el = dropZoneRef.current
     if (!el) return false
@@ -292,6 +301,7 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
     [checkPointInDropZone, handleSubmitChoice]
   )
 
+  // Mengatur kemunculan popup selebrasi saat jawaban benar dan jeda animasi goyang saat jawaban salah
   useEffect(() => {
     if (gameState === 'correct') {
       let done = false

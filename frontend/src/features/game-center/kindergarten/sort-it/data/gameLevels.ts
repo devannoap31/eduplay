@@ -1,3 +1,8 @@
+/**
+ * gameLevels.ts — Pusat konfigurasi 5 babak permainan, daftar keranjang, daftar benda soal,
+ * tantangan Pengenalan Warna, serta fungsi pengacakan soal seimbang.
+ * Ngaruh langsung ke WelcomeScreen, LearningScreen, ColorSortScreen, dan useSortGame.
+ */
 import appleRedImg from '../assets/fruits/apple-red.webp'
 import type {
   BasketConfig,
@@ -9,6 +14,7 @@ import type {
 import { SHADOW_PAIRS, SHADOW_PAIR_MAP } from './shadowAssets'
 import { SHAPE_ASSET_MAP } from './shapeAssets'
 
+/** 4 keranjang warna dasar untuk Babak 1 mode 4 Warna. */
 export const BASIC_COLOR_BASKETS: BasketConfig[] = [
   {
     id: 'red',
@@ -56,6 +62,7 @@ export const BASIC_COLOR_BASKETS: BasketConfig[] = [
   },
 ]
 
+/** 6 keranjang warna pelangi (4 dasar + Oranye & Ungu) untuk Babak 1 mode 6 Warna. */
 export const RAINBOW_COLOR_BASKETS: BasketConfig[] = [
   ...BASIC_COLOR_BASKETS,
   {
@@ -108,6 +115,7 @@ export const ALL_COLOR_BASKETS: BasketConfig[] = [
   },
 ]
 
+/** 4 slot bayangan bentuk (Lingkaran, Segitiga, Persegi, Bintang) untuk Babak 2 Tebak Bentuk. */
 export const SHAPE_BASKETS: BasketConfig[] = [
   {
     id: 'circle',
@@ -159,6 +167,7 @@ export const SHAPE_BASKETS: BasketConfig[] = [
   },
 ]
 
+/** 4 slot bayangan bawaan (awal) untuk Babak 3 Tebak Bayangan sebelum diacak ulang per ronde. */
 export const SHADOW_DEFAULT_BASKETS: BasketConfig[] = SHADOW_PAIRS.slice(0, 4).map((pair) => ({
   id: `shadow-slot-${pair.key}`,
   targetKey: pair.key,
@@ -172,6 +181,7 @@ export const SHADOW_DEFAULT_BASKETS: BasketConfig[] = SHADOW_PAIRS.slice(0, 4).m
   shadowImageSrc: pair.shadowSrc,
 }))
 
+/** 3 keranjang habitat (Laut, Darat, Udara) untuk Babak 4 Tebak Tempat. */
 export const HABITAT_BASKETS: BasketConfig[] = [
   {
     id: 'sea',
@@ -211,6 +221,7 @@ export const HABITAT_BASKETS: BasketConfig[] = [
   },
 ]
 
+/** Pilihan tombol 4 Warna / 6 Warna di bagian atas ColorSortScreen saat mode warna. */
 export const COLOR_COUNT_OPTIONS: { count: ColorCountOption; label: string; swatches: string[] }[] = [
   {
     count: 4,
@@ -224,6 +235,7 @@ export const COLOR_COUNT_OPTIONS: { count: ColorCountOption; label: string; swat
   },
 ]
 
+/** 4 tahap soal interaktif di LearningScreen (ketuk benda berwarna Merah, Kuning, Biru, Hijau). */
 export const COLOR_LEARNING_CHALLENGES: ColorLearningChallenge[] = [
   {
     targetColor: 'red',
@@ -279,6 +291,7 @@ export const COLOR_LEARNING_CHALLENGES: ColorLearningChallenge[] = [
   },
 ]
 
+/** Bank benda untuk Babak 1 Tebak Warna (4 warna & 6 warna pelangi). */
 const COLOR_BASIC_POOL: Omit<GameObjectItem, 'sorted'>[] = [
   { id: 'c-ball-red', name: 'Bola', spokenName: 'Bola Merah', correctSentence: 'Yey, betul! Bolanya warna merah!', targetKey: 'red', color: 'red', variant: 'ball', hint: 'Bola ini warnanya merah ya!' },
   { id: 'c-apple-red', name: 'Apel', spokenName: 'Apel Merah', correctSentence: 'Pintar! Apelnya warna merah!', targetKey: 'red', color: 'red', variant: 'apple', hint: 'Apel manis ini warnanya merah!' },
@@ -308,6 +321,7 @@ const COLOR_RAINBOW_POOL: Omit<GameObjectItem, 'sorted'>[] = [
   { id: 'c-eggplant-purple', name: 'Terong', spokenName: 'Terong Ungu', correctSentence: 'Betul! Terongnya warna ungu!', targetKey: 'purple', color: 'purple', variant: 'eggplant', hint: 'Terong ini warnanya ungu!' },
 ]
 
+/** Bank 24 benda bergambar .webp (6 per bentuk) untuk Babak 2 Tebak Bentuk. */
 const SHAPE_POOL: Omit<GameObjectItem, 'sorted'>[] = [
   // Lingkaran (6 item)
   { id: 's-soccerball', name: 'Bola Sepak', spokenName: 'Bola Sepak Lingkaran', correctSentence: 'Yey! Bola sepak bentuknya lingkaran!', targetKey: 'circle', color: 'blue', shape: 'circle', variant: 'ball', imageSrc: SHAPE_ASSET_MAP.soccerball, hint: 'Bola sepak bulat tanpa sudut, bentuknya lingkaran!' },
@@ -339,6 +353,10 @@ const SHAPE_POOL: Omit<GameObjectItem, 'sorted'>[] = [
   { id: 's-starballoon', name: 'Balon Bintang', spokenName: 'Balon Bintang', correctSentence: 'Yey! Balon kuning ini berbentuk bintang!', targetKey: 'star', color: 'yellow', shape: 'star', variant: 'star', imageSrc: SHAPE_ASSET_MAP.starballoon, hint: 'Balon ini punya lima sudut seperti bintang!' },
 ]
 
+/**
+ * Membentuk 1 ronde acak Babak 3 Tebak Bayangan (4–6 pasangan gambar & bayangan)
+ * dengan urutan benda dan slot bayangan diacak terpisah agar tidak selalu sejajar.
+ */
 export function createShadowRound(): { items: GameObjectItem[]; baskets: BasketConfig[] } {
   const count = 4 + Math.floor(Math.random() * 3) // 4 sampai 6 pasangan bayangan per ronde
   const chosenPairs = shuffleArray(SHADOW_PAIRS).slice(0, count)
@@ -372,6 +390,7 @@ export function createShadowRound(): { items: GameObjectItem[]; baskets: BasketC
   return { items, baskets }
 }
 
+/** Bank 12 benda (4 laut, 4 darat, 4 udara) untuk Babak 4 Tebak Tempat. */
 const HABITAT_POOL: Omit<GameObjectItem, 'sorted'>[] = [
   { id: 'h-whale', name: 'Paus', spokenName: 'Paus di Laut', correctSentence: 'Yey! Paus berenang di laut!', targetKey: 'sea', color: 'blue', habitat: 'sea', variant: 'whale', hint: 'Ikan paus hidup dan berenang di laut!' },
   { id: 'h-fish', name: 'Ikan', spokenName: 'Ikan di Laut', correctSentence: 'Pintar! Ikan berenang di laut!', targetKey: 'sea', color: 'orange', habitat: 'sea', variant: 'fish', hint: 'Ikan berenang di air laut!' },
@@ -387,6 +406,7 @@ const HABITAT_POOL: Omit<GameObjectItem, 'sorted'>[] = [
   { id: 'h-balloon', name: 'Balon Udara', spokenName: 'Balon Udara di Langit', correctSentence: 'Keren! Balon udara melayang di udara!', targetKey: 'sky', color: 'purple', habitat: 'sky', variant: 'balloon', hint: 'Balon udara terbang melayang di langit!' },
 ]
 
+/** Mengembalikan konfigurasi Babak 1 sesuai pilihan 4 Warna atau 6 Warna (ngaruh ke jumlah soal & keranjang). */
 export function getColorLevelByCount(colorCount: ColorCountOption): GameLevel {
   if (colorCount === 6) {
     return {
@@ -418,6 +438,7 @@ export function getColorLevelByCount(colorCount: ColorCountOption): GameLevel {
   }
 }
 
+/** Daftar resmi 5 babak di Sort It! (ditampilkan di WelcomeScreen & dipakai useSortGame). */
 export const GAME_LEVELS: GameLevel[] = [
   getColorLevelByCount(4),
   {
@@ -476,6 +497,7 @@ export const GAME_LEVELS: GameLevel[] = [
   },
 ]
 
+/** Mengacak urutan array menggunakan algoritma Fisher-Yates (dipakai acak soal, keranjang, & pilihan angka). */
 export function shuffleArray<T>(list: readonly T[]): T[] {
   const copy = [...list]
   for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -485,6 +507,10 @@ export function shuffleArray<T>(list: readonly T[]): T[] {
   return copy
 }
 
+/**
+ * Mengambil soal secara merata dari tiap keranjang (round-robin teracak) sebanyak minDrawCount..drawCount,
+ * supaya satu babak tidak didominasi 1 warna/bentuk saja.
+ */
 export function generateBalancedRandomizedItems(level: GameLevel): GameObjectItem[] {
   const byTarget = new Map<string, Omit<GameObjectItem, 'sorted'>[]>()
   for (const basket of level.baskets) {

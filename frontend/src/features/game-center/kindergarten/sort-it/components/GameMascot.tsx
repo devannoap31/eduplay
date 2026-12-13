@@ -1,4 +1,9 @@
-import React, { useId } from 'react'
+/**
+ * GameMascot.tsx — Maskot Bimo (SVG vektor 3D) beserta balon ucapannya.
+ * Dipakai di WelcomeScreen, TutorialScreen, LearningScreen, ColorSortScreen, AdditionScreen, ResultScreen, & CorrectCelebrationPopup.
+ * Perubahan prop mood dan danceStyle memengaruhi gerakan tangan, ekspresi mata/mulut, dan gaya tarian di CSS.
+ */
+import React, { useId, useState } from 'react'
 import type { MascotMood } from '../types'
 import { BubbleButton } from './BubbleButton'
 
@@ -19,9 +24,11 @@ export const GameMascot: React.FC<GameMascotProps> = ({
   danceStyle = 0,
   onSpeak,
 }) => {
+  const [isDoingFlip, setIsDoingFlip] = useState(false)
   const rawId = useId()
   const uid = rawId.replace(/[^a-zA-Z0-9_-]/g, '')
 
+  // Mengatur ukuran SVG Bimo sesuai prop size ('sm' untuk header game, 'md' untuk welcome/hasil, 'lg' untuk popup selebrasi)
   const sizeClass =
     size === 'sm'
       ? 'h-22 w-22 sm:h-28 sm:w-28 xl:h-32 xl:w-32'
@@ -35,6 +42,7 @@ export const GameMascot: React.FC<GameMascotProps> = ({
   const styleVariant = Math.abs(danceStyle) % 5
   const isCelebrating = mood === 'dance' || mood === 'happy'
 
+  // Memilih class animasi CSS untuk badan, tangan kanan, dan tangan kiri berdasarkan mood & variasi selebrasi
   const stageAnimClass =
     mood === 'dance'
       ? styleVariant === 0
@@ -60,6 +68,7 @@ export const GameMascot: React.FC<GameMascotProps> = ({
   const leftArmClass =
     mood === 'dance' && styleVariant === 0 ? 'animate-bimo-cheer-arm' : 'animate-bimo-left-arm'
 
+  // Membuat ID gradasi SVG yang unik per instance (pakai useId) agar 2 maskot tampil bersamaan tidak saling menimpa warna
   const headGradId = `bimo-head-${uid}`
   const bodyGradId = `bimo-body-${uid}`
   const bellyGradId = `bimo-belly-${uid}`
@@ -289,7 +298,15 @@ export const GameMascot: React.FC<GameMascotProps> = ({
         type="button"
         className={`bimo-3d-viewport relative shrink-0 cursor-pointer rounded-full focus:outline-none active:scale-95 ${sizeClass}`}
         aria-label="Maskot Bimo, sentuh untuk mendengar suara"
-        onClick={onSpeak}
+        onClick={() => {
+          if (
+            typeof window === 'undefined' ||
+            !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ) {
+            setIsDoingFlip(true)
+          }
+          onSpeak?.()
+        }}
       >
         {/* Bayangan lembut di lantai di bawah maskot */}
         <span
@@ -297,7 +314,14 @@ export const GameMascot: React.FC<GameMascotProps> = ({
           className="pointer-events-none absolute bottom-[4%] left-1/2 h-[10%] w-[54%] -translate-x-1/2 rounded-full bg-slate-900/18 blur-[2px]"
         />
 
-        <div className={`bimo-3d-stage ${stageAnimClass} relative h-full w-full drop-shadow-[0_6px_8px_rgba(15,23,42,0.2)]`}>
+        <div
+          className={`bimo-3d-stage ${isDoingFlip ? 'animate-bimo-flip-once' : stageAnimClass} relative h-full w-full drop-shadow-[0_6px_8px_rgba(15,23,42,0.2)]`}
+          onAnimationEnd={(event) => {
+            if (event.animationName === 'bimoFlipOnce') {
+              setIsDoingFlip(false)
+            }
+          }}
+        >
           {frontSvg}
         </div>
       </button>
@@ -309,9 +333,8 @@ export const GameMascot: React.FC<GameMascotProps> = ({
         >
           <div className="flex items-center gap-2.5 sm:gap-3">
             <p
-              className={`leading-snug font-extrabold text-sky-950 ${
-                size === 'sm' ? 'text-sm sm:text-base xl:text-lg' : 'text-base sm:text-lg xl:text-xl'
-              }`}
+              className={`leading-snug font-extrabold text-sky-950 ${size === 'sm' ? 'text-sm sm:text-base xl:text-lg' : 'text-base sm:text-lg xl:text-xl'
+                }`}
             >
               {message}
             </p>

@@ -1,3 +1,10 @@
+/**
+ * WorldBackground.tsx — Pengelola latar dunia bawah laut di SortItGame.tsx.
+ * Menggabungkan gambar dasar laut, sinar matahari, 14–22 gelembung naik, rumput laut, karang,
+ * dan 12+ hewan laut animasi dari OceanCreatures.tsx.
+ * Saat calmMode = true (masuk permainan), hewan berwarna berenang keluar layar perlahan via Web Animations API
+ * supaya fokus anak tidak terganggu, lalu diganti siluet ikan halus + ekstra gelembung.
+ */
 import React, { useEffect, useLayoutEffect, useRef } from 'react'
 import oceanBgUrl from '../assets/ocean-bg.webp'
 import coralBlueImg from '../assets/ocean/coral-blue.webp'
@@ -25,6 +32,7 @@ interface WorldBackgroundProps {
 type CreatureKind = 'right' | 'left' | 'up' | 'crab' | 'fade'
 type CreatureStatus = 'looping' | 'exiting' | 'parked'
 
+// Daftar 14 gelembung air dasar yang naik terus-menerus (delay negatif membuat posisi awal langsung tersebar)
 const LOBBY_BUBBLES = [
   { id: 1, left: '5%', size: 22, duration: '12s', delay: '-2s' },
   { id: 2, left: '11%', size: 11, duration: '8.5s', delay: '-5s' },
@@ -42,6 +50,7 @@ const LOBBY_BUBBLES = [
   { id: 14, left: '96%', size: 13, duration: '11s', delay: '-6.5s' },
 ]
 
+// 8 gelembung tambahan yang aktif saat calmMode = true (sedang bermain)
 const GAMEPLAY_EXTRA_BUBBLES = [
   { id: 15, left: '8%', size: 19, duration: '10.2s', delay: '-7.5s' },
   { id: 16, left: '20%', size: 12, duration: '8.4s', delay: '-2.8s' },
@@ -108,6 +117,7 @@ export const WorldBackground: React.FC<WorldBackgroundProps> = ({ calmMode = fal
     statusMapRef.current.set(el, 'looping')
   }
 
+  // Mengatur transisi keluar/masuk hewan laut saat berpindah antara lobi (calmMode=false) dan gameplay (calmMode=true)
   useLayoutEffect(() => {
     calmRef.current = calmMode
     const wasCalm = prevCalmRef.current

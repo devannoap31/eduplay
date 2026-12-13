@@ -1,3 +1,8 @@
+/**
+ * TutorialScreen.tsx — Halaman panduan interaktif cara bermain sebelum ronde dimulai (gameState === 'tutorial').
+ * Menyesuaikan contoh animasi tangan & target secara otomatis sesuai mode babak (warna, bentuk, bayangan, tempat, atau tambah buah).
+ * Dari sini tombol lanjut akan mengarah ke LearningScreen (jika mode warna) atau langsung ColorSortScreen/AdditionScreen.
+ */
 import React, { useMemo } from 'react'
 import appleRedImg from '../assets/fruits/apple-red.webp'
 import { BubbleButton } from '../components/BubbleButton'
@@ -51,6 +56,7 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
   onSkip,
   onSpeak,
 }) => {
+  // Menyiapkan pasangan contoh benda & target sesuai babak yang dipilih di WelcomeScreen
   const demo = useMemo<TutorialDemoConfig>(() => {
     if (levelId === 'shape-sort' || mode === 'shape') {
       return {

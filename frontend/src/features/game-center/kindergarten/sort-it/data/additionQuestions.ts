@@ -1,3 +1,8 @@
+/**
+ * additionQuestions.ts — Generator soal penjumlahan untuk Babak 5 Tambah Buah.
+ * Membuat pasangan buah + 4 gelembung pilihan angka jawaban tanpa mengulang soal/buah yang baru saja muncul.
+ * Dipakai oleh useSortGame.ts dan AdditionScreen.tsx.
+ */
 import appleGreenImg from '../assets/fruits/apple-green.webp'
 import appleRedImg from '../assets/fruits/apple-red.webp'
 import avocadoImg from '../assets/fruits/avocado.webp'
@@ -18,6 +23,7 @@ export interface AdditionRangeConfig {
   maxSum: number
 }
 
+/** Opsi rentang angka (1-5 atau 1-10) yang tampil sebagai tombol pill di AdditionScreen.tsx. */
 export const ADDITION_RANGE_OPTIONS: AdditionRangeConfig[] = [
   { range: '1-5', label: 'Angka 1–5', shortLabel: '1–5', maxSum: 5 },
   { range: '1-10', label: 'Angka 1–10', shortLabel: '1–10', maxSum: 10 },
@@ -30,6 +36,7 @@ interface AdditionFruitMeta {
   imageSrc: string
 }
 
+/** Daftar 10 jenis buah beserta file gambar .webp yang muncul di kotak penjumlahan. */
 const ADDITION_FRUITS: AdditionFruitMeta[] = [
   { name: 'Apel', variant: 'apple', color: 'red', imageSrc: appleRedImg },
   { name: 'Apel Hijau', variant: 'apple', color: 'green', imageSrc: appleGreenImg },
@@ -51,6 +58,7 @@ interface NumberPair {
   answer: number
 }
 
+/** Menghasilkan semua kombinasi penjumlahan a + b yang hasilnya tidak melebihi batas rentang (5 atau 10). */
 function getPairsForRange(range: AdditionRangeOption): NumberPair[] {
   const maxSum = range === '1-5' ? 5 : 10
   const pairs: NumberPair[] = []
@@ -66,6 +74,7 @@ function getPairsForRange(range: AdditionRangeOption): NumberPair[] {
   return pairs
 }
 
+/** Menyusun 4 pilihan angka (1 jawaban benar + 3 angka pengecoh terdekat) dalam urutan acak. */
 function buildAnswerChoices(answer: number, range: AdditionRangeOption): number[] {
   const maxNum = range === '1-5' ? 5 : 10
   const chosen = new Set<number>([answer])
@@ -85,10 +94,12 @@ function buildAnswerChoices(answer: number, range: AdditionRangeOption): number[
   return shuffleArray(Array.from(chosen))
 }
 
+/** Membuat tanda unik soal (misal "Apel:2+3") untuk mencegah soal sama muncul berurutan. */
 export function getAdditionSignature(question: Pick<AdditionQuestion, 'fruitName' | 'leftCount' | 'rightCount'>): string {
   return `${question.fruitName}:${question.leftCount}+${question.rightCount}`
 }
 
+/** Membuat 1 soal Tambah Buah baru beserta teks pertanyaan, pujian, dan petunjuk suaranya. */
 export function createNextAdditionQuestion(
   range: AdditionRangeOption,
   recentSignatures: readonly string[] = [],
@@ -145,6 +156,7 @@ export function createNextAdditionQuestion(
   }
 }
 
+/** Daftar teks suara yang di-preload ke Web Audio sebelum soal Tambah Buah tampil agar audio langsung bunyi. */
 export function getAdditionQuestionVoiceTexts(question: AdditionQuestion): string[] {
   return [
     question.spokenQuestion,

@@ -1,3 +1,7 @@
+/**
+ * BubbleButton.tsx — Tombol gelembung kaca serbaguna dengan ikon SVG & kilau air (gelembung satelit).
+ * Dipakai di hampir semua screen (Welcome, Tutorial, Learning, Result) dan BottomQuickMenu / GameMascot.
+ */
 import React from 'react'
 
 export type BubbleIconName =
@@ -31,6 +35,7 @@ interface BubbleButtonProps {
   children?: React.ReactNode
 }
 
+/** Menentukan ukuran tinggi/lebar tombol & padding berdasarkan bentuk (pill atau bulat) dan prop size. */
 function getSizeClass(pill: boolean, size: NonNullable<BubbleButtonProps['size']>): string {
   if (pill) {
     switch (size) {
@@ -69,6 +74,7 @@ function getIconSizeClass(size: NonNullable<BubbleButtonProps['size']>): string 
   }
 }
 
+/** Komponen tombol utama bergaya gelembung air; menerima varian warna (aqua, sun, mint, coral). */
 export const BubbleButton: React.FC<BubbleButtonProps> = ({
   variant = 'aqua',
   size = 'md',

@@ -1,6 +1,12 @@
+/**
+ * audio.ts — Pusat layanan suara game Sort It! (Musik Latar, Efek Suara, dan Narasi Bimo).
+ * Dipakai oleh SortItGame, useSortGame, BottomQuickMenu, dan hampir seluruh screen.
+ * Musik & SFX disintesis real-time lewat Web Audio API; suara Bimo memprioritaskan MP3 (voiceManifest) lalu fallback ke SpeechSynthesis.
+ */
 import { useSyncExternalStore } from 'react'
 import { getVoiceClipUrls } from '../data/voiceManifest'
 
+// Master volume kanal musik latar (BGM) yang dikalikan dengan tiap nada marimba/shaker
 const BGM_FIXED_GAIN = 0.85
 
 export interface AudioCueSpec {
@@ -100,6 +106,7 @@ class GameAudioService {
     this.cachedVoices = window.speechSynthesis.getVoices()
   }
 
+  // Mengikat listener interaksi pertama untuk membuka blokir autoplay audio browser sampai AudioContext aktif ('running')
   private attachPreUnlockListeners(): void {
     if (typeof window === 'undefined' || this.preUnlockBound) return
     this.preUnlockBound = true
@@ -118,6 +125,7 @@ class GameAudioService {
     window.removeEventListener('click', this.handlePreUnlock, true)
   }
 
+  // Membuat / mengaktifkan AudioContext dan kanal GainNode musik latar saat belum tersedia
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null
     const AudioCtx =
@@ -182,6 +190,7 @@ class GameAudioService {
     return buffer
   }
 
+  // Membentuk instrumen marimba (nada utama + harmonik + ketukan awal) untuk musik latar dan SFX
   private playMarimba(
     ctx: AudioContext,
     destination: AudioNode,
@@ -215,6 +224,7 @@ class GameAudioService {
     click.stop(now + 0.03)
   }
 
+  // Membentuk efek suara lonceng berkilau (dipakai saat hint, pilih benda, dan selebrasi)
   private playBell(
     ctx: AudioContext,
     destination: AudioNode,
@@ -229,6 +239,7 @@ class GameAudioService {
     this.scheduleOscillatorTo(ctx, destination, freq * 3, duration * 0.4, 'sine', delay, gainPeak * 0.12)
   }
 
+  // Membentuk suara perkusi shaker dari white noise berfilter bandpass untuk ritme lagu latar
   private playShaker(ctx: AudioContext, destination: AudioNode, delay: number, gainPeak: number): void {
     try {
       const now = ctx.currentTime + delay
@@ -250,6 +261,7 @@ class GameAudioService {
     }
   }
 
+  // Memulai loop musik latar marimba 32 langkah menggunakan scheduler look-ahead tiap 60ms agar tempo stabil
   private startBgmLoop(): void {
     if (typeof window === 'undefined' || this.bgmTimer || this.muted) return
     this.nextBgmTime = 0
@@ -312,6 +324,7 @@ class GameAudioService {
     this.nextBgmTime = 0
   }
 
+  // Menghentikan seluruh musik latar & suara bicara sekaligus (dipanggil saat keluar dari SortItGame)
   public stopAll(): void {
     this.stopBgmLoop()
     this.stopSpeech()
@@ -350,6 +363,7 @@ class GameAudioService {
     }
   }
 
+  // Membuka kunci audio browser, mem-preload kalimat suara inti, dan langsung menyalakan musik latar
   public unlock(): void {
     this.unlocked = true
     const ctx = this.ensureContext()
@@ -437,6 +451,7 @@ class GameAudioService {
     return task
   }
 
+  // Mengunduh & men-decode file MP3 suara ke cache memori (voiceBufferCache) agar langsung berbunyi tanpa jeda saat dipanggil
   public preloadVoiceTexts(texts: readonly string[]): void {
     if (typeof window === 'undefined') return
     const ctx = this.ensureContext()
@@ -501,6 +516,7 @@ class GameAudioService {
     return { offsetSec, durationSec }
   }
 
+  // Mengubah status bisu/nyala seluruh suara (dipanggil oleh tombol Matikan/Nyalakan Suara di BottomQuickMenu.tsx)
   public toggleMute(): boolean {
     this.unlock()
     this.muted = !this.muted
@@ -582,6 +598,7 @@ class GameAudioService {
     )
   }
 
+  // Membunyikan suara narasi Bimo: utamakan klip MP3 ter-cache dari voiceManifest, atau fallback ke SpeechSynthesis id-ID
   public speak(text: string): void {
     this.resolvePendingSpeech()
 
@@ -793,6 +810,7 @@ class GameAudioService {
     fn(ctx)
   }
 
+  // Kumpulan metode efek suara (SFX) instan untuk umpan balik sentuh tombol, benar, salah, dan menang
   public playPop(): void {
     this.unlock()
     // Suara gelembung air pecah yang manis + kilau ringan
@@ -892,8 +910,10 @@ class GameAudioService {
   }
 }
 
+/** Singleton layanan audio yang dipakai bersama di seluruh komponen Sort It!. */
 export const gameAudio = new GameAudioService()
 
+/** Hook React untuk berlangganan status mute agar ikon suara di BottomQuickMenu ikut berubah otomatis. */
 export function useAudioMuted(): boolean {
   return useSyncExternalStore(gameAudio.subscribe, gameAudio.getMutedSnapshot)
 }
