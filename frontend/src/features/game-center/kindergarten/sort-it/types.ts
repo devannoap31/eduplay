@@ -6,6 +6,12 @@
 
 /** Tahapan layar aktif (ngaruh ke screen mana yang dirender di SortItGame.tsx). */
 export type GameState =
+  | 'students'
+  | 'colorMode'
+  | 'additionMode'
+  | 'playMode'
+  | 'ready'
+  | 'allDone'
   | 'welcome'
   | 'tutorial'
   | 'learning'
@@ -110,6 +116,49 @@ export interface GameObjectItem {
 }
 
 /** Konfigurasi target keranjang/slot bayangan (dipakai SortingBasket.tsx & ShapeShadowSlot.tsx). */
+/** Pilihan jumlah pemain di Sort It!: Sendiri (1 pemain) atau Berdua (split-screen kiri & kanan). */
+export type PlayMode = 'individual' | 'multiplayer'
+
+/** Alias kompatibilitas untuk pilihan jumlah pemain di Tambah Buah. */
+export type AdditionPlayMode = PlayMode
+
+/** Ringkasan hasil per pemain saat Tambah Buah dimainkan dalam mode Multiplayer berdua. */
+export interface MultiplayerPlayerSummary {
+  student: SortStudent
+  correctCount: number
+  attemptCount: number
+  bestStreak: number
+  totalQuestions: number
+}
+
+/** Template 1 soal Tambah Buah yang nantinya bisa diisi/diedit guru dari Dashboard. */
+export interface TeacherAdditionQuestionTemplate {
+  id: string
+  leftCount: number
+  rightCount: number
+  fruitVariant?: ObjectVariant
+  choices?: number[]
+}
+
+/** Konfigurasi 1 kategori mode Tambah Buah (misal 1-5 atau 1-10) yang siap disesuaikan dari Dashboard guru. */
+export interface TeacherAdditionModeConfig {
+  range: AdditionRangeOption
+  title: string
+  subtitle: string
+  questionLimit: number
+  customQuestions?: TeacherAdditionQuestionTemplate[]
+}
+
+/** Konfigurasi 1 kategori mode Tebak Warna (4 Warna atau 6 Warna) yang siap disesuaikan dari Dashboard guru nanti. */
+export interface TeacherColorModeConfig {
+  colorCount: ColorCountOption
+  title: string
+  subtitle: string
+  minDrawCount: number
+  drawCount: number
+  customItems?: Omit<GameObjectItem, 'sorted'>[]
+}
+
 export interface BasketConfig {
   id: string
   targetKey: string
@@ -189,4 +238,14 @@ export interface SessionSummary {
   attemptCount: number
   bestStreak: number
   status: 'completed' | 'in_progress'
+}
+
+/** Profil murid yang bermain Sort It! (dari backend Kiosk atau daftar contoh offline). */
+export interface SortStudent {
+  id: string
+  name: string
+  fullName?: string
+  className?: string
+  avatarUrl: string
+  isMock?: boolean
 }

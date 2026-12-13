@@ -3,21 +3,32 @@
  * Menghubungkan state permainan (useSortGame), audio latar, navigasi keluar,
  * latar laut (WorldBackground), header, menu cepat, dan seluruh layar babak.
  */
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useInRouterContext, useNavigate } from 'react-router-dom'
 import { BottomQuickMenu } from './components/BottomQuickMenu'
 import { GameFeedback } from './components/GameFeedback'
 import { GameHeader } from './components/GameHeader'
 import { WorldBackground } from './components/WorldBackground'
+import { MOCK_SORT_STUDENTS, mapKioskStudentsToSort, resolveSortStudentAvatar } from './data/students'
+import { shuffleArray } from './data/gameLevels'
 import { useSortGame } from './hooks/useSortGame'
 import { useTvNavigation } from './hooks/useTvNavigation'
-import { ColorSortScreen } from './screens/ColorSortScreen'
+import { AdditionModeScreen } from './screens/AdditionModeScreen'
+import { AdditionMultiplayerScreen } from './screens/AdditionMultiplayerScreen'
 import { AdditionScreen } from './screens/AdditionScreen'
+import { AllDoneScreen } from './screens/AllDoneScreen'
+import { ColorModeScreen } from './screens/ColorModeScreen'
+import { ColorSortScreen } from './screens/ColorSortScreen'
 import { LearningScreen } from './screens/LearningScreen'
+import { PlayModeScreen } from './screens/PlayModeScreen'
 import { ResultScreen } from './screens/ResultScreen'
+import { SortMultiplayerScreen } from './screens/SortMultiplayerScreen'
+import { StudentReadyScreen } from './screens/StudentReadyScreen'
+import { StudentSelectScreen } from './screens/StudentSelectScreen'
 import { TutorialScreen } from './screens/TutorialScreen'
 import { WelcomeScreen } from './screens/WelcomeScreen'
 import { gameAudio } from './services/audio'
+import type { MultiplayerPlayerSummary, PlayMode, SortStudent } from './types'
 import { fetchKioskStudents, getStoredKioskToken, submitKioskGameResult } from '../../../../services/kiosk.service'
 import './sort-it.css'
 
@@ -56,17 +67,98 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
 
   const hasExitHandler = Boolean(onExit || routerFallbackExit)
 
+  const [students, setStudents] = useState<SortStudent[]>(MOCK_SORT_STUDENTS)
+  const [classIndex, setClassIndex] = useState(0)
+  const [selectedStudents, setSelectedStudents] = useState<SortStudent[]>([])
+  const [completedStudentIds, setCompletedStudentIds] = useState<string[]>([])
+  const [playMode, setPlayMode] = useState<PlayMode>('individual')
+  const [multiplayerResults, setMultiplayerResults] = useState<
+    [MultiplayerPlayerSummary, MultiplayerPlayerSummary] | null
+  >(null)
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const submittedRoundRef = useRef<number>(-1)
+
+  const primaryStudent = selectedStudents[0] ?? null
+
+  const GUEST_PAIR_PLAYERS = useMemo<[SortStudent, SortStudent]>(
+    () => [
+      {
+        id: 'mock-guest-left',
+        name: 'Pemain Kiri',
+        fullName: 'Pemain Kiri',
+        avatarUrl: resolveSortStudentAvatar('Aditya', 0),
+        isMock: true,
+      },
+      {
+        id: 'mock-guest-right',
+        name: 'Pemain Kanan',
+        fullName: 'Pemain Kanan',
+        avatarUrl: resolveSortStudentAvatar('Aisyah', 1),
+        isMock: true,
+      },
+    ],
+    []
+  )
+
+  const classOptions = useMemo(() => {
+    const unique = new Set<string>()
+    for (const st of students) {
+      if (st.className) unique.add(st.className)
+    }
+    const list = Array.from(unique)
+    return list.length > 1 ? ['Semua Kelas', ...list] : list
+  }, [students])
+
+  const activeClassLabel =
+    classOptions.length > 0 ? classOptions[classIndex % classOptions.length] : 'Kelas TK'
+
+  const scopedStudents = useMemo(() => {
+    if (classOptions.length <= 1 || activeClassLabel === 'Semua Kelas') {
+      return students
+    }
+    return students.filter((st) => st.className === activeClassLabel)
+  }, [activeClassLabel, classOptions.length, students])
+
+  const scopedDoneCount = useMemo(() => {
+    const doneSet = new Set(completedStudentIds)
+    return scopedStudents.filter((s) => doneSet.has(s.id)).length
+  }, [completedStudentIds, scopedStudents])
+
+  const markActivePlayersCompleted = useCallback(() => {
+    const validIds = selectedStudents
+      .map((s) => s.id)
+      .filter((id) => !id.startsWith('mock-guest-'))
+    if (validIds.length === 0) return
+    setCompletedStudentIds((prev) => Array.from(new Set([...prev, ...validIds])))
+  }, [selectedStudents])
+
+  // Memuat daftar murid kelas asli dari server Kiosk (fallback ke daftar contoh bila offline)
+  useEffect(() => {
+    let active = true
+    fetchKioskStudents().then((kioskList) => {
+      if (!active || !kioskList || kioskList.length === 0) return
+      setStudents(mapKioskStudentsToSort(kioskList))
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
   // Mengambil seluruh state & aksi game dari hook pusat useSortGame (ngaruh ke semua screen anak)
   const {
     gameState,
+    roundToken,
     currentLevel,
     colorCount,
+    colorModes,
+    activeColorModeConfig,
     additionRange,
-    isEndlessAddition,
+    additionModes,
+    activeAdditionModeConfig,
+    additionQuestionLimit,
     remainingObjects,
     activeAdditionQuestion,
     additionIndex,
-    totalRoundItems,
     selectedObjectId,
     isPaused,
     isLocked,
@@ -94,24 +186,230 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     submitSort,
     submitAdditionAnswer,
     completeAdditionStep,
-    finishAdditionSession,
+    finishMultiplayerSession,
     completeSortAnimation,
     togglePause,
     repeatInstruction,
     requestHint,
-    resetGame,
     backToWelcome,
+    goToStudents,
+    goToColorMode,
+    goToAdditionMode,
+    goToPlayMode,
+    goToReady,
+    goToAllDone,
+    getRoundDurationSeconds,
     setMascotPrompt,
-  } = useSortGame()
+  } = useSortGame({ onRoundCompleted: markActivePlayersCompleted })
 
-  // Menentukan layar berikutnya setelah Tutorial: mode warna masuk Pengenalan Warna dulu, mode lain langsung main
+  const isMultiplayerSupported = currentLevel.mode !== 'color' || colorCount === 4
+  const isMultiplayerActiveMode = isMultiplayerSupported && playMode === 'multiplayer'
+  const isShadowCooperative = currentLevel.mode === 'shadow' && isMultiplayerActiveMode
+
+  const handleStartForPlayers = useCallback(
+    (playersToStart: readonly SortStudent[]) => {
+      setMultiplayerResults(null)
+      setSelectedStudents([...playersToStart])
+      const shadowCount =
+        currentLevel.mode === 'shadow' && playersToStart.length >= 2 ? 8 : undefined
+      startGame(undefined, { shadowCount })
+    },
+    [currentLevel.mode, startGame]
+  )
+
+  const handleResetActiveRound = useCallback(() => {
+    const shadowCount =
+      currentLevel.mode === 'shadow' && selectedStudents.length >= 2 ? 8 : undefined
+    startGame(undefined, { shadowCount })
+  }, [currentLevel.mode, selectedStudents.length, startGame])
+
+  const handleCycleClass = useCallback(() => {
+    if (classOptions.length <= 1) return
+    gameAudio.playPop()
+    setSelectedStudents([])
+    setClassIndex((prev) => (prev + 1) % classOptions.length)
+  }, [classOptions.length])
+
+  const handleResetCompleted = useCallback(() => {
+    gameAudio.playPop()
+    setSelectedStudents([])
+    setMultiplayerResults(null)
+    setCompletedStudentIds([])
+    if (gameState === 'allDone') {
+      goToStudents()
+    }
+  }, [gameState, goToStudents])
+
+  const handleToggleSelectStudent = useCallback(
+    (student: SortStudent) => {
+      gameAudio.unlock()
+      gameAudio.playPop()
+      const isPairMode =
+        isMultiplayerActiveMode && scopedStudents.length - scopedDoneCount >= 2
+
+      setSelectedStudents((prev) => {
+        if (prev.some((s) => s.id === student.id)) {
+          return prev.filter((s) => s.id !== student.id)
+        }
+        if (!isPairMode) {
+          return [student]
+        }
+        if (prev.length < 2) {
+          return [...prev, student]
+        }
+        return [prev[0], student]
+      })
+    },
+    [isMultiplayerActiveMode, scopedDoneCount, scopedStudents.length]
+  )
+
+  const handleRemoveSelectedStudent = useCallback((studentId: string) => {
+    gameAudio.playPop()
+    setSelectedStudents((prev) => prev.filter((s) => s.id !== studentId))
+  }, [])
+
+  const handleMultiplayerComplete = useCallback(
+    (results: [MultiplayerPlayerSummary, MultiplayerPlayerSummary]) => {
+      setMultiplayerResults(results)
+      const validIds = results
+        .map((r) => r.student.id)
+        .filter((id) => !id.startsWith('mock-guest-'))
+      if (validIds.length > 0) {
+        setCompletedStudentIds((prev) => Array.from(new Set([...prev, ...validIds])))
+      }
+      finishMultiplayerSession(results)
+    },
+    [finishMultiplayerSession]
+  )
+
+  // Setelah murid selesai menjawab semua soal dan menekan Lanjutkan, sistem menunjuk 1 atau 2 murid acak yang belum maju
+  const handleNextStudentTurn = useCallback(() => {
+    const activeValidIds = selectedStudents
+      .map((s) => s.id)
+      .filter((id) => !id.startsWith('mock-guest-'))
+    const nextCompletedIds =
+      activeValidIds.length > 0
+        ? Array.from(new Set([...completedStudentIds, ...activeValidIds]))
+        : completedStudentIds
+    if (nextCompletedIds.length !== completedStudentIds.length) {
+      setCompletedStudentIds(nextCompletedIds)
+    }
+
+    const completedSet = new Set(nextCompletedIds)
+    const remaining = scopedStudents.filter((s) => !completedSet.has(s.id))
+    setMultiplayerResults(null)
+
+    if (remaining.length === 0) {
+      setSelectedStudents([])
+      goToAllDone(currentLevel.title)
+      return
+    }
+
+    const nextPlayers = isMultiplayerActiveMode
+      ? shuffleArray(remaining).slice(0, 2)
+      : [remaining[Math.floor(Math.random() * remaining.length)]]
+
+    setSelectedStudents(nextPlayers)
+    const label =
+      nextPlayers.length >= 2
+        ? `${nextPlayers[0].name} dan ${nextPlayers[1].name}`
+        : nextPlayers[0].name
+    goToReady(label, nextPlayers.length >= 2)
+  }, [
+    selectedStudents,
+    completedStudentIds,
+    scopedStudents,
+    goToAllDone,
+    currentLevel.title,
+    isMultiplayerActiveMode,
+    goToReady,
+  ])
+
+  const handleHeaderHome = useCallback(() => {
+    gameAudio.playPop()
+    if (hasExitHandler) {
+      handleExitGame()
+    } else {
+      backToWelcome()
+    }
+  }, [hasExitHandler, handleExitGame, backToWelcome])
+
+  const handleHeaderBack = useCallback(() => {
+    gameAudio.playPop()
+    if (gameState === 'welcome') {
+      if (hasExitHandler) handleExitGame()
+    } else if (
+      gameState === 'tutorial' ||
+      gameState === 'colorMode' ||
+      gameState === 'additionMode' ||
+      gameState === 'allDone'
+    ) {
+      backToWelcome()
+    } else if (gameState === 'playMode') {
+      if (currentLevel.mode === 'color') {
+        goToColorMode()
+      } else if (currentLevel.mode === 'addition') {
+        goToAdditionMode()
+      } else {
+        backToWelcome()
+      }
+    } else if (gameState === 'students') {
+      if (isMultiplayerSupported) {
+        goToPlayMode()
+      } else if (currentLevel.mode === 'color') {
+        goToColorMode()
+      } else {
+        backToWelcome()
+      }
+    } else if (gameState === 'learning') {
+      startFromWelcome()
+    } else {
+      goToStudents()
+    }
+  }, [
+    gameState,
+    hasExitHandler,
+    handleExitGame,
+    backToWelcome,
+    currentLevel.mode,
+    isMultiplayerSupported,
+    goToColorMode,
+    goToAdditionMode,
+    goToPlayMode,
+    startFromWelcome,
+    goToStudents,
+  ])
+  // Menentukan layar berikutnya setelah Tutorial: warna -> Pengenalan Warna, tambah buah -> Tambah 1-5/1-10, lainnya -> Pilih Jumlah Pemain
   const handleTutorialNext = useCallback(() => {
     if (currentLevel.mode === 'color') {
       goToLearning()
+    } else if (currentLevel.mode === 'addition') {
+      goToAdditionMode()
     } else {
-      startGame()
+      goToPlayMode()
     }
-  }, [currentLevel.mode, goToLearning, startGame])
+  }, [currentLevel.mode, goToLearning, goToAdditionMode, goToPlayMode])
+
+  const handleOpenAfterModeIntro = useCallback(() => {
+    if (currentLevel.mode === 'color') {
+      goToColorMode()
+    } else if (currentLevel.mode === 'addition') {
+      goToAdditionMode()
+    } else {
+      goToPlayMode()
+    }
+  }, [currentLevel.mode, goToColorMode, goToAdditionMode, goToPlayMode])
+
+  const displayBaseTitle =
+    currentLevel.mode === 'addition'
+      ? (activeAdditionModeConfig?.title ?? currentLevel.title)
+      : currentLevel.mode === 'color'
+        ? `Tebak ${activeColorModeConfig?.title ?? `${colorCount} Warna`}`
+        : currentLevel.title
+
+  const displayLevelTitle = isMultiplayerActiveMode
+    ? `${displayBaseTitle} • ${isShadowCooperative ? 'Kelompok' : 'Berdua'}`
+    : displayBaseTitle
 
   // Tombol Back/Esc pada keyboard atau remote TV: jeda saat main, kembali ke Welcome, atau keluar game
   const handleTvBack = useCallback(() => {
@@ -127,7 +425,13 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     } else if (hasExitHandler) {
       handleExitGame()
     }
-  }, [gameState, togglePause, backToWelcome, hasExitHandler, handleExitGame])
+  }, [
+    gameState,
+    togglePause,
+    backToWelcome,
+    hasExitHandler,
+    handleExitGame,
+  ])
 
   useTvNavigation(handleTvBack)
 
@@ -137,30 +441,84 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     return () => gameAudio.stopAll()
   }, [])
 
-  // Mengirim hasil permainan ke server Kiosk saat babak selesai (jika diakses dengan token kiosk)
+  // Mengirim skor hasil bermain ke server Kiosk untuk 1 atau 2 murid yang sedang bermain
   useEffect(() => {
-    if (gameState !== 'completed' || !getStoredKioskToken()) return
-    let active = true
-    fetchKioskStudents().then((students) => {
-      if (!active || !students || students.length === 0) return
+    if (gameState !== 'completed' || submittedRoundRef.current === roundToken) return
+    submittedRoundRef.current = roundToken
+
+    if (!getStoredKioskToken()) return
+
+    if (multiplayerResults) {
+      const validPlayers = multiplayerResults
+        .filter((res) => !res.student.isMock)
+        .map((res) => ({
+          studentId: res.student.id,
+          score: res.correctCount * 10,
+          correctCount: res.correctCount,
+          missCount: Math.max(0, res.attemptCount - res.correctCount),
+        }))
+      if (validPlayers.length === 0) return
+
       void submitKioskGameResult({
         gameSlug: 'sort-it',
-        mode: 'INDIVIDUAL',
-        durationSeconds: 60,
-        players: [
-          {
-            studentId: students[0].id,
-            score: correctCount * 10,
-            correctCount,
-            missCount: 0,
-          },
-        ],
+        mode: 'COOPERATIVE',
+        durationSeconds: getRoundDurationSeconds(),
+        players: validPlayers,
       })
-    })
-    return () => {
-      active = false
+      return
     }
-  }, [gameState, correctCount])
+
+    if (selectedStudents.length >= 2) {
+      const validCoopPlayers = selectedStudents
+        .filter((st) => !st.isMock)
+        .map((st) => ({
+          studentId: st.id,
+          score: correctCount * 10,
+          correctCount,
+          missCount: Math.max(0, sessionSummary.attemptCount - correctCount),
+        }))
+      if (validCoopPlayers.length === 0) return
+
+      void submitKioskGameResult({
+        gameSlug: 'sort-it',
+        mode: 'COOPERATIVE',
+        durationSeconds: getRoundDurationSeconds(),
+        players: validCoopPlayers,
+      })
+      return
+    }
+
+    const targetStudent =
+      primaryStudent && !primaryStudent.isMock
+        ? primaryStudent
+        : students.find((s) => !s.isMock)
+    if (!targetStudent) return
+
+    const missCount = Math.max(0, sessionSummary.attemptCount - correctCount)
+    void submitKioskGameResult({
+      gameSlug: 'sort-it',
+      mode: 'INDIVIDUAL',
+      durationSeconds: getRoundDurationSeconds(),
+      players: [
+        {
+          studentId: targetStudent.id,
+          score: correctCount * 10,
+          correctCount,
+          missCount,
+        },
+      ],
+    })
+  }, [
+    gameState,
+    roundToken,
+    multiplayerResults,
+    selectedStudents,
+    primaryStudent,
+    students,
+    correctCount,
+    sessionSummary.attemptCount,
+    getRoundDurationSeconds,
+  ])
 
   // Penanda apakah sedang di tahap bermain aktif (ngaruh ke calmMode di WorldBackground & progres di GameHeader)
   const isGameplay =
@@ -179,16 +537,18 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
       {/* Latar bawah laut penuh: ikan & karang keluar halus saat isGameplay = true (calmMode) */}
       <WorldBackground calmMode={isGameplay} />
 
-      {/* Bilah atas: logo Sort It!, babak aktif, dan indikator mutiara progres */}
+      {/* Bilah atas: tombol Home/Back kiri dan tombol Suara/Pengaturan/Daftar Murid kanan */}
       <GameHeader
         gameState={gameState}
-        correctCount={correctCount}
-        totalObjects={totalRoundItems}
-        isEndless={isEndlessAddition}
-        levelTitle={currentLevel.title}
-        levelBadge={currentLevel.badge}
-        onBackHome={backToWelcome}
-        onExitGame={hasExitHandler ? handleExitGame : undefined}
+        doneStudentCount={scopedDoneCount}
+        totalStudentCount={scopedStudents.length}
+        onHomeClick={handleHeaderHome}
+        onBackClick={handleHeaderBack}
+        onOpenSettings={() => {
+          gameAudio.playPop()
+          setIsSettingsOpen(true)
+        }}
+        onOpenStudentList={goToStudents}
       />
 
       {/* Panggung utama: merender 1 layar sesuai gameState saat ini */}
@@ -198,8 +558,12 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
             currentLevelId={currentLevel.id}
             mascotMessage={mascotMessage}
             onStart={startFromWelcome}
-            onSkipToGame={() => startGame()}
-            onSelectLevel={selectLevel}
+            onSkipToGame={handleOpenAfterModeIntro}
+            onSelectLevel={(lvlId) => {
+              setSelectedStudents([])
+              setMultiplayerResults(null)
+              selectLevel(lvlId)
+            }}
             onSpeak={repeatInstruction}
           />
         )}
@@ -211,24 +575,120 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
             levelId={currentLevel.id}
             levelTitle={currentLevel.title}
             onNext={handleTutorialNext}
-            onSkip={() => startGame()}
+            onSkip={handleOpenAfterModeIntro}
             onSpeak={repeatInstruction}
+          />
+        )}
+
+        {gameState === 'colorMode' && (
+          <ColorModeScreen
+            modes={colorModes}
+            selectedColorCount={colorCount}
+            onSelectMode={(count) => {
+              selectColorCount(count)
+              setSelectedStudents([])
+              setMultiplayerResults(null)
+              if (count === 4) {
+                goToPlayMode()
+              } else {
+                setPlayMode('individual')
+                goToStudents()
+              }
+            }}
+          />
+        )}
+
+        {gameState === 'additionMode' && (
+          <AdditionModeScreen
+            modes={additionModes}
+            selectedRange={additionRange}
+            onSelectMode={(range) => {
+              selectAdditionRange(range)
+              goToPlayMode()
+            }}
+          />
+        )}
+
+        {gameState === 'playMode' && (
+          <PlayModeScreen
+            selectedMode={playMode}
+            levelTitle={displayBaseTitle}
+            isCooperative={currentLevel.mode === 'shadow'}
+            onSelectMode={(mode) => {
+              setPlayMode(mode)
+              setSelectedStudents([])
+              setMultiplayerResults(null)
+              goToStudents()
+            }}
           />
         )}
 
         {gameState === 'learning' && (
           <LearningScreen
             onPromptChange={(voiceText) => setMascotPrompt('happy', voiceText, false)}
-            onStartGame={() => startGame()}
+            onStartGame={goToColorMode}
           />
         )}
 
-        {isGameplay && currentLevel.mode === 'addition' && (
+        {gameState === 'students' && (
+          <StudentSelectScreen
+            students={scopedStudents}
+            selectedStudents={selectedStudents}
+            pairSelection={isMultiplayerActiveMode}
+            isCooperative={isShadowCooperative}
+            completedStudentIds={completedStudentIds}
+            levelTitle={displayLevelTitle}
+            activeClassLabel={activeClassLabel}
+            hasMultipleClasses={classOptions.length > 1}
+            onCycleClass={handleCycleClass}
+            onSelectStudent={handleToggleSelectStudent}
+            onRemoveSelectedStudent={handleRemoveSelectedStudent}
+            onConfirmStart={(picked) => handleStartForPlayers(picked)}
+            onPlayAsGuest={() => {
+              if (isMultiplayerActiveMode) {
+                handleStartForPlayers(GUEST_PAIR_PLAYERS)
+              } else {
+                handleStartForPlayers([])
+              }
+            }}
+            onResetCompleted={handleResetCompleted}
+          />
+        )}
+
+        {gameState === 'ready' && selectedStudents.length > 0 && (
+          <StudentReadyScreen
+            players={selectedStudents}
+            levelTitle={displayBaseTitle}
+            isCooperative={isShadowCooperative}
+            remainingCount={Math.max(1, scopedStudents.length - scopedDoneCount)}
+            totalCount={scopedStudents.length}
+            mascotMood={mascotMood}
+            mascotMessage={mascotMessage}
+            onStart={() => handleStartForPlayers(selectedStudents)}
+            onPickManually={goToStudents}
+            onSpeak={repeatInstruction}
+          />
+        )}
+
+        {isGameplay && currentLevel.mode === 'addition' && selectedStudents.length >= 2 && (
+          <AdditionMultiplayerScreen
+            key={roundToken}
+            leftStudent={selectedStudents[0]}
+            rightStudent={selectedStudents[1]}
+            additionRange={additionRange}
+            totalQuestions={additionQuestionLimit}
+            customQuestions={activeAdditionModeConfig?.customQuestions}
+            isPaused={isPaused}
+            onComplete={handleMultiplayerComplete}
+          />
+        )}
+
+        {isGameplay && currentLevel.mode === 'addition' && selectedStudents.length < 2 && (
           <AdditionScreen
             gameState={gameState}
             question={activeAdditionQuestion}
             questionIndex={additionIndex}
-            additionRange={additionRange}
+            totalQuestions={additionQuestionLimit}
             isLocked={isLocked}
             mascotMood={mascotMood}
             mascotMessage={mascotMessage}
@@ -237,61 +697,103 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
             lastPraiseText={lastPraiseText}
             correctBannerText={correctBannerText}
             currentStreak={currentStreak}
-            onSelectAdditionRange={selectAdditionRange}
+            activeStudentName={primaryStudent?.name}
             onRequestHint={requestHint}
             onSubmitAnswer={submitAdditionAnswer}
             onStepComplete={completeAdditionStep}
-            onFinishSession={finishAdditionSession}
             onSpeak={repeatInstruction}
           />
         )}
 
-        {isGameplay && currentLevel.mode !== 'addition' && (
-          <ColorSortScreen
-            gameState={gameState}
-            mode={currentLevel.mode}
-            colorCount={colorCount}
-            baskets={currentLevel.baskets}
-            remainingObjects={remainingObjects}
-            selectedObjectId={selectedObjectId}
-            isLocked={isLocked}
-            sortedByBasket={sortedByBasket}
-            mascotMood={mascotMood}
-            mascotMessage={mascotMessage}
-            lastCorrectBasket={lastCorrectBasket}
-            lastRetryObjectId={lastRetryObjectId}
-            lastRetryBasket={lastRetryBasket}
-            hintBasketKey={hintBasketKey}
-            keywordHint={keywordHint}
-            lastPraiseText={lastPraiseText}
-            correctBannerText={correctBannerText}
-            currentStreak={currentStreak}
-            onSelectColorCount={selectColorCount}
-            onRequestHint={requestHint}
-            onSelectObject={selectObject}
-            onSubmitSort={submitSort}
-            onAnimationComplete={completeSortAnimation}
-            onSpeak={repeatInstruction}
-          />
-        )}
+        {isGameplay &&
+          currentLevel.mode !== 'addition' &&
+          currentLevel.mode !== 'shadow' &&
+          selectedStudents.length >= 2 && (
+            <SortMultiplayerScreen
+              key={roundToken}
+              level={currentLevel}
+              leftStudent={selectedStudents[0]}
+              rightStudent={selectedStudents[1]}
+              isPaused={isPaused}
+              onComplete={handleMultiplayerComplete}
+            />
+          )}
+
+        {isGameplay &&
+          currentLevel.mode !== 'addition' &&
+          (selectedStudents.length < 2 || currentLevel.mode === 'shadow') && (
+            <ColorSortScreen
+              gameState={gameState}
+              mode={currentLevel.mode}
+              baskets={currentLevel.baskets}
+              remainingObjects={remainingObjects}
+              selectedObjectId={selectedObjectId}
+              isLocked={isLocked}
+              sortedByBasket={sortedByBasket}
+              mascotMood={mascotMood}
+              mascotMessage={mascotMessage}
+              lastCorrectBasket={lastCorrectBasket}
+              lastRetryObjectId={lastRetryObjectId}
+              lastRetryBasket={lastRetryBasket}
+              hintBasketKey={hintBasketKey}
+              keywordHint={keywordHint}
+              lastPraiseText={lastPraiseText}
+              correctBannerText={correctBannerText}
+              currentStreak={currentStreak}
+              activeStudentName={
+                selectedStudents.length >= 2
+                  ? `${selectedStudents[0].name} & ${selectedStudents[1].name}`
+                  : primaryStudent?.name
+              }
+              onRequestHint={requestHint}
+              onSelectObject={selectObject}
+              onSubmitSort={submitSort}
+              onAnimationComplete={completeSortAnimation}
+              onSpeak={repeatInstruction}
+            />
+          )}
 
         {gameState === 'completed' && (
           <ResultScreen
             summary={sessionSummary}
             mascotMessage={mascotMessage}
-            onPlayAgain={resetGame}
-            onBackHome={backToWelcome}
+            activeStudent={primaryStudent}
+            activePlayers={selectedStudents}
+            multiplayerResults={multiplayerResults}
+            hasNextStudent={scopedStudents.length > 0}
+            onNextStudent={handleNextStudentTurn}
+            onBackHome={() => backToWelcome()}
+            onSpeak={repeatInstruction}
+          />
+        )}
+
+        {gameState === 'allDone' && (
+          <AllDoneScreen
+            classLabel={activeClassLabel}
+            levelTitle={currentLevel.title}
+            totalStudents={scopedStudents.length}
+            hasMultipleClasses={classOptions.length > 1}
+            mascotMood={mascotMood}
+            mascotMessage={mascotMessage}
+            onReset={handleResetCompleted}
+            onChangeClass={() => {
+              handleCycleClass()
+              goToStudents()
+            }}
+            onBackHome={() => backToWelcome()}
             onSpeak={repeatInstruction}
           />
         )}
       </div>
 
-      {/* Menu cepat mengambang pojok kanan bawah (suara, ulangi, keluar, layar penuh, home) */}
+      {/* Modal Pengaturan dari tombol roda gigi di kanan atas */}
       <BottomQuickMenu
+        isOpen={isSettingsOpen}
         gameState={gameState}
-        onResetGame={resetGame}
-        onBackHome={backToWelcome}
-        onExitGame={hasExitHandler ? handleExitGame : undefined}
+        onClose={() => setIsSettingsOpen(false)}
+        onResetGame={handleResetActiveRound}
+        onBackHome={() => backToWelcome()}
+        onSwitchStudent={goToStudents}
       />
 
       {/* Efek konfeti saat selesai & modal jeda permainan */}
@@ -299,8 +801,8 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
         gameState={gameState}
         isPaused={isPaused}
         onResume={togglePause}
-        onReset={resetGame}
-        onHome={backToWelcome}
+        onReset={handleResetActiveRound}
+        onHome={() => backToWelcome()}
       />
     </main>
   )

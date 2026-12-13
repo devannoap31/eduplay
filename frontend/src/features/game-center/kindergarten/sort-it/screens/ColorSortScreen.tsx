@@ -9,11 +9,9 @@ import { GameMascot } from '../components/GameMascot'
 import { GameObject } from '../components/GameObject'
 import { ShapeShadowSlot } from '../components/ShapeShadowSlot'
 import { SortingBasket } from '../components/SortingBasket'
-import { COLOR_COUNT_OPTIONS } from '../data/gameLevels'
 import { gameAudio } from '../services/audio'
 import type {
   BasketConfig,
-  ColorCountOption,
   GameMode,
   GameObjectItem,
   GameState,
@@ -23,7 +21,6 @@ import type {
 interface ColorSortScreenProps {
   gameState: GameState
   mode: GameMode
-  colorCount: ColorCountOption
   baskets: BasketConfig[]
   remainingObjects: GameObjectItem[]
   selectedObjectId: string | null
@@ -39,7 +36,7 @@ interface ColorSortScreenProps {
   lastPraiseText: string
   correctBannerText: string
   currentStreak: number
-  onSelectColorCount: (count: ColorCountOption) => void
+  activeStudentName?: string
   onRequestHint: () => void
   onSelectObject: (id: string) => void
   onSubmitSort: (basketKey: string, explicitObjectId?: string) => void
@@ -54,7 +51,6 @@ function prefersReducedMotion(): boolean {
 export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   gameState,
   mode,
-  colorCount,
   baskets,
   remainingObjects,
   selectedObjectId,
@@ -70,7 +66,7 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   lastPraiseText,
   correctBannerText,
   currentStreak,
-  onSelectColorCount,
+  activeStudentName,
   onRequestHint,
   onSelectObject,
   onSubmitSort,
@@ -338,42 +334,24 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   }, [gameState, lastCorrectBasket, selectedObjectId, lastRetryObjectId, baskets])
 
   return (
-    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col justify-between gap-2 px-3 pt-1.5 pb-20 sm:px-8 sm:pt-2.5 sm:pb-24 md:h-full md:pb-4 2xl:max-w-[1260px]">
-      {/* Baris Atas: Maskot Bimo + Kontrol Samping (Pilihan 4/6 Warna + Kata Kunci + Beruntun tetap sejajar di samping) */}
+    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col justify-between gap-2 px-3 pt-1.5 pb-4 sm:px-8 sm:pt-2.5 sm:pb-4 md:h-full 2xl:max-w-[1260px]">
+      {/* Baris Atas: Maskot Bimo + Kontrol Samping (Nama Murid, Progres, Kata Kunci, Beruntun) */}
       <div className="relative flex flex-wrap items-center justify-center gap-2 pt-0.5 md:flex-nowrap md:gap-2.5">
         <GameMascot mood={mascotMood} size="sm" message={mascotMessage} onSpeak={onSpeak} />
 
         <div className="flex shrink-0 flex-wrap items-center justify-center gap-2">
-          {mode === 'color' && (
-            <div className="flex items-center gap-1 rounded-full border-2 border-white/90 bg-white/85 px-2.5 py-1 shadow-md backdrop-blur-xs">
-              {COLOR_COUNT_OPTIONS.map((option) => {
-                const isSelected = colorCount === option.count
-                return (
-                  <button
-                    key={option.count}
-                    type="button"
-                    onClick={() => onSelectColorCount(option.count)}
-                    className={`flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 text-xs font-black transition active:scale-95 sm:text-sm ${
-                      isSelected
-                        ? 'border-sky-600 bg-sky-500 text-white shadow-sm'
-                        : 'border-sky-200 bg-white text-sky-900 hover:bg-sky-50'
-                    }`}
-                  >
-                    <span className="flex items-center -space-x-1" aria-hidden="true">
-                      {option.swatches.map((hex) => (
-                        <span
-                          key={hex}
-                          className="inline-block h-2.5 w-2.5 rounded-full border border-white"
-                          style={{ backgroundColor: hex }}
-                        />
-                      ))}
-                    </span>
-                    <span>{option.label}</span>
-                  </button>
-                )
-              })}
+          {activeStudentName && (
+            <div className="rounded-full border-2 border-white/90 bg-white/90 px-3 py-1 text-xs font-black whitespace-nowrap text-sky-950 shadow-sm sm:text-sm">
+              {activeStudentName}
             </div>
           )}
+
+          <div className="flex items-center gap-1.5 rounded-full border-2 border-white/90 bg-white/90 px-3 py-1 text-xs font-black whitespace-nowrap text-sky-950 shadow-sm sm:text-sm">
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-400" aria-hidden="true" />
+            <span>
+              {sortedCount} / {sortedCount + remainingObjects.length}
+            </span>
+          </div>
 
           {gameState === 'playing' && (
             <button
@@ -401,7 +379,7 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
 
       {/* Banner Kata Kunci Otomatis atau Saat Diminta */}
       {keywordHint && gameState === 'playing' && (
-        <div className="animate-speech-pop mx-auto flex items-center gap-2 rounded-full border-2 border-amber-300 bg-amber-50/95 px-4 py-1.5 text-center shadow-md backdrop-blur-xs">
+        <div className="animate-speech-pop mx-auto flex items-center gap-2 rounded-full border-2 border-amber-300 bg-amber-50/95 px-4 py-1.5 text-center shadow-md">
           <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 fill-amber-500" aria-hidden="true">
             <path d="M9 21h6v-1H9v1zm3-19C8.1 2 5 5.1 5 9c0 2.4 1.2 4.5 3 5.7V17c0 .6.4 1 1 1h6c.6 0 1-.4 1-1v-2.3c1.8-1.3 3-3.4 3-5.7 0-3.9-3.1-7-7-7z" />
           </svg>

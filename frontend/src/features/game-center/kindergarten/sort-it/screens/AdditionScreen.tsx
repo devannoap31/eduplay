@@ -1,20 +1,19 @@
 /**
  * AdditionScreen.tsx — Layar permainan Babak 5 (Tambah Buah) saat mode === 'addition'.
  * Menampilkan dua kotak buah (kiri + kanan), kotak target jawaban [?], dan 4 gelembung angka yang bisa diketuk atau diseret.
- * Terhubung ke useSortGame.ts (submitAdditionAnswer, completeAdditionStep, finishAdditionSession).
+ * Terhubung ke useSortGame.ts (submitAdditionAnswer, completeAdditionStep).
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { CorrectCelebrationPopup } from '../components/CorrectCelebrationPopup'
 import { GameMascot } from '../components/GameMascot'
-import { ADDITION_RANGE_OPTIONS } from '../data/additionQuestions'
 import { gameAudio } from '../services/audio'
-import type { AdditionQuestion, AdditionRangeOption, GameState, MascotMood } from '../types'
+import type { AdditionQuestion, GameState, MascotMood } from '../types'
 
 interface AdditionScreenProps {
   gameState: GameState
   question: AdditionQuestion | null
   questionIndex: number
-  additionRange: AdditionRangeOption
+  totalQuestions: number
   isLocked: boolean
   mascotMood: MascotMood
   mascotMessage: string
@@ -23,11 +22,10 @@ interface AdditionScreenProps {
   lastPraiseText: string
   correctBannerText: string
   currentStreak: number
-  onSelectAdditionRange: (range: AdditionRangeOption) => void
+  activeStudentName?: string
   onRequestHint: () => void
   onSubmitAnswer: (chosenNumber: number) => boolean
   onStepComplete: (wasCorrect: boolean) => void
-  onFinishSession: () => void
   onSpeak: () => void
 }
 
@@ -231,7 +229,7 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
   gameState,
   question,
   questionIndex,
-  additionRange,
+  totalQuestions,
   isLocked,
   mascotMood,
   mascotMessage,
@@ -240,11 +238,10 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
   lastPraiseText,
   correctBannerText,
   currentStreak,
-  onSelectAdditionRange,
+  activeStudentName,
   onRequestHint,
   onSubmitAnswer,
   onStepComplete,
-  onFinishSession,
   onSpeak,
 }) => {
   const dropZoneRef = useRef<HTMLDivElement>(null)
@@ -348,38 +345,20 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
   const isRetry = gameState === 'retry'
 
   return (
-    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col justify-between gap-2 px-3 pt-1.5 pb-20 sm:px-8 sm:pt-2.5 sm:pb-24 md:h-full md:pb-4 2xl:max-w-[1260px]">
-      {/* Baris Atas: Maskot Bimo + Kontrol Samping (1–5 / 1–10 + Soal + Kata Kunci + Selesai + Streak tetap di samping) */}
+    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col justify-between gap-2 px-3 pt-1.5 pb-4 sm:px-8 sm:pt-2.5 sm:pb-4 md:h-full 2xl:max-w-[1260px]">
+      {/* Baris Atas: Maskot Bimo + Kontrol Samping (Nama Murid, Soal, Kata Kunci, Streak tetap di samping) */}
       <div className="relative flex flex-wrap items-center justify-center gap-2 pt-0.5 md:flex-nowrap md:gap-2.5">
         <GameMascot mood={mascotMood} size="sm" message={mascotMessage} onSpeak={onSpeak} />
 
         <div className="flex shrink-0 flex-wrap items-center justify-center gap-2">
-          <div
-            className="flex items-center gap-1 rounded-full border-2 border-white/90 bg-white/85 px-2.5 py-1 shadow-md backdrop-blur-xs"
-            role="group"
-            aria-label="Pilihan rentang angka pertambahan"
-          >
-            {ADDITION_RANGE_OPTIONS.map((option) => {
-              const isSelected = additionRange === option.range
-              return (
-                <button
-                  key={option.range}
-                  type="button"
-                  onClick={() => onSelectAdditionRange(option.range)}
-                  className={`flex cursor-pointer items-center gap-1 rounded-full border-2 px-2.5 py-0.5 text-xs font-black transition active:scale-95 sm:text-sm ${
-                    isSelected
-                      ? 'border-sky-600 bg-sky-500 text-white shadow-sm'
-                      : 'border-sky-200 bg-white text-sky-900 hover:bg-sky-50'
-                  }`}
-                >
-                  <span>{option.shortLabel}</span>
-                </button>
-              )
-            })}
-          </div>
+          {activeStudentName && (
+            <div className="rounded-full border-2 border-white/90 bg-white/90 px-3 py-1 text-xs font-black whitespace-nowrap text-sky-950 shadow-sm sm:text-sm">
+              {activeStudentName}
+            </div>
+          )}
 
           <div className="rounded-full border-2 border-white/90 bg-white/85 px-3 py-1.5 text-xs font-black whitespace-nowrap text-sky-900 shadow-sm sm:text-sm">
-            Soal #{questionIndex + 1}
+            Soal {Math.min(questionIndex + 1, totalQuestions)} / {totalQuestions}
           </div>
 
           {gameState === 'playing' && (
@@ -392,19 +371,6 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
                 <path d="M9 21h6v-1H9v1zm3-19C8.1 2 5 5.1 5 9c0 2.4 1.2 4.5 3 5.7V17c0 .6.4 1 1 1h6c.6 0 1-.4 1-1v-2.3c1.8-1.3 3-3.4 3-5.7 0-3.9-3.1-7-7-7z" />
               </svg>
               <span>Kata Kunci</span>
-            </button>
-          )}
-
-          {gameState === 'playing' && questionIndex >= 1 && (
-            <button
-              type="button"
-              onClick={onFinishSession}
-              className="flex cursor-pointer items-center gap-1 rounded-full border-2 border-emerald-200 bg-emerald-500 px-3.5 py-1.5 text-xs font-black whitespace-nowrap text-white shadow-[0_3px_0_#15803d] transition hover:brightness-105 active:translate-y-0.5 active:scale-95 sm:px-4 sm:py-1.5 sm:text-sm"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white" aria-hidden="true">
-                <path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z" />
-              </svg>
-              <span>Selesai</span>
             </button>
           )}
 
@@ -421,7 +387,7 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
 
       {/* Banner Kata Kunci */}
       {keywordHint && gameState === 'playing' && (
-        <div className="animate-speech-pop mx-auto flex items-center gap-2 rounded-full border-2 border-amber-300 bg-amber-50/95 px-4 py-1.5 text-center shadow-md backdrop-blur-xs">
+        <div className="animate-speech-pop mx-auto flex items-center gap-2 rounded-full border-2 border-amber-300 bg-amber-50/95 px-4 py-1.5 text-center shadow-md">
           <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 fill-amber-500" aria-hidden="true">
             <path d="M9 21h6v-1H9v1zm3-19C8.1 2 5 5.1 5 9c0 2.4 1.2 4.5 3 5.7V17c0 .6.4 1 1 1h6c.6 0 1-.4 1-1v-2.3c1.8-1.3 3-3.4 3-5.7 0-3.9-3.1-7-7-7z" />
           </svg>

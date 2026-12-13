@@ -3,7 +3,7 @@
  * Dipakai di WelcomeScreen, TutorialScreen, LearningScreen, ColorSortScreen, AdditionScreen, ResultScreen, & CorrectCelebrationPopup.
  * Perubahan prop mood dan danceStyle memengaruhi gerakan tangan, ekspresi mata/mulut, dan gaya tarian di CSS.
  */
-import React, { useId, useState } from 'react'
+import React, { useId } from 'react'
 import type { MascotMood } from '../types'
 import { BubbleButton } from './BubbleButton'
 
@@ -24,7 +24,6 @@ export const GameMascot: React.FC<GameMascotProps> = ({
   danceStyle = 0,
   onSpeak,
 }) => {
-  const [isDoingFlip, setIsDoingFlip] = useState(false)
   const rawId = useId()
   const uid = rawId.replace(/[^a-zA-Z0-9_-]/g, '')
 
@@ -298,15 +297,7 @@ export const GameMascot: React.FC<GameMascotProps> = ({
         type="button"
         className={`bimo-3d-viewport relative shrink-0 cursor-pointer rounded-full focus:outline-none active:scale-95 ${sizeClass}`}
         aria-label="Maskot Bimo, sentuh untuk mendengar suara"
-        onClick={() => {
-          if (
-            typeof window === 'undefined' ||
-            !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-          ) {
-            setIsDoingFlip(true)
-          }
-          onSpeak?.()
-        }}
+        onClick={() => onSpeak?.()}
       >
         {/* Bayangan lembut di lantai di bawah maskot */}
         <span
@@ -315,12 +306,7 @@ export const GameMascot: React.FC<GameMascotProps> = ({
         />
 
         <div
-          className={`bimo-3d-stage ${isDoingFlip ? 'animate-bimo-flip-once' : stageAnimClass} relative h-full w-full drop-shadow-[0_6px_8px_rgba(15,23,42,0.2)]`}
-          onAnimationEnd={(event) => {
-            if (event.animationName === 'bimoFlipOnce') {
-              setIsDoingFlip(false)
-            }
-          }}
+          className={`bimo-3d-stage ${stageAnimClass} relative h-full w-full drop-shadow-[0_6px_8px_rgba(15,23,42,0.2)]`}
         >
           {frontSvg}
         </div>

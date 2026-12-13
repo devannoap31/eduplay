@@ -10,6 +10,7 @@ import type {
   ColorLearningChallenge,
   GameLevel,
   GameObjectItem,
+  TeacherColorModeConfig,
 } from '../types'
 import { SHADOW_PAIRS, SHADOW_PAIR_MAP } from './shadowAssets'
 import { SHAPE_ASSET_MAP } from './shapeAssets'
@@ -357,8 +358,15 @@ const SHAPE_POOL: Omit<GameObjectItem, 'sorted'>[] = [
  * Membentuk 1 ronde acak Babak 3 Tebak Bayangan (4–6 pasangan gambar & bayangan)
  * dengan urutan benda dan slot bayangan diacak terpisah agar tidak selalu sejajar.
  */
-export function createShadowRound(): { items: GameObjectItem[]; baskets: BasketConfig[] } {
-  const count = 4 + Math.floor(Math.random() * 3) // 4 sampai 6 pasangan bayangan per ronde
+export function createShadowRound(exactCount?: number): {
+  items: GameObjectItem[]
+  baskets: BasketConfig[]
+} {
+  const rawCount =
+    typeof exactCount === 'number' && exactCount > 0
+      ? exactCount
+      : 4 + Math.floor(Math.random() * 3) // 4 sampai 6 pasangan bayangan per ronde individual
+  const count = Math.min(rawCount, SHADOW_PAIRS.length)
   const chosenPairs = shuffleArray(SHADOW_PAIRS).slice(0, count)
 
   const items: GameObjectItem[] = shuffleArray(chosenPairs).map((pair) => ({
@@ -406,35 +414,60 @@ const HABITAT_POOL: Omit<GameObjectItem, 'sorted'>[] = [
   { id: 'h-balloon', name: 'Balon Udara', spokenName: 'Balon Udara di Langit', correctSentence: 'Keren! Balon udara melayang di udara!', targetKey: 'sky', color: 'purple', habitat: 'sky', variant: 'balloon', hint: 'Balon udara terbang melayang di langit!' },
 ]
 
-/** Mengembalikan konfigurasi Babak 1 sesuai pilihan 4 Warna atau 6 Warna (ngaruh ke jumlah soal & keranjang). */
-export function getColorLevelByCount(colorCount: ColorCountOption): GameLevel {
-  if (colorCount === 6) {
-    return {
-      id: 'color-basic',
-      mode: 'color',
-      title: 'Tebak Warna',
-      subtitle: '6 Warna Pelangi!',
-      badge: 'Babak 1',
-      iconVariant: 'apple',
-      iconColor: 'red',
-      minDrawCount: 6,
-      drawCount: 10,
-      baskets: RAINBOW_COLOR_BASKETS,
-      itemPool: COLOR_RAINBOW_POOL,
-    }
-  }
+/**
+ * Konfigurasi default pilihan mode Tebak Warna (4 Warna & 6 Warna) sebelum masuk daftar murid.
+ * Nantinya Dashboard guru dapat mengisi customItems, title, subtitle, maupun batas soal per mode.
+ */
+export const DEFAULT_COLOR_MODE_CONFIGS: TeacherColorModeConfig[] = [
+  {
+    colorCount: 4,
+    title: '4 Warna',
+    subtitle: 'Merah, Kuning, Biru, Hijau',
+    minDrawCount: 5,
+    drawCount: 8,
+  },
+  {
+    colorCount: 6,
+    title: '6 Warna',
+    subtitle: 'Tambah Oranye & Ungu!',
+    minDrawCount: 6,
+    drawCount: 10,
+  },
+]
+
+/** Mengembalikan konfigurasi Babak 1 sesuai pilihan 4 Warna atau 6 Warna serta override guru bila tersedia. */
+export function getColorLevelByCount(
+  colorCount: ColorCountOption,
+  overrideConfig?: TeacherColorModeConfig
+): GameLevel {
+  const isRainbow = colorCount === 6
+  const customItems = overrideConfig?.customItems
+  const defaultMinDraw = isRainbow ? 6 : 5
+  const defaultDraw = isRainbow ? 10 : 8
+
   return {
     id: 'color-basic',
     mode: 'color',
     title: 'Tebak Warna',
-    subtitle: '4 & 6 Warna Seru!',
+    subtitle: overrideConfig?.subtitle ?? (isRainbow ? '6 Warna Pelangi!' : '4 & 6 Warna Seru!'),
     badge: 'Babak 1',
     iconVariant: 'apple',
     iconColor: 'red',
-    minDrawCount: 5,
-    drawCount: 8,
-    baskets: BASIC_COLOR_BASKETS,
-    itemPool: COLOR_BASIC_POOL,
+    minDrawCount:
+      customItems && customItems.length > 0
+        ? customItems.length
+        : (overrideConfig?.minDrawCount ?? defaultMinDraw),
+    drawCount:
+      customItems && customItems.length > 0
+        ? customItems.length
+        : (overrideConfig?.drawCount ?? defaultDraw),
+    baskets: isRainbow ? RAINBOW_COLOR_BASKETS : BASIC_COLOR_BASKETS,
+    itemPool:
+      customItems && customItems.length > 0
+        ? customItems
+        : isRainbow
+          ? COLOR_RAINBOW_POOL
+          : COLOR_BASIC_POOL,
   }
 }
 
@@ -511,7 +544,10 @@ export function shuffleArray<T>(list: readonly T[]): T[] {
  * Mengambil soal secara merata dari tiap keranjang (round-robin teracak) sebanyak minDrawCount..drawCount,
  * supaya satu babak tidak didominasi 1 warna/bentuk saja.
  */
-export function generateBalancedRandomizedItems(level: GameLevel): GameObjectItem[] {
+export function generateBalancedRandomizedItems(
+  level: GameLevel,
+  exactCount?: number
+): GameObjectItem[] {
   const byTarget = new Map<string, Omit<GameObjectItem, 'sorted'>[]>()
   for (const basket of level.baskets) {
     byTarget.set(basket.targetKey, [])
@@ -527,9 +563,11 @@ export function generateBalancedRandomizedItems(level: GameLevel): GameObjectIte
 
   const minCount = level.minDrawCount ?? level.drawCount
   const targetCount =
-    minCount < level.drawCount
-      ? minCount + Math.floor(Math.random() * (level.drawCount - minCount + 1))
-      : level.drawCount
+    exactCount !== undefined
+      ? exactCount
+      : minCount < level.drawCount
+        ? minCount + Math.floor(Math.random() * (level.drawCount - minCount + 1))
+        : level.drawCount
 
   const chosen: Omit<GameObjectItem, 'sorted'>[] = []
   let roundIdx = 0

@@ -404,7 +404,11 @@ export const WorldBackground: React.FC<WorldBackgroundProps> = ({ calmMode = fal
   const bubbles = calmMode ? [...LOBBY_BUBBLES, ...GAMEPLAY_EXTRA_BUBBLES] : LOBBY_BUBBLES
 
   return (
-    <div className="pointer-events-none fixed inset-0 overflow-hidden bg-[#1ca8e8]" aria-hidden="true">
+    <div
+      className="pointer-events-none fixed inset-0 overflow-hidden bg-[#1ca8e8]"
+      style={{ contain: 'strict' }}
+      aria-hidden="true"
+    >
       <img
         src={oceanBgUrl}
         alt=""

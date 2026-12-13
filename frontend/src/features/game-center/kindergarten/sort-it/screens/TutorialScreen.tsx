@@ -137,7 +137,7 @@ export const TutorialScreen: React.FC<TutorialScreenProps> = ({
   }, [levelId, mode])
 
   return (
-    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex min-h-full w-full max-w-4xl flex-col items-center justify-start px-3 pt-1 pb-20 sm:px-8 sm:pt-2 sm:pb-24 md:h-full md:justify-center md:pb-4">
+    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex min-h-full w-full max-w-4xl flex-col items-center justify-start px-3 pt-1 pb-4 sm:px-8 sm:pt-2 sm:pb-4 md:h-full md:justify-center">
       <div className="mb-2 w-full max-w-2xl pt-0.5 sm:mb-2.5">
         <GameMascot mood="point" size="sm" message={mascotMessage} onSpeak={onSpeak} />
       </div>

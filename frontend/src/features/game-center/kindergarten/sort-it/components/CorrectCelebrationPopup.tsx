@@ -65,7 +65,7 @@ export const CorrectCelebrationPopup: React.FC<CorrectCelebrationPopupProps> = (
       data-tv-modal={onDismiss ? 'true' : undefined}
       aria-label={onDismiss ? `${praiseTitle} ${sentence}. Ketuk di mana saja untuk lanjut.` : undefined}
       aria-live="polite"
-      className={`sort-it-root fixed inset-0 z-[60] flex h-dvh w-screen items-center justify-center bg-sky-950/35 p-4 backdrop-blur-[2px] focus:outline-none ${
+      className={`sort-it-root fixed inset-0 z-[60] flex h-dvh w-screen items-center justify-center bg-sky-950/45 p-4 focus:outline-none ${
         onDismiss ? 'cursor-pointer' : 'pointer-events-none'
       }`}
       onPointerDown={(event) => {

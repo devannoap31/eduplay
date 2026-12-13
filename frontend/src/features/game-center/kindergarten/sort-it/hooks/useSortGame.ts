@@ -3,18 +3,21 @@
  * Mengatur perpindahan layar, pengacakan soal, validasi jawaban benar/salah,
  * streak, kata kunci bantuan, teks & suara maskot Bimo, dan statistik sesi.
  */
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  DEFAULT_ADDITION_MODE_CONFIGS,
   createNextAdditionQuestion,
   getAdditionQuestionVoiceTexts,
   getAdditionSignature,
 } from '../data/additionQuestions'
 import {
+  DEFAULT_COLOR_MODE_CONFIGS,
   GAME_LEVELS,
   createShadowRound,
   generateBalancedRandomizedItems,
   getColorLevelByCount,
 } from '../data/gameLevels'
+import { getVoiceClipUrls } from '../data/voiceManifest'
 import { gameAudio } from '../services/audio'
 import type {
   AdditionQuestion,
@@ -25,7 +28,10 @@ import type {
   GameObjectItem,
   GameState,
   MascotMood,
+  MultiplayerPlayerSummary,
   SessionSummary,
+  TeacherAdditionModeConfig,
+  TeacherColorModeConfig,
 } from '../types'
 
 export interface SortAnimationContext {
@@ -35,6 +41,7 @@ export interface SortAnimationContext {
 }
 
 const PRAISE_SHORT = ['Yey!', 'Hebat!', 'Pintar!', 'Keren!']
+const STUDENT_SELECT_MESSAGE = 'Hai teman-teman! Sentuh namamu dulu yuk sebelum bermain!'
 const WELCOME_MASCOT_MESSAGE = 'Hai teman-teman! Yuk main dan rapikan benda bareng Bimo!'
 
 function resolveLevelIndex(levelRef: number | string): number {
@@ -58,8 +65,8 @@ function getQuestionSuffixForMode(mode: GameLevel['mode']): string {
   }
 }
 
-/** Kalimat pembuka yang diucapkan Bimo setiap kali babak permainan dimulai. */
-function getIntroSpeechForMode(mode: GameLevel['mode']): string {
+/** Kalimat pembuka resmi Bimo (semua tersedia sebagai klip MP3 di voiceManifest.ts). */
+export function getIntroSpeechForMode(mode: GameLevel['mode']): string {
   switch (mode) {
     case 'shape':
       return 'Yuk tempelkan gambar ke bayangan bentuk yang cocok!'
@@ -74,7 +81,30 @@ function getIntroSpeechForMode(mode: GameLevel['mode']): string {
   }
 }
 
-export function useSortGame() {
+export function useSortGame(options?: {
+  onRoundCompleted?: () => void
+  colorModes?: readonly TeacherColorModeConfig[]
+  additionModes?: readonly TeacherAdditionModeConfig[]
+}) {
+  const { onRoundCompleted, colorModes: customColorModes, additionModes: customAdditionModes } =
+    options ?? {}
+
+  // Daftar kategori mode Tebak Warna & Tambah Buah (siap disesuaikan dengan bank soal guru dari Dashboard nanti)
+  const resolvedColorModes = useMemo(
+    () =>
+      customColorModes && customColorModes.length > 0
+        ? customColorModes
+        : DEFAULT_COLOR_MODE_CONFIGS,
+    [customColorModes]
+  )
+  const resolvedAdditionModes = useMemo(
+    () =>
+      customAdditionModes && customAdditionModes.length > 0
+        ? customAdditionModes
+        : DEFAULT_ADDITION_MODE_CONFIGS,
+    [customAdditionModes]
+  )
+
   // State utama alur layar, pilihan babak, daftar benda/soal, skor, dan status UI
   const [gameState, setGameState] = useState<GameState>('welcome')
   const [currentLevelId, setCurrentLevelId] = useState<string>(GAME_LEVELS[0].id)
@@ -106,22 +136,41 @@ export function useSortGame() {
   const sessionTokenRef = useRef(0)
   const recentAdditionRef = useRef<string[]>([])
   const lastAdditionFruitRef = useRef<string | undefined>(undefined)
+  const roundStartMsRef = useRef<number>(0)
+  const mascotVoiceRef = useRef<string>(WELCOME_MASCOT_MESSAGE)
+  const [roundToken, setRoundToken] = useState(0)
+  const onRoundCompletedRef = useRef(onRoundCompleted)
+  useEffect(() => {
+    onRoundCompletedRef.current = onRoundCompleted
+  }, [onRoundCompleted])
+
+  const speakMascotClip = useCallback((voiceClipText: string) => {
+    mascotVoiceRef.current = voiceClipText
+    gameAudio.speak(voiceClipText)
+  }, [])
 
   const currentLevelIndex = useMemo(() => {
     const idx = GAME_LEVELS.findIndex((level) => level.id === currentLevelId)
     return idx >= 0 ? idx : 0
   }, [currentLevelId])
 
+  const activeColorModeConfig = useMemo(
+    () =>
+      resolvedColorModes.find((mode) => mode.colorCount === colorCount) ??
+      resolvedColorModes[0],
+    [resolvedColorModes, colorCount]
+  )
+
   const currentLevel = useMemo<GameLevel>(() => {
     const base = GAME_LEVELS[currentLevelIndex] ?? GAME_LEVELS[0]
     if (base.id === 'color-basic') {
-      return getColorLevelByCount(colorCount)
+      return getColorLevelByCount(colorCount, activeColorModeConfig)
     }
     if (base.id === 'shadow-sort') {
       return { ...base, baskets: shadowBaskets }
     }
     return base
-  }, [colorCount, currentLevelIndex, shadowBaskets])
+  }, [activeColorModeConfig, colorCount, currentLevelIndex, shadowBaskets])
 
   const hasNextLevel = currentLevelIndex < GAME_LEVELS.length - 1
   const nextLevel = hasNextLevel ? GAME_LEVELS[currentLevelIndex + 1] : null
@@ -136,9 +185,22 @@ export function useSortGame() {
     [objects, selectedObjectId]
   )
 
-  const isEndlessAddition = currentLevel.mode === 'addition'
+  const isAdditionMode = currentLevel.mode === 'addition'
 
-  const totalRoundItems = isEndlessAddition ? 0 : objects.length
+  const activeAdditionModeConfig = useMemo(
+    () =>
+      resolvedAdditionModes.find((mode) => mode.range === additionRange) ??
+      resolvedAdditionModes[0],
+    [resolvedAdditionModes, additionRange]
+  )
+
+  const additionQuestionLimit = useMemo(() => {
+    const customCount = activeAdditionModeConfig?.customQuestions?.length ?? 0
+    if (customCount > 0) return customCount
+    return activeAdditionModeConfig?.questionLimit ?? currentLevel.drawCount
+  }, [activeAdditionModeConfig, currentLevel.drawCount])
+
+  const totalRoundItems = isAdditionMode ? additionQuestionLimit : objects.length
 
   // Mengunci interaksi sementara saat game dijeda atau sedang memutar animasi cek/selebrasi/retry
   const isLocked =
@@ -204,6 +266,10 @@ export function useSortGame() {
       gameAudio.unlock()
       gameAudio.playPop()
 
+      const targetConfig =
+        resolvedColorModes.find((mode) => mode.colorCount === count) ??
+        resolvedColorModes[0]
+
       if (
         currentLevelId === 'color-basic' &&
         (gameState === 'playing' ||
@@ -211,7 +277,7 @@ export function useSortGame() {
           gameState === 'correct' ||
           gameState === 'retry')
       ) {
-        const nextColorLevel = getColorLevelByCount(count)
+        const nextColorLevel = getColorLevelByCount(count, targetConfig)
         const nextItems = generateBalancedRandomizedItems(nextColorLevel)
         sessionTokenRef.current += 1
         setObjects(nextItems)
@@ -244,15 +310,19 @@ export function useSortGame() {
 
       gameAudio.speak(`${count} warna!`)
     },
-    [currentLevelId, gameState]
+    [currentLevelId, gameState, resolvedColorModes]
   )
 
-  // Mengganti rentang angka (1-5 atau 1-10) di babak Tambah Buah; jika sedang main, langsung membuat soal baru sesuai rentang
+  // Mengganti rentang angka (1-5 atau 1-10) di babak Tambah Buah; jika sedang main, langsung membuat soal baru sesuai rentang & soal guru
   const selectAdditionRange = useCallback(
     (range: AdditionRangeOption) => {
       setAdditionRange(range)
       gameAudio.unlock()
       gameAudio.playPop()
+
+      const targetConfig =
+        resolvedAdditionModes.find((mode) => mode.range === range) ??
+        resolvedAdditionModes[0]
 
       if (
         currentLevel.mode === 'addition' &&
@@ -264,7 +334,12 @@ export function useSortGame() {
         sessionTokenRef.current += 1
         recentAdditionRef.current = []
         lastAdditionFruitRef.current = undefined
-        const nextQuestion = createNextAdditionQuestion(range)
+        const nextQuestion = createNextAdditionQuestion(
+          range,
+          [],
+          undefined,
+          targetConfig?.customQuestions
+        )
         recentAdditionRef.current = [getAdditionSignature(nextQuestion)]
         lastAdditionFruitRef.current = nextQuestion.fruitName
         setActiveAdditionQuestion(nextQuestion)
@@ -289,9 +364,9 @@ export function useSortGame() {
         return
       }
 
-      gameAudio.speak(range === '1-5' ? '1 sampai 5!' : '1 sampai 10!')
+      speakMascotClip(range === '1-5' ? '1 sampai 5!' : '1 sampai 10!')
     },
-    [currentLevel.mode, gameState]
+    [currentLevel.mode, gameState, resolvedAdditionModes, speakMascotClip]
   )
 
   // Masuk dari halaman Welcome ke layar Tutorial sesuai mode babak yang dipilih
@@ -322,8 +397,10 @@ export function useSortGame() {
 
   // Memulai permainan aktif: menyiapkan soal acak sesuai mode, preload klip MP3 suara, lalu reset skor & mulai gameState 'playing'
   const startGame = useCallback(
-    (levelRef?: number | string) => {
+    (levelRef?: number | string, gameOptions?: { shadowCount?: number }) => {
       sessionTokenRef.current += 1
+      roundStartMsRef.current = Date.now()
+      setRoundToken((t) => t + 1)
       gameAudio.unlock()
       gameAudio.playPop()
 
@@ -332,7 +409,10 @@ export function useSortGame() {
         const index = resolveLevelIndex(levelRef)
         if (index >= 0) {
           const base = GAME_LEVELS[index]
-          targetLevel = base.id === 'color-basic' ? getColorLevelByCount(colorCount) : base
+          targetLevel =
+            base.id === 'color-basic'
+              ? getColorLevelByCount(colorCount, activeColorModeConfig)
+              : base
           setCurrentLevelId(base.id)
         }
       }
@@ -341,7 +421,12 @@ export function useSortGame() {
       if (targetLevel.mode === 'addition') {
         recentAdditionRef.current = []
         lastAdditionFruitRef.current = undefined
-        const firstQuestion = createNextAdditionQuestion(additionRange)
+        const firstQuestion = createNextAdditionQuestion(
+          additionRange,
+          [],
+          undefined,
+          activeAdditionModeConfig?.customQuestions
+        )
         recentAdditionRef.current = [getAdditionSignature(firstQuestion)]
         lastAdditionFruitRef.current = firstQuestion.fruitName
         setActiveAdditionQuestion(firstQuestion)
@@ -374,7 +459,7 @@ export function useSortGame() {
         gameAudio.speak(questionMsg)
         return
       } else if (targetLevel.mode === 'shadow') {
-        const round = createShadowRound()
+        const round = createShadowRound(gameOptions?.shadowCount)
         setShadowBaskets(round.baskets)
         roundItems = round.items
         setActiveAdditionQuestion(null)
@@ -410,7 +495,7 @@ export function useSortGame() {
       setGameState('playing')
       gameAudio.speak(intro)
     },
-    [additionRange, colorCount, currentLevel]
+    [additionRange, activeAdditionModeConfig, activeColorModeConfig, colorCount, currentLevel]
   )
 
   const goToNextLevel = useCallback(() => {
@@ -587,6 +672,7 @@ export function useSortGame() {
         setMascotMessage(doneMsg)
         gameAudio.playCelebrate()
         gameAudio.speak(doneMsg)
+        onRoundCompletedRef.current?.()
       } else {
         setGameState('playing')
         setMascotMood('point')
@@ -619,9 +705,15 @@ export function useSortGame() {
   const repeatInstruction = useCallback(() => {
     gameAudio.unlock()
     gameAudio.playPop()
-    if (mascotMessage.trim()) {
+    if (mascotMessage.trim() && getVoiceClipUrls(mascotMessage)) {
       gameAudio.speak(mascotMessage)
-    } else if (gameState === 'playing') {
+      return
+    }
+    if (mascotVoiceRef.current) {
+      gameAudio.speak(mascotVoiceRef.current)
+      return
+    }
+    if (gameState === 'playing') {
       gameAudio.speak(getIntroSpeechForMode(currentLevel.mode))
     }
   }, [mascotMessage, gameState, currentLevel.mode])
@@ -645,9 +737,175 @@ export function useSortGame() {
     setKeywordHint(null)
     setCorrectBannerText('')
     setMascotMood('wave')
+    mascotVoiceRef.current = WELCOME_MASCOT_MESSAGE
     setMascotMessage(WELCOME_MASCOT_MESSAGE)
     setGameState('welcome')
   }, [])
+
+  // Membuka layar pemilihan murid (misal saat klik chip nama murid di header atau Ganti Murid)
+  const goToStudents = useCallback(() => {
+    sessionTokenRef.current += 1
+    gameAudio.playPop()
+    gameAudio.stopSpeech()
+    setIsPaused(false)
+    setSelectedObjectId(null)
+    activeAnimationRef.current = null
+    setLastCorrectBasket(null)
+    setLastRetryObjectId(null)
+    setLastRetryBasket(null)
+    setHintBasketKey(null)
+    setHintAdditionNumber(null)
+    setKeywordHint(null)
+    setCorrectBannerText('')
+    setMascotMood('wave')
+    mascotVoiceRef.current = WELCOME_MASCOT_MESSAGE
+    setMascotMessage(STUDENT_SELECT_MESSAGE)
+    setGameState('students')
+  }, [])
+
+  // Membuka layar pilihan kategori 4 Warna atau 6 Warna sebelum masuk daftar murid & gameplay
+  const goToColorMode = useCallback(() => {
+    sessionTokenRef.current += 1
+    gameAudio.unlock()
+    gameAudio.playPop()
+    gameAudio.stopSpeech()
+    setIsPaused(false)
+    setSelectedObjectId(null)
+    activeAnimationRef.current = null
+    setLastCorrectBasket(null)
+    setLastRetryObjectId(null)
+    setLastRetryBasket(null)
+    setHintBasketKey(null)
+    setHintAdditionNumber(null)
+    setKeywordHint(null)
+    setCorrectBannerText('')
+    setMascotMood('point')
+    const clip = 'Yuk masukkan benda ke keranjang warnanya!'
+    setMascotMessage(clip)
+    setGameState('colorMode')
+    speakMascotClip(clip)
+  }, [speakMascotClip])
+
+  // Membuka layar pilihan kategori Tambah 1-5 atau Tambah 1-10 sebelum masuk daftar murid & gameplay
+  const goToAdditionMode = useCallback(() => {
+    sessionTokenRef.current += 1
+    gameAudio.unlock()
+    gameAudio.playPop()
+    gameAudio.stopSpeech()
+    setIsPaused(false)
+    setSelectedObjectId(null)
+    activeAnimationRef.current = null
+    setLastCorrectBasket(null)
+    setLastRetryObjectId(null)
+    setLastRetryBasket(null)
+    setHintBasketKey(null)
+    setHintAdditionNumber(null)
+    setKeywordHint(null)
+    setCorrectBannerText('')
+    setMascotMood('point')
+    const clip = 'Yuk hitung buahnya dan pilih atau geser angka yang tepat!'
+    setMascotMessage(clip)
+    setGameState('additionMode')
+    speakMascotClip(clip)
+  }, [speakMascotClip])
+
+  // Membuka layar pemilihan jumlah pemain (Individual vs Multiplayer) untuk babak yang mendukung Multiplayer
+  const goToPlayMode = useCallback(() => {
+    sessionTokenRef.current += 1
+    gameAudio.unlock()
+    gameAudio.playPop()
+    gameAudio.stopSpeech()
+    setIsPaused(false)
+    setSelectedObjectId(null)
+    activeAnimationRef.current = null
+    setLastCorrectBasket(null)
+    setLastRetryObjectId(null)
+    setLastRetryBasket(null)
+    setHintBasketKey(null)
+    setHintAdditionNumber(null)
+    setKeywordHint(null)
+    setCorrectBannerText('')
+    setMascotMood('point')
+    const clip = getIntroSpeechForMode(currentLevel.mode)
+    setMascotMessage(clip)
+    setGameState('playMode')
+    speakMascotClip(clip)
+  }, [currentLevel.mode, speakMascotClip])
+
+  // Menampilkan kartu "Giliran Sekarang" untuk 1 atau 2 murid berikutnya yang terpilih acak; teks & suara Bimo memakai klip MP3 resmi agar selaras
+  const goToReady = useCallback(
+    (_studentLabel?: string, _isPair = false) => {
+      sessionTokenRef.current += 1
+      gameAudio.playPop()
+      gameAudio.stopSpeech()
+      setIsPaused(false)
+      setSelectedObjectId(null)
+      activeAnimationRef.current = null
+      setLastCorrectBasket(null)
+      setLastRetryObjectId(null)
+      setLastRetryBasket(null)
+      setHintBasketKey(null)
+      setHintAdditionNumber(null)
+      setKeywordHint(null)
+      setCorrectBannerText('')
+      setMascotMood('point')
+      setMascotMessage(WELCOME_MASCOT_MESSAGE)
+      setGameState('ready')
+      speakMascotClip(WELCOME_MASCOT_MESSAGE)
+    },
+    [speakMascotClip]
+  )
+
+  // Menyelesaikan ronde Multiplayer (2 pemain) untuk mode apa pun dan masuk ke layar hasil akhir berdua
+  const finishMultiplayerSession = useCallback(
+    (results: [MultiplayerPlayerSummary, MultiplayerPlayerSummary]) => {
+      const totalCorrect = results[0].correctCount + results[1].correctCount
+      const totalAttempts = results[0].attemptCount + results[1].attemptCount
+      const topStreak = Math.max(results[0].bestStreak, results[1].bestStreak)
+
+      setCorrectCount(totalCorrect)
+      setAttemptCount(totalAttempts)
+      setBestStreak(topStreak)
+      setHintBasketKey(null)
+      setHintAdditionNumber(null)
+      setKeywordHint(null)
+      setMascotMood('dance')
+      const voiceClip =
+        currentLevel.mode === 'addition'
+          ? 'Hore, hebat! Kamu sudah menjawab soal Tambah Buah!'
+          : `Hore, hebat! Kamu berhasil menyelesaikan ${currentLevel.title}!`
+      setMascotMessage(voiceClip)
+      setGameState((prev) => (prev === 'welcome' ? prev : 'completed'))
+      gameAudio.playCelebrate()
+      speakMascotClip(voiceClip)
+    },
+    [currentLevel.mode, currentLevel.title, speakMascotClip]
+  )
+
+  // Menampilkan layar apresiasi ketika seluruh murid di kelas sudah mendapat giliran
+  const goToAllDone = useCallback(
+    (levelTitle: string) => {
+      sessionTokenRef.current += 1
+      gameAudio.stopSpeech()
+      setIsPaused(false)
+      setSelectedObjectId(null)
+      activeAnimationRef.current = null
+      setLastCorrectBasket(null)
+      setLastRetryObjectId(null)
+      setLastRetryBasket(null)
+      setHintBasketKey(null)
+      setHintAdditionNumber(null)
+      setKeywordHint(null)
+      setCorrectBannerText('')
+      setMascotMood('dance')
+      const voiceClip = `Hore, hebat! Kamu berhasil menyelesaikan ${levelTitle}!`
+      setMascotMessage(voiceClip)
+      setGameState('allDone')
+      gameAudio.playCelebrate()
+      speakMascotClip(voiceClip)
+    },
+    [speakMascotClip]
+  )
 
   // Mengecek jawaban angka pada mode Tambah Buah (AdditionScreen.tsx) & memicu hint otomatis jika salah 2x berturut-turut
   const submitAdditionAnswer = useCallback(
@@ -705,7 +963,7 @@ export function useSortGame() {
     [gameState, isLocked, activeAdditionQuestion, currentStreak, correctCount]
   )
 
-  // Dipanggil setelah popup benar di Tambah Buah ditutup: menaikkan skor & menghasilkan soal berikutnya tanpa mengulang soal terakhir
+  // Dipanggil setelah popup benar di Tambah Buah ditutup: menaikkan skor & lanjut ke soal berikutnya atau menyelesaikan giliran jika sudah mencapai batas soal
   const completeAdditionStep = useCallback(
     (wasCorrect: boolean) => {
       if (wasCorrect) {
@@ -713,10 +971,23 @@ export function useSortGame() {
         setHintAdditionNumber(null)
         setKeywordHint(null)
 
+        const answeredCount = additionIndex + 1
+        if (answeredCount >= additionQuestionLimit) {
+          setGameState((prev) => (prev === 'welcome' ? prev : 'completed'))
+          setMascotMood('dance')
+          const doneMsg = 'Hore, hebat! Kamu sudah menjawab soal Tambah Buah!'
+          setMascotMessage(doneMsg)
+          gameAudio.playCelebrate()
+          gameAudio.speak(doneMsg)
+          onRoundCompletedRef.current?.()
+          return
+        }
+
         const nextQ = createNextAdditionQuestion(
           additionRange,
           recentAdditionRef.current,
-          lastAdditionFruitRef.current
+          lastAdditionFruitRef.current,
+          activeAdditionModeConfig?.customQuestions
         )
         recentAdditionRef.current = [
           ...recentAdditionRef.current.slice(-13),
@@ -724,7 +995,7 @@ export function useSortGame() {
         ]
         lastAdditionFruitRef.current = nextQ.fruitName
         setActiveAdditionQuestion(nextQ)
-        setAdditionIndex((idx) => idx + 1)
+        setAdditionIndex(answeredCount)
         gameAudio.preloadVoiceTexts(getAdditionQuestionVoiceTexts(nextQ))
 
         setGameState('playing')
@@ -736,7 +1007,7 @@ export function useSortGame() {
         setMascotMood('encourage')
       }
     },
-    [additionRange]
+    [additionRange, additionIndex, additionQuestionLimit, activeAdditionModeConfig]
   )
 
   const finishAdditionSession = useCallback(() => {
@@ -747,6 +1018,7 @@ export function useSortGame() {
     setMascotMessage(doneMsg)
     gameAudio.playCelebrate()
     gameAudio.speak(doneMsg)
+    onRoundCompletedRef.current?.()
   }, [])
 
   // Mengaktifkan bantuan kata kunci: menyorot keranjang/angka jawaban dan membunyikan petunjuk Bimo
@@ -795,13 +1067,23 @@ export function useSortGame() {
     }
   }, [])
 
+  const getRoundDurationSeconds = useCallback(() => {
+    if (roundStartMsRef.current <= 0) return 60
+    return Math.max(10, Math.round((Date.now() - roundStartMsRef.current) / 1000))
+  }, [])
+
   return {
     gameState,
+    roundToken,
     currentLevelIndex,
     currentLevel,
     colorCount,
+    colorModes: resolvedColorModes,
+    activeColorModeConfig,
     additionRange,
-    isEndlessAddition,
+    additionModes: resolvedAdditionModes,
+    activeAdditionModeConfig,
+    additionQuestionLimit,
     hasNextLevel,
     nextLevel,
     objects,
@@ -841,12 +1123,20 @@ export function useSortGame() {
     submitAdditionAnswer,
     completeAdditionStep,
     finishAdditionSession,
+    finishMultiplayerSession,
     completeSortAnimation,
     togglePause,
     repeatInstruction,
     requestHint,
     resetGame,
     backToWelcome,
+    goToStudents,
+    goToColorMode,
+    goToAdditionMode,
+    goToPlayMode,
+    goToReady,
+    goToAllDone,
+    getRoundDurationSeconds,
     setMascotPrompt,
   }
 }

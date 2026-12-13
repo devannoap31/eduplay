@@ -186,7 +186,7 @@ export const LearningScreen: React.FC<LearningScreenProps> = ({
   }
 
   return (
-    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col justify-between px-3 pt-1 pb-20 sm:px-8 sm:pb-24 md:h-full md:pb-4 2xl:max-w-[1200px]">
+    <section className="animate-screen-enter ifp-compact-y relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col justify-between px-3 pt-1 pb-4 sm:px-8 sm:pb-4 md:h-full 2xl:max-w-[1200px]">
       <div className="flex flex-col items-center gap-2.5 sm:gap-3">
         <div
           className="ocean-card flex items-center gap-1.5 rounded-full px-3 py-1.5 sm:gap-3 sm:px-5 sm:py-2"

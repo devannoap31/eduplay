@@ -59,7 +59,7 @@ export const GameFeedback: React.FC<GameFeedbackProps> = ({
       {isPaused && (
         <div
           data-tv-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-sky-950/50 p-6 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-sky-950/60 p-6"
         >
           <div className="animate-speech-pop ocean-panel flex w-full max-w-md flex-col items-center rounded-[36px] p-8 text-center">
             <div className="bubble-btn bubble-btn--sun pointer-events-none mb-4 h-20 w-20">

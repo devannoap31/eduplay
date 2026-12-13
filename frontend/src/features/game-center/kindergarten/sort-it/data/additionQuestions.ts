@@ -13,7 +13,14 @@ import mangoImg from '../assets/fruits/mango.webp'
 import orangeImg from '../assets/fruits/orange.webp'
 import pineappleImg from '../assets/fruits/pineapple.webp'
 import strawberryImg from '../assets/fruits/strawberry.webp'
-import type { AdditionQuestion, AdditionRangeOption, ObjectVariant, SortColor } from '../types'
+import type {
+  AdditionQuestion,
+  AdditionRangeOption,
+  ObjectVariant,
+  SortColor,
+  TeacherAdditionModeConfig,
+  TeacherAdditionQuestionTemplate,
+} from '../types'
 import { shuffleArray } from './gameLevels'
 
 export interface AdditionRangeConfig {
@@ -27,6 +34,25 @@ export interface AdditionRangeConfig {
 export const ADDITION_RANGE_OPTIONS: AdditionRangeConfig[] = [
   { range: '1-5', label: 'Angka 1–5', shortLabel: '1–5', maxSum: 5 },
   { range: '1-10', label: 'Angka 1–10', shortLabel: '1–10', maxSum: 10 },
+]
+
+/**
+ * Konfigurasi default pilihan mode Tambah Buah (1-5 & 1-10) sebelum masuk ke daftar murid / permainan.
+ * Nantinya Dashboard guru dapat mengisi customQuestions, title, subtitle, maupun questionLimit per mode.
+ */
+export const DEFAULT_ADDITION_MODE_CONFIGS: TeacherAdditionModeConfig[] = [
+  {
+    range: '1-5',
+    title: 'Tambah 1–5',
+    subtitle: 'Penjumlahan Dasar • Angka 1 sampai 5',
+    questionLimit: 6,
+  },
+  {
+    range: '1-10',
+    title: 'Tambah 1–10',
+    subtitle: 'Penjumlahan Lengkap • Angka 1 sampai 10',
+    questionLimit: 6,
+  },
 ]
 
 interface AdditionFruitMeta {
@@ -99,14 +125,73 @@ export function getAdditionSignature(question: Pick<AdditionQuestion, 'fruitName
   return `${question.fruitName}:${question.leftCount}+${question.rightCount}`
 }
 
-/** Membuat 1 soal Tambah Buah baru beserta teks pertanyaan, pujian, dan petunjuk suaranya. */
+/** Membuat 1 soal Tambah Buah baru; jika guru sudah mengisi customQuestions maka memprioritaskan bank soal guru tersebut. */
 export function createNextAdditionQuestion(
   range: AdditionRangeOption,
   recentSignatures: readonly string[] = [],
-  lastFruitName?: string
+  lastFruitName?: string,
+  customQuestions?: readonly TeacherAdditionQuestionTemplate[]
 ): AdditionQuestion {
-  const allPairs = getPairsForRange(range)
   const recentSet = new Set(recentSignatures)
+
+  if (customQuestions && customQuestions.length > 0) {
+    const validTemplates = customQuestions.filter(
+      (q) => q.leftCount >= 1 && q.rightCount >= 1
+    )
+    if (validTemplates.length > 0) {
+      const candidateTemplates = shuffleArray(validTemplates)
+      let pickedTemplate = candidateTemplates[0]
+      let pickedFruit =
+        ADDITION_FRUITS.find((f) => f.variant === pickedTemplate.fruitVariant) ??
+        shuffleArray(ADDITION_FRUITS)[0]
+
+      for (const tpl of candidateTemplates) {
+        const fruitMeta = tpl.fruitVariant
+          ? ADDITION_FRUITS.find((f) => f.variant === tpl.fruitVariant) ?? ADDITION_FRUITS[0]
+          : shuffleArray(
+              lastFruitName
+                ? ADDITION_FRUITS.filter((f) => f.name !== lastFruitName)
+                : ADDITION_FRUITS
+            )[0] ?? ADDITION_FRUITS[0]
+        const sig = `${fruitMeta.name}:${tpl.leftCount}+${tpl.rightCount}`
+        if (!recentSet.has(sig)) {
+          pickedTemplate = tpl
+          pickedFruit = fruitMeta
+          break
+        }
+      }
+
+      const answer = pickedTemplate.leftCount + pickedTemplate.rightCount
+      const effectiveRange: AdditionRangeOption = answer <= 5 && range === '1-5' ? '1-5' : '1-10'
+      const customChoices =
+        pickedTemplate.choices && pickedTemplate.choices.length >= 2
+          ? shuffleArray(
+              Array.from(new Set([answer, ...pickedTemplate.choices])).slice(0, 4)
+            )
+          : buildAnswerChoices(answer, effectiveRange)
+      const praise = PRAISE_WORDS[Math.floor(Math.random() * PRAISE_WORDS.length)]
+
+      return {
+        id: `add-custom-${pickedTemplate.id}-${Math.random().toString(36).slice(2, 7)}`,
+        leftCount: pickedTemplate.leftCount,
+        rightCount: pickedTemplate.rightCount,
+        answer,
+        choices: customChoices,
+        fruitName: pickedFruit.name,
+        fruitVariant: pickedFruit.variant,
+        fruitColor: pickedFruit.color,
+        fruitImageSrc: pickedFruit.imageSrc,
+        displaySentence: `${pickedTemplate.leftCount} ${pickedFruit.name} + ${pickedTemplate.rightCount} ${pickedFruit.name} = ${answer}!`,
+        spokenQuestion: `Ayo hitung ${pickedFruit.name}! Berapa ${pickedTemplate.leftCount} ditambah ${pickedTemplate.rightCount}?`,
+        spokenCorrect: `${praise}! ${pickedTemplate.leftCount} ditambah ${pickedTemplate.rightCount} sama dengan ${answer}!`,
+        praiseLabel: `${praise}!`,
+        hint: `Hitung semua ${pickedFruit.name}! ${pickedTemplate.leftCount} ditambah ${pickedTemplate.rightCount} sama dengan ${answer}!`,
+        answered: false,
+      }
+    }
+  }
+
+  const allPairs = getPairsForRange(range)
   const lastSignature = recentSignatures[recentSignatures.length - 1]
   const lastPairToken = lastSignature ? lastSignature.split(':')[1] : undefined
 
