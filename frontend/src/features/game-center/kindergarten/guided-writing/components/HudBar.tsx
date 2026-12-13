@@ -4,6 +4,7 @@ import { GUIDED_WRITING_ASSETS } from '../assets';
 interface HudBarProps {
   title: string;
   musicEnabled: boolean;
+  studentProgressBadge?: string;
   onHomeClick: () => void;
   onBackClick: () => void;
   onToggleMusic: () => void;
@@ -14,6 +15,7 @@ interface HudBarProps {
 export const HudBar: React.FC<HudBarProps> = ({
   title,
   musicEnabled,
+  studentProgressBadge,
   onHomeClick,
   onBackClick,
   onToggleMusic,
@@ -108,7 +110,7 @@ export const HudBar: React.FC<HudBarProps> = ({
           type="button"
           onClick={onOpenStudentList}
           aria-label="Lihat daftar murid"
-          className="flex h-[74px] w-[74px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus:outline-none lg:h-[90px] lg:w-[90px]"
+          className="relative flex h-[74px] w-[74px] cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-90 focus:outline-none lg:h-[90px] lg:w-[90px]"
         >
           <img
             src={icons.studentList}
@@ -116,6 +118,11 @@ export const HudBar: React.FC<HudBarProps> = ({
             draggable={false}
             className="h-full w-full object-contain drop-shadow-lg"
           />
+          {studentProgressBadge && (
+            <span className="gw-font-latin pointer-events-none absolute right-0 bottom-0 rounded-full border-2 border-white bg-[#facc15] px-2 py-0.5 text-xs leading-tight font-extrabold text-[#0f2942] shadow">
+              {studentProgressBadge}
+            </span>
+          )}
         </button>
       </div>
     </header>
