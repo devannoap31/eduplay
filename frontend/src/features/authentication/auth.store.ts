@@ -26,6 +26,7 @@ export interface SchoolContextDto {
   schoolId: string;
   schoolName: string;
   schoolCode: string;
+  schoolStage?: 'TK' | 'SD' | 'SMP';
   subscription: SchoolSubscriptionDto;
   enabledModules: string[];
 }

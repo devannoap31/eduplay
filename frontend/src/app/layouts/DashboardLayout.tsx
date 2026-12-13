@@ -37,6 +37,7 @@ export const DashboardLayout: React.FC = () => {
   const isRoot = user?.roles.includes('ROOT');
   const isAdmin = Boolean(isRoot || user?.roles.includes('SCHOOL_ADMIN'));
   const schoolContext = user?.schoolContext;
+  const isTkSchool = Boolean(!isRoot && schoolContext?.schoolStage === 'TK');
   const isGracePeriod = Boolean(!isRoot && schoolContext?.subscription.isGracePeriod);
   const enabledModules = schoolContext?.enabledModules;
 
@@ -58,7 +59,7 @@ export const DashboardLayout: React.FC = () => {
         ...(isModuleEnabled('M09') || isModuleEnabled('M10')
           ? [{ label: 'Kuis & Laporan', path: '/dashboard/quizzes', icon: ClipboardList }]
           : []),
-        ...(isModuleEnabled('M08')
+        ...(isModuleEnabled('M08') && !isTkSchool
           ? [{ label: 'Live Session', path: '/dashboard/live', icon: Radio }]
           : []),
         { label: 'Kode Unik & Profil', path: '/dashboard/account', icon: KeyRound },
@@ -147,7 +148,8 @@ export const DashboardLayout: React.FC = () => {
               </div>
             </div>
           )}
-          {isGracePeriod && location.pathname !== '/dashboard' ? (
+          {(isGracePeriod && location.pathname !== '/dashboard') ||
+          (isTkSchool && location.pathname === '/dashboard/live') ? (
             <Navigate to="/dashboard" replace />
           ) : (
             <Outlet />

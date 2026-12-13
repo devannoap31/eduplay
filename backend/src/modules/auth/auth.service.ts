@@ -220,6 +220,7 @@ export class AuthService {
       schoolId: school.id,
       schoolName: school.name,
       schoolCode: school.code,
+      schoolStage: school.stage,
       subscription: evaluateSchoolSubscription(school),
       enabledModules: school.schoolModules.map((m) => m.moduleCode),
     };
