@@ -1,190 +1,294 @@
 import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
-import { ActiveStatus } from '@prisma/client';
+import { ActiveStatus, RoleType } from '@prisma/client';
 import { CurrentUserData } from '../../common/decorators/current-user.decorator.js';
 import { KioskContextData } from '../../common/decorators/kiosk-context.decorator.js';
-import {
-  generateRandomToken,
-  hashPassword,
-  hashToken,
-  verifyPassword,
-} from '../../common/utils/crypto.util.js';
-import { buildSchoolWhereFilter } from '../../common/utils/tenant.util.js';
+import { evaluateSchoolSubscription } from '../../common/utils/subscription.util.js';
 import { PrismaService } from '../../database/prisma.service.js';
-import { CreateKioskTokenDto } from './dto/kiosk.dto.js';
+import { UpsertMyAccessCodeDto } from './dto/kiosk.dto.js';
+
+const ALL_GAME_SLUGS = [
+  'number-ordering',
+  'picture-word-match',
+  'guided-writing',
+  'sort-it',
+  'number-rush',
+  'mathquest',
+  'monster-tavern',
+];
 
 @Injectable()
 export class KioskService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async listClassTokens(classId: string, user: CurrentUserData) {
-    await this.findScopedClass(classId, user);
+  async getMyAccessCode(user: CurrentUserData) {
+    const isRoot = user.roles.includes(RoleType.ROOT);
 
-    return this.prisma.kioskAccessToken.findMany({
-      where: { classId, ...buildSchoolWhereFilter(user) },
-      select: {
-        id: true,
-        label: true,
-        status: true,
-        expiresAt: true,
-        revokedAt: true,
-        lastUsedAt: true,
-        createdAt: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-  }
-
-  async createClassToken(
-    classId: string,
-    dto: CreateKioskTokenDto,
-    user: CurrentUserData,
-  ) {
-    const targetClass = await this.findScopedClass(classId, user);
-
-    const rawToken = generateRandomToken(24);
-    const expiresAt = dto.expiresInDays
-      ? new Date(Date.now() + dto.expiresInDays * 24 * 60 * 60 * 1000)
-      : null;
-
-    const created = await this.prisma.kioskAccessToken.create({
-      data: {
-        schoolId: targetClass.schoolId,
-        classId: targetClass.id,
-        label: dto.label ?? `IFP ${targetClass.name}`,
-        tokenHash: hashToken(rawToken),
-        pinHash: dto.pin ? hashPassword(dto.pin) : null,
-        expiresAt,
-        status: ActiveStatus.ACTIVE,
+    const existing = await this.prisma.accountAccessCode.findUnique({
+      where: { userId: user.id },
+      include: {
+        school: { select: { id: true, name: true, code: true } },
+        class: { select: { id: true, name: true, level: true } },
       },
     });
 
-    await this.prisma.auditLog.create({
-      data: {
-        schoolId: targetClass.schoolId,
-        actorId: user.id,
-        action: 'KIOSK_TOKEN_CREATED',
-        target: created.id,
-        metadata: { classId: targetClass.id, label: created.label },
-      },
-    });
+    const schools = isRoot
+      ? await this.prisma.school.findMany({
+          where: { deletedAt: null, status: ActiveStatus.ACTIVE },
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            classes: {
+              where: { status: ActiveStatus.ACTIVE },
+              select: { id: true, name: true, level: true },
+              orderBy: { name: 'asc' },
+            },
+          },
+          orderBy: { name: 'asc' },
+        })
+      : [];
 
     return {
-      id: created.id,
-      classId: created.classId,
-      label: created.label,
-      kioskToken: rawToken,
-      expiresAt: created.expiresAt,
+      accessCode: existing
+        ? {
+            id: existing.id,
+            code: existing.code,
+            schoolId: existing.schoolId,
+            schoolName: existing.school?.name ?? null,
+            classId: existing.classId,
+            className: existing.class?.name ?? null,
+            updatedAt: existing.updatedAt,
+          }
+        : null,
+      isRoot,
+      schools,
     };
   }
 
-  async revokeToken(tokenId: string, user: CurrentUserData) {
-    const existing = await this.prisma.kioskAccessToken.findFirst({
-      where: { id: tokenId, ...buildSchoolWhereFilter(user) },
-    });
+  async upsertMyAccessCode(dto: UpsertMyAccessCodeDto, user: CurrentUserData) {
+    const normalizedCode = dto.code.trim().toUpperCase();
+    const isRoot = user.roles.includes(RoleType.ROOT);
 
-    if (!existing) {
-      throw new NotFoundException('Token kiosk tidak ditemukan');
+    // Global uniqueness check (exclude current user)
+    const collision = await this.prisma.accountAccessCode.findUnique({
+      where: { code: normalizedCode },
+    });
+    if (collision && collision.userId !== user.id) {
+      throw new ConflictException(
+        `Kode unik "${normalizedCode}" sudah digunakan oleh akun lain. Silakan pilih kombinasi lain.`,
+      );
     }
 
-    await this.prisma.kioskAccessToken.update({
-      where: { id: tokenId },
-      data: {
-        revokedAt: new Date(),
-        status: ActiveStatus.INACTIVE,
+    let resolvedSchoolId: string | null = user.schoolId ?? null;
+    let resolvedClassId: string | null = null;
+
+    if (isRoot) {
+      if (!dto.schoolId) {
+        throw new BadRequestException(
+          'Akun Root wajib memilih sekolah tujuan untuk kode unik Game Center.',
+        );
+      }
+      const school = await this.prisma.school.findFirst({
+        where: { id: dto.schoolId, deletedAt: null },
+      });
+      if (!school) {
+        throw new NotFoundException('Sekolah yang dipilih tidak ditemukan');
+      }
+      resolvedSchoolId = school.id;
+
+      if (dto.classId) {
+        const cls = await this.prisma.class.findFirst({
+          where: { id: dto.classId, schoolId: school.id },
+        });
+        if (!cls) {
+          throw new NotFoundException('Kelas yang dipilih tidak ditemukan pada sekolah tersebut');
+        }
+        resolvedClassId = cls.id;
+      }
+    }
+
+    const saved = await this.prisma.accountAccessCode.upsert({
+      where: { userId: user.id },
+      update: {
+        code: normalizedCode,
+        schoolId: resolvedSchoolId,
+        classId: resolvedClassId,
+      },
+      create: {
+        userId: user.id,
+        code: normalizedCode,
+        schoolId: resolvedSchoolId,
+        classId: resolvedClassId,
+      },
+      include: {
+        school: { select: { id: true, name: true } },
+        class: { select: { id: true, name: true } },
       },
     });
 
-    await this.prisma.auditLog.create({
-      data: {
-        schoolId: existing.schoolId,
-        actorId: user.id,
-        action: 'KIOSK_TOKEN_REVOKED',
-        target: tokenId,
-      },
-    });
+    if (resolvedSchoolId) {
+      await this.prisma.auditLog.create({
+        data: {
+          schoolId: resolvedSchoolId,
+          actorId: user.id,
+          action: 'GAME_ACCESS_CODE_UPDATED',
+          target: saved.id,
+          metadata: { code: saved.code, classId: saved.classId },
+        },
+      });
+    }
 
-    return { revoked: true };
+    return {
+      id: saved.id,
+      code: saved.code,
+      schoolId: saved.schoolId,
+      schoolName: saved.school?.name ?? null,
+      classId: saved.classId,
+      className: saved.class?.name ?? null,
+      updatedAt: saved.updatedAt,
+    };
   }
 
-  async getKioskSession(kiosk: KioskContextData) {
-    const targetClass = await this.prisma.class.findUniqueOrThrow({
-      where: { id: kiosk.classId },
+  async verifyAccessCode(rawCode: string) {
+    const code = rawCode.trim().toUpperCase();
+    const record = await this.prisma.accountAccessCode.findUnique({
+      where: { code },
       include: {
-        school: {
+        user: {
           select: {
             id: true,
-            code: true,
-            name: true,
-            stage: true,
-            schoolModules: {
-              where: { isEnabled: true },
-              select: { moduleCode: true },
+            fullName: true,
+            status: true,
+            deletedAt: true,
+            userRoles: { include: { role: true } },
+            memberships: { where: { status: ActiveStatus.ACTIVE } },
+            teacherProfile: {
+              include: {
+                classes: {
+                  where: { status: ActiveStatus.ACTIVE },
+                  select: { id: true, name: true },
+                },
+              },
             },
+          },
+        },
+        school: {
+          include: {
+            gameAccesses: true,
           },
         },
       },
     });
 
-    return {
-      school: {
-        id: targetClass.school.id,
-        code: targetClass.school.code,
-        name: targetClass.school.name,
-        stage: targetClass.school.stage,
-      },
-      class: {
-        id: targetClass.id,
-        name: targetClass.name,
-        level: targetClass.level,
-        academicYear: targetClass.academicYear,
-      },
-      enabledModules: targetClass.school.schoolModules.map((m) => m.moduleCode),
-    };
-  }
+    if (!record || record.user.status !== ActiveStatus.ACTIVE || record.user.deletedAt !== null) {
+      throw new NotFoundException('Kode unik tidak ditemukan atau akun tidak aktif');
+    }
 
-  getKioskStudents(kiosk: KioskContextData) {
-    return this.prisma.student.findMany({
+    const roles = record.user.userRoles.map((ur) => ur.role.name);
+    const primaryRole = roles.includes(RoleType.ROOT)
+      ? RoleType.ROOT
+      : roles.includes(RoleType.SCHOOL_ADMIN)
+        ? RoleType.SCHOOL_ADMIN
+        : RoleType.TEACHER;
+
+    const resolvedSchoolId = record.schoolId ?? record.user.memberships[0]?.schoolId ?? null;
+    if (!resolvedSchoolId) {
+      throw new NotFoundException('Kode unik belum terhubung ke sekolah mana pun');
+    }
+
+    const school =
+      record.school ??
+      (await this.prisma.school.findUnique({
+        where: { id: resolvedSchoolId },
+        include: { gameAccesses: true },
+      }));
+
+    if (!school || school.status !== ActiveStatus.ACTIVE || school.deletedAt !== null) {
+      throw new ForbiddenException('Sekolah tidak aktif atau tidak ditemukan');
+    }
+
+    const subscription = evaluateSchoolSubscription(school);
+    if (!subscription.isGameCenterAllowed) {
+      throw new ForbiddenException(
+        'Masa aktif sekolah telah berakhir. Segera hubungi administrator TIRTANUSA untuk memperpanjang masa aktif.',
+      );
+    }
+
+    const disabledGameSlugs = school.gameAccesses
+      .filter((ga) => !ga.isEnabled)
+      .map((ga) => ga.gameSlug);
+    const enabledGameSlugs = ALL_GAME_SLUGS.filter((slug) => !disabledGameSlugs.includes(slug));
+
+    let classIds: string[] | null = null;
+    if (primaryRole === RoleType.ROOT) {
+      classIds = record.classId ? [record.classId] : null;
+    } else if (primaryRole === RoleType.TEACHER) {
+      const teacherClassIds = record.user.teacherProfile?.classes.map((c) => c.id) ?? [];
+      if (teacherClassIds.length > 0) {
+        classIds = teacherClassIds;
+      }
+    }
+
+    const students = await this.prisma.student.findMany({
       where: {
-        schoolId: kiosk.schoolId,
-        classId: kiosk.classId,
+        schoolId: school.id,
         status: ActiveStatus.ACTIVE,
+        ...(classIds ? { classId: { in: classIds } } : {}),
       },
       select: {
         id: true,
         nickname: true,
+        fullName: true,
         studentNumber: true,
         avatarAsset: true,
+        class: { select: { id: true, name: true, level: true } },
       },
-      orderBy: [{ studentNumber: 'asc' }, { nickname: 'asc' }],
+      orderBy: [{ studentNumber: 'asc' }, { fullName: 'asc' }],
+    });
+
+    return {
+      code: record.code,
+      schoolId: school.id,
+      schoolName: school.name,
+      ownerName: record.user.fullName,
+      ownerRole: primaryRole,
+      enabledGameSlugs,
+      disabledGameSlugs,
+      students,
+    };
+  }
+
+  async getScopedStudents(kiosk: KioskContextData) {
+    return this.prisma.student.findMany({
+      where: {
+        schoolId: kiosk.schoolId,
+        status: ActiveStatus.ACTIVE,
+        ...(kiosk.classIds ? { classId: { in: kiosk.classIds } } : {}),
+      },
+      select: {
+        id: true,
+        nickname: true,
+        fullName: true,
+        studentNumber: true,
+        avatarAsset: true,
+        class: { select: { id: true, name: true, level: true } },
+      },
+      orderBy: [{ studentNumber: 'asc' }, { fullName: 'asc' }],
     });
   }
 
-  async verifySupervisorPin(kiosk: KioskContextData, pin: string) {
-    const token = await this.prisma.kioskAccessToken.findUnique({
-      where: { id: kiosk.tokenId },
-      select: { pinHash: true },
+  async assertGameEnabled(schoolId: string, gameSlug: string) {
+    const record = await this.prisma.schoolGameAccess.findUnique({
+      where: { schoolId_gameSlug: { schoolId, gameSlug } },
     });
-
-    if (!token?.pinHash || !verifyPassword(pin, token.pinHash)) {
-      throw new UnauthorizedException('PIN pendamping tidak valid');
+    if (record && !record.isEnabled) {
+      throw new ForbiddenException(`Game "${gameSlug}" sedang dinonaktifkan untuk sekolah ini`);
     }
-
-    return { verified: true };
-  }
-
-  private async findScopedClass(classId: string, user: CurrentUserData) {
-    const targetClass = await this.prisma.class.findFirst({
-      where: { id: classId, ...buildSchoolWhereFilter(user) },
-    });
-
-    if (!targetClass) {
-      throw new NotFoundException('Kelas tidak ditemukan');
-    }
-
-    return targetClass;
   }
 }

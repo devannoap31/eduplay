@@ -1,4 +1,7 @@
 import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -8,10 +11,12 @@ import { ActiveStatus, RoleType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service.js';
 import {
   generateRandomToken,
+  hashPassword,
   hashToken,
   verifyPassword,
 } from '../../common/utils/crypto.util.js';
-import { LoginDto, StudentQuickAccessLoginDto } from './dto/auth.dto.js';
+import { evaluateSchoolSubscription } from '../../common/utils/subscription.util.js';
+import { LoginDto, StudentQuickAccessLoginDto, UpdateProfileDto } from './dto/auth.dto.js';
 
 const REFRESH_TOKEN_TTL_DAYS = 7;
 
@@ -20,7 +25,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
-  ) {}
+  ) { }
 
   async login(dto: LoginDto) {
     const user = await this.prisma.user.findFirst({
@@ -47,6 +52,15 @@ export class AuthService {
 
     const roles = user.userRoles.map((ur) => ur.role.name);
     const primarySchoolId = user.memberships[0]?.schoolId;
+
+    if (!roles.includes(RoleType.ROOT) && primarySchoolId) {
+      const ctx = await this.getSchoolContext(primarySchoolId);
+      if (ctx?.subscription.status === 'EXPIRED') {
+        throw new ForbiddenException(
+          'Masa aktif sekolah dan masa tenggang 5 hari telah berakhir. Hubungi administrator TIRTANUSA untuk memperpanjang.',
+        );
+      }
+    }
 
     return this.issueTokens(user.id, user.email ?? undefined, user.fullName, roles, primarySchoolId);
   }
@@ -119,18 +133,95 @@ export class AuthService {
       throw new NotFoundException('Pengguna tidak ditemukan');
     }
 
+    const primarySchoolId = user.memberships[0]?.schoolId;
+    const schoolContext = primarySchoolId ? await this.getSchoolContext(primarySchoolId) : null;
+
     return {
       id: user.id,
       email: user.email,
       username: user.username,
       fullName: user.fullName,
       roles: user.userRoles.map((ur) => ur.role.name),
+      schoolId: primarySchoolId ?? null,
+      schoolContext,
       schools: user.memberships.map((m) => ({
         schoolId: m.schoolId,
         schoolName: m.school.name,
         schoolCode: m.school.code,
         roleType: m.roleType,
+        subscription: evaluateSchoolSubscription(m.school),
       })),
+    };
+  }
+
+  async updateProfile(userId: string, dto: UpdateProfileDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Pengguna tidak ditemukan');
+    }
+
+    const updateData: { fullName?: string; email?: string; passwordHash?: string } = {};
+
+    if (dto.fullName && dto.fullName.trim() !== user.fullName) {
+      updateData.fullName = dto.fullName.trim();
+    }
+
+    if (dto.email) {
+      const normalizedEmail = dto.email.trim().toLowerCase();
+      if (normalizedEmail !== (user.email ?? '').toLowerCase()) {
+        const existingEmail = await this.prisma.user.findUnique({
+          where: { email: normalizedEmail },
+        });
+        if (existingEmail && existingEmail.id !== userId) {
+          throw new ConflictException(`Email "${normalizedEmail}" sudah digunakan oleh akun lain`);
+        }
+        updateData.email = normalizedEmail;
+      }
+    }
+
+    if (dto.newPassword) {
+      if (!dto.currentPassword) {
+        throw new BadRequestException('Password saat ini wajib diisi untuk mengganti password');
+      }
+      if (!user.passwordHash || !verifyPassword(dto.currentPassword, user.passwordHash)) {
+        throw new UnauthorizedException('Password saat ini tidak sesuai');
+      }
+      updateData.passwordHash = hashPassword(dto.newPassword);
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      return this.getProfile(userId);
+    }
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: updateData,
+    });
+
+    return this.getProfile(userId);
+  }
+
+  async getSchoolContext(schoolId: string) {
+    const school = await this.prisma.school?.findUnique?.({
+      where: { id: schoolId },
+      include: {
+        schoolModules: {
+          where: { isEnabled: true },
+          select: { moduleCode: true },
+        },
+      },
+    });
+    if (!school) return null;
+
+    return {
+      schoolId: school.id,
+      schoolName: school.name,
+      schoolCode: school.code,
+      subscription: evaluateSchoolSubscription(school),
+      enabledModules: school.schoolModules.map((m) => m.moduleCode),
     };
   }
 
@@ -219,6 +310,8 @@ export class AuthService {
       },
     });
 
+    const schoolContext = schoolId ? await this.getSchoolContext(schoolId) : null;
+
     return {
       accessToken,
       refreshToken,
@@ -228,6 +321,7 @@ export class AuthService {
         fullName,
         roles,
         schoolId: schoolId ?? null,
+        schoolContext,
       },
     };
   }

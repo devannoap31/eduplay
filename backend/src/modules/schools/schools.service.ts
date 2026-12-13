@@ -3,9 +3,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ActiveStatus, EducationStage, RoleType } from '@prisma/client';
+import { ActiveStatus, EducationStage, RoleType, SubscriptionPlan } from '@prisma/client';
 import { CurrentUserData } from '../../common/decorators/current-user.decorator.js';
 import { hashPassword } from '../../common/utils/crypto.util.js';
+import {
+  computeSubscriptionExpiry,
+  evaluateSchoolSubscription,
+} from '../../common/utils/subscription.util.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import {
   CreateSchoolAdminDto,
@@ -14,15 +18,37 @@ import {
 } from './dto/schools.dto.js';
 
 const DEFAULT_SCHOOL_MODULES = ['M04', 'M05', 'M07', 'M08', 'M09', 'M10', 'M11', 'M12'];
+const ALL_GAME_SLUGS = [
+  'number-ordering',
+  'picture-word-match',
+  'guided-writing',
+  'sort-it',
+  'number-rush',
+  'mathquest',
+  'monster-tavern',
+];
 
 @Injectable()
 export class SchoolsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  private withSubscription<
+    T extends {
+      subscriptionPlan: SubscriptionPlan;
+      subscriptionStartsAt: Date;
+      subscriptionExpiresAt: Date | null;
+    },
+  >(school: T) {
+    return {
+      ...school,
+      subscription: evaluateSchoolSubscription(school),
+    };
+  }
+
   async findAll(user: CurrentUserData) {
     const isRoot = user.roles?.includes(RoleType.ROOT);
 
-    return this.prisma.school.findMany({
+    const schools = await this.prisma.school.findMany({
       where: {
         deletedAt: null,
         ...(isRoot ? {} : { id: user.schoolId ?? '__none__' }),
@@ -31,9 +57,14 @@ export class SchoolsService {
         schoolModules: {
           orderBy: { moduleCode: 'asc' },
         },
+        gameAccesses: {
+          orderBy: { gameSlug: 'asc' },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
+
+    return schools.map((s) => this.withSubscription(s));
   }
 
   async findOne(id: string) {
@@ -43,6 +74,9 @@ export class SchoolsService {
         schoolModules: {
           orderBy: { moduleCode: 'asc' },
         },
+        gameAccesses: {
+          orderBy: { gameSlug: 'asc' },
+        },
       },
     });
 
@@ -50,7 +84,7 @@ export class SchoolsService {
       throw new NotFoundException('Sekolah tidak ditemukan');
     }
 
-    return school;
+    return this.withSubscription(school);
   }
 
   async create(dto: CreateSchoolDto, actorId: string) {
@@ -62,6 +96,10 @@ export class SchoolsService {
       throw new ConflictException(`Kode sekolah "${dto.code}" sudah terdaftar`);
     }
 
+    const plan = dto.subscriptionPlan ?? SubscriptionPlan.TRIAL_7_DAYS;
+    const now = new Date();
+    const expiresAt = computeSubscriptionExpiry(plan, now);
+
     const school = await this.prisma.school.create({
       data: {
         code: dto.code,
@@ -71,9 +109,18 @@ export class SchoolsService {
         email: dto.email,
         stage: dto.stage ?? EducationStage.TK,
         status: ActiveStatus.ACTIVE,
+        subscriptionPlan: plan,
+        subscriptionStartsAt: now,
+        subscriptionExpiresAt: expiresAt,
         schoolModules: {
           create: DEFAULT_SCHOOL_MODULES.map((moduleCode) => ({
             moduleCode,
+            isEnabled: true,
+          })),
+        },
+        gameAccesses: {
+          create: ALL_GAME_SLUGS.map((gameSlug) => ({
+            gameSlug,
             isEnabled: true,
           })),
         },
@@ -81,6 +128,9 @@ export class SchoolsService {
       include: {
         schoolModules: {
           orderBy: { moduleCode: 'asc' },
+        },
+        gameAccesses: {
+          orderBy: { gameSlug: 'asc' },
         },
       },
     });
@@ -91,11 +141,11 @@ export class SchoolsService {
         actorId,
         action: 'SCHOOL_CREATED',
         target: school.id,
-        metadata: { code: school.code, name: school.name },
+        metadata: { code: school.code, name: school.name, plan },
       },
     });
 
-    return school;
+    return this.withSubscription(school);
   }
 
   async update(id: string, dto: UpdateSchoolDto, actorId: string) {
@@ -209,5 +259,58 @@ export class SchoolsService {
     });
 
     return created;
+  }
+
+  async updateSubscription(id: string, plan: SubscriptionPlan, actorId: string) {
+    await this.findOne(id);
+    const now = new Date();
+    const expiresAt = computeSubscriptionExpiry(plan, now);
+
+    const updated = await this.prisma.school.update({
+      where: { id },
+      data: {
+        subscriptionPlan: plan,
+        subscriptionStartsAt: now,
+        subscriptionExpiresAt: expiresAt,
+      },
+      include: {
+        schoolModules: { orderBy: { moduleCode: 'asc' } },
+        gameAccesses: { orderBy: { gameSlug: 'asc' } },
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        schoolId: id,
+        actorId,
+        action: 'SCHOOL_SUBSCRIPTION_UPDATED',
+        target: id,
+        metadata: { plan, expiresAt: expiresAt?.toISOString() ?? null },
+      },
+    });
+
+    return this.withSubscription(updated);
+  }
+
+  async setGameAccess(id: string, gameSlug: string, isEnabled: boolean, actorId: string) {
+    await this.findOne(id);
+
+    const record = await this.prisma.schoolGameAccess.upsert({
+      where: { schoolId_gameSlug: { schoolId: id, gameSlug } },
+      update: { isEnabled },
+      create: { schoolId: id, gameSlug, isEnabled },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        schoolId: id,
+        actorId,
+        action: 'SCHOOL_GAME_ACCESS_UPDATED',
+        target: `${id}:${gameSlug}`,
+        metadata: { gameSlug, isEnabled },
+      },
+    });
+
+    return record;
   }
 }

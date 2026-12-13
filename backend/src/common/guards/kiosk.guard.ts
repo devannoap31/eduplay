@@ -1,13 +1,14 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ActiveStatus } from '@prisma/client';
+import { ActiveStatus, RoleType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service.js';
 import { KioskContextData } from '../decorators/kiosk-context.decorator.js';
-import { hashToken } from '../utils/crypto.util.js';
+import { evaluateSchoolSubscription } from '../utils/subscription.util.js';
 
 @Injectable()
 export class KioskGuard implements CanActivate {
@@ -15,42 +16,90 @@ export class KioskGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
-    const rawToken = request.headers?.['x-kiosk-token'];
-    const token = typeof rawToken === 'string' ? rawToken.trim() : '';
+    const rawCode = request.headers?.['x-game-code'] ?? request.headers?.['x-kiosk-token'];
+    const code = typeof rawCode === 'string' ? rawCode.trim().toUpperCase() : '';
 
-    if (!token) {
-      throw new UnauthorizedException('Token kiosk tidak ditemukan');
+    if (!code) {
+      throw new UnauthorizedException('Kode unik Game Center tidak ditemukan');
     }
 
-    const record = await this.prisma.kioskAccessToken.findUnique({
-      where: { tokenHash: hashToken(token) },
+    const record = await this.prisma.accountAccessCode.findUnique({
+      where: { code },
       include: {
-        school: { select: { status: true, deletedAt: true } },
-        class: { select: { status: true } },
+        user: {
+          select: {
+            id: true,
+            fullName: true,
+            status: true,
+            deletedAt: true,
+            userRoles: { include: { role: true } },
+            memberships: { where: { status: ActiveStatus.ACTIVE } },
+            teacherProfile: {
+              include: {
+                classes: {
+                  where: { status: ActiveStatus.ACTIVE },
+                  select: { id: true },
+                },
+              },
+            },
+          },
+        },
+        school: true,
       },
     });
 
-    if (
-      !record ||
-      record.status !== ActiveStatus.ACTIVE ||
-      record.revokedAt !== null ||
-      (record.expiresAt && record.expiresAt <= new Date()) ||
-      record.school.status !== ActiveStatus.ACTIVE ||
-      record.school.deletedAt !== null ||
-      record.class.status !== ActiveStatus.ACTIVE
-    ) {
-      throw new UnauthorizedException('Token kiosk tidak valid, dicabut, atau kedaluwarsa');
+    if (!record || record.user.status !== ActiveStatus.ACTIVE || record.user.deletedAt !== null) {
+      throw new UnauthorizedException('Kode unik tidak valid atau akun tidak aktif');
     }
 
-    await this.prisma.kioskAccessToken.update({
-      where: { id: record.id },
-      data: { lastUsedAt: new Date() },
-    });
+    const roles = record.user.userRoles.map((ur) => ur.role.name);
+    const primaryRole = roles.includes(RoleType.ROOT)
+      ? RoleType.ROOT
+      : roles.includes(RoleType.SCHOOL_ADMIN)
+        ? RoleType.SCHOOL_ADMIN
+        : RoleType.TEACHER;
+
+    const resolvedSchoolId = record.schoolId ?? record.user.memberships[0]?.schoolId ?? null;
+    if (!resolvedSchoolId) {
+      throw new UnauthorizedException('Kode unik belum terhubung ke sekolah mana pun');
+    }
+
+    const school =
+      record.school ??
+      (await this.prisma.school.findUnique({
+        where: { id: resolvedSchoolId },
+      }));
+
+    if (!school || school.status !== ActiveStatus.ACTIVE || school.deletedAt !== null) {
+      throw new ForbiddenException('Sekolah tidak aktif atau tidak ditemukan');
+    }
+
+    const subscription = evaluateSchoolSubscription(school);
+    if (!subscription.isGameCenterAllowed) {
+      throw new ForbiddenException(
+        'Masa aktif sekolah telah berakhir. Hubungi administrator TIRTANUSA untuk memperpanjang.',
+      );
+    }
+
+    let classIds: string[] | null = null;
+    if (primaryRole === RoleType.ROOT) {
+      classIds = record.classId ? [record.classId] : null;
+    } else if (primaryRole === RoleType.TEACHER) {
+      const teacherClassIds = record.user.teacherProfile?.classes.map((c) => c.id) ?? [];
+      if (teacherClassIds.length > 0) {
+        classIds = teacherClassIds;
+      }
+    }
 
     const kioskContext: KioskContextData = {
-      tokenId: record.id,
-      schoolId: record.schoolId,
-      classId: record.classId,
+      codeId: record.id,
+      code: record.code,
+      ownerUserId: record.user.id,
+      ownerName: record.user.fullName,
+      ownerRole: primaryRole,
+      schoolId: school.id,
+      schoolName: school.name,
+      classIds,
     };
     request.kiosk = kioskContext;
 

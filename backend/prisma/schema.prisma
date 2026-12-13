@@ -55,6 +55,15 @@ enum ActiveStatus {
   ARCHIVED
 }
 
+enum SubscriptionPlan {
+  TRIAL_7_DAYS
+  MONTH_1
+  MONTH_3
+  MONTH_6
+  YEAR_1
+  UNLIMITED
+}
+
 // ==========================================
 // 1. AUTH & ROLES
 // ==========================================
@@ -78,8 +87,9 @@ model User {
   teacherProfile   Teacher?
   studentProfile   Student?
   parentProfile    Parent?
-  createdSessions  GameSession[]     @relation("TeacherSessions")
+  createdSessions  GameSession[]      @relation("TeacherSessions")
   auditLogs        AuditLog[]
+  accessCode       AccountAccessCode?
 
   @@index([status])
   @@map("users")
@@ -122,20 +132,24 @@ model School {
   address      String?        @db.Text
   phone        String?
   email        String?
-  stage        EducationStage @default(TK)
-  status       ActiveStatus   @default(ACTIVE)
-  createdAt    DateTime       @default(now()) @map("created_at")
-  updatedAt    DateTime       @updatedAt @map("updated_at")
-  deletedAt    DateTime?      @map("deleted_at")
+  stage                 EducationStage   @default(TK)
+  status                ActiveStatus     @default(ACTIVE)
+  subscriptionPlan      SubscriptionPlan @default(TRIAL_7_DAYS) @map("subscription_plan")
+  subscriptionStartsAt  DateTime         @default(now()) @map("subscription_starts_at")
+  subscriptionExpiresAt DateTime?        @map("subscription_expires_at")
+  createdAt             DateTime         @default(now()) @map("created_at")
+  updatedAt             DateTime         @updatedAt @map("updated_at")
+  deletedAt             DateTime?        @map("deleted_at")
 
   memberships      SchoolMembership[]
   schoolModules    SchoolModule[]
+  gameAccesses     SchoolGameAccess[]
   classes          Class[]
   subjects         Subject[]
   teachers         Teacher[]
   students         Student[]
   gameSessions     GameSession[]
-  kioskTokens      KioskAccessToken[]
+  accessCodes      AccountAccessCode[]
   auditLogs        AuditLog[]
   quizzes          Quiz[]
   assignments      Assignment[]
@@ -270,11 +284,11 @@ model Class {
   createdAt  DateTime     @default(now()) @map("created_at")
   updatedAt  DateTime     @updatedAt @map("updated_at")
 
-  school      School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  teacher     Teacher?           @relation("HomeroomTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
+  school      School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  teacher     Teacher?            @relation("HomeroomTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
   students    Student[]
   sessions    GameSession[]
-  kioskTokens KioskAccessToken[]
+  accessCodes AccountAccessCode[]
   assignments Assignment[]
 
   @@index([schoolId])
@@ -510,25 +524,37 @@ model StudentAccessCode {
   @@map("student_access_codes")
 }
 
-model KioskAccessToken {
-  id         String       @id @default(uuid())
-  schoolId   String       @map("school_id")
-  classId    String       @map("class_id")
-  label      String?
-  tokenHash  String       @unique @map("token_hash")
-  pinHash    String?      @map("pin_hash")
-  expiresAt  DateTime?    @map("expires_at")
-  revokedAt  DateTime?    @map("revoked_at")
-  lastUsedAt DateTime?    @map("last_used_at")
-  status     ActiveStatus @default(ACTIVE)
-  createdAt  DateTime     @default(now()) @map("created_at")
+model AccountAccessCode {
+  id        String   @id @default(uuid())
+  userId    String   @unique @map("user_id")
+  code      String   @unique @db.VarChar(6)
+  schoolId  String?  @map("school_id")
+  classId   String?  @map("class_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
-  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  class  Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  school School? @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  class  Class?  @relation(fields: [classId], references: [id], onDelete: SetNull)
 
   @@index([schoolId])
   @@index([classId])
-  @@map("kiosk_access_tokens")
+  @@map("account_access_codes")
+}
+
+model SchoolGameAccess {
+  id        String   @id @default(uuid())
+  schoolId  String   @map("school_id")
+  gameSlug  String   @map("game_slug")
+  isEnabled Boolean  @default(true) @map("is_enabled")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, gameSlug])
+  @@index([schoolId])
+  @@map("school_game_accesses")
 }
 
 model ParentLinkingCode {

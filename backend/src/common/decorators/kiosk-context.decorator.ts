@@ -1,9 +1,14 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 
 export interface KioskContextData {
-  tokenId: string;
+  codeId: string;
+  code: string;
+  ownerUserId: string;
+  ownerName: string;
+  ownerRole: string;
   schoolId: string;
-  classId: string;
+  schoolName: string;
+  classIds: string[] | null;
 }
 
 export const KioskContext = createParamDecorator(
