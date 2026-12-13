@@ -9,7 +9,8 @@ import { FramedActionButton, IconBubbleButton } from './UiIconButton';
 
 interface ResultsScreenProps {
   summary: GameResultSummary;
-  onReplay: () => void;
+  nextPlayersLabel?: string;
+  onNextTurn: () => void;
   onBackToMenu: () => void;
   onExitToGameCenter: () => void;
 }
@@ -34,7 +35,8 @@ function getMultiplayerWinner(players: ArenaStats[]): {
 
 export const ResultsScreen: React.FC<ResultsScreenProps> = ({
   summary,
-  onReplay,
+  nextPlayersLabel,
+  onNextTurn,
   onBackToMenu,
   onExitToGameCenter,
 }) => {
@@ -63,7 +65,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
   return (
     <div
       data-testid="results-screen"
-      className="relative w-full h-full flex flex-col items-center justify-between overflow-hidden bg-sky-950 text-white p-3 md:p-6 2xl:p-10 font-kid-body"
+      className="relative w-full h-[100dvh] flex flex-col items-center justify-between overflow-hidden bg-sky-950 text-white p-2 sm:p-3 md:p-4 2xl:p-8 font-kid-body"
     >
       <img
         src={NUMBER_RUSH_ASSETS.background}
@@ -85,39 +87,41 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
           icon="home"
           label="Kembali ke Game Center"
           testId="btn-exit-game-center"
+          sizeClass="h-[44px] w-[44px] sm:h-[52px] sm:w-[52px] lg:h-[60px] lg:w-[60px] 2xl:h-[90px] 2xl:w-[90px]"
           onClick={onExitToGameCenter}
         />
         <IconBubbleButton
           icon="previous"
           label="Kembali ke Menu Number Rush"
+          sizeClass="h-[44px] w-[44px] sm:h-[52px] sm:w-[52px] lg:h-[60px] lg:w-[60px] 2xl:h-[90px] 2xl:w-[90px]"
           onClick={onBackToMenu}
         />
       </div>
 
-      {/* Main Summary Card — Fits inside 1 screen without scroll on desktop & 4K IFP */}
+      {/* Main Summary Card — Fits inside 1 screen without scroll */}
       <div
         ref={cardRef}
-        className="relative z-20 w-full max-w-6xl 2xl:max-w-[2400px] flex-1 min-h-0 my-2 md:my-4 flex flex-col justify-between rounded-3xl bg-slate-900/85 backdrop-blur-md border-2 border-cyan-300/45 shadow-[0_24px_70px_rgba(0,12,32,0.75)] p-4 md:p-7 2xl:p-12 overflow-y-auto md:overflow-visible"
+        className="relative z-20 w-full max-w-5xl 2xl:max-w-[2400px] flex-1 min-h-0 my-1.5 md:my-2 flex flex-col justify-between rounded-3xl bg-slate-900/85 backdrop-blur-md border-2 border-cyan-300/45 shadow-[0_24px_70px_rgba(0,12,32,0.75)] p-3 sm:p-4 md:p-5 2xl:p-10 overflow-hidden"
       >
         {/* Header */}
         <div className="text-center shrink-0">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-xs md:text-sm 2xl:text-2xl font-black mb-2">
-            <Sparkles className="w-4 h-4 2xl:w-6 2xl:h-6" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[11px] sm:text-xs md:text-sm 2xl:text-2xl font-black mb-1">
+            <Sparkles className="w-3.5 h-3.5 2xl:w-6 2xl:h-6" />
             <span>
               Mode {mathModeLabel} • Durasi {summary.durationSeconds} Detik
             </span>
           </div>
 
-          <h2 className="font-kid-display text-2xl md:text-4xl 2xl:text-6xl font-bold text-white">
+          <h2 className="font-kid-display text-xl sm:text-2xl md:text-3xl 2xl:text-6xl font-bold text-white leading-tight">
             Permainan Selesai!
           </h2>
 
           {isMultiplayer && (
             <div
               data-testid="multiplayer-winner-banner"
-              className="mt-2.5 inline-flex items-center gap-3 px-6 py-2 rounded-2xl bg-gradient-to-r from-amber-300 via-yellow-300 to-orange-300 text-slate-950 font-black text-base md:text-2xl 2xl:text-4xl shadow-lg"
+              className="mt-1.5 inline-flex items-center gap-2 px-4 py-1 md:px-6 md:py-1.5 rounded-2xl bg-gradient-to-r from-amber-300 via-yellow-300 to-orange-300 text-slate-950 font-black text-sm md:text-xl 2xl:text-4xl shadow-lg"
             >
-              <Trophy className="w-6 h-6 md:w-8 md:h-8 2xl:w-11 2xl:h-11 shrink-0" />
+              <Trophy className="w-5 h-5 md:w-6 md:h-6 2xl:w-11 2xl:h-11 shrink-0" />
               <span>
                 {winnerInfo.isTie
                   ? 'Hasil Seri! Kedua Pemain Sama Kuat!'
@@ -129,10 +133,10 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
 
         {/* Player Cards */}
         <div
-          className={`grid gap-4 md:gap-6 2xl:gap-10 my-auto py-3 ${
+          className={`grid gap-3 md:gap-4 2xl:gap-10 my-auto py-1.5 ${
             isMultiplayer
               ? 'grid-cols-1 md:grid-cols-2'
-              : 'grid-cols-1 max-w-2xl 2xl:max-w-4xl mx-auto w-full'
+              : 'grid-cols-1 max-w-3xl 2xl:max-w-5xl mx-auto w-full'
           }`}
         >
           {summary.players.map((player, idx) => {
@@ -146,49 +150,53 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
               <div
                 key={player.playerId}
                 data-testid={`result-player-${idx}`}
-                className={`rounded-3xl p-4 md:p-6 2xl:p-10 border-2 ${
+                className={`rounded-2xl sm:rounded-3xl p-3 sm:p-4 md:p-5 2xl:p-10 border-2 ${
                   isWinner
                     ? 'bg-gradient-to-br from-amber-500/25 to-cyan-500/20 border-amber-300 shadow-[0_0_32px_rgba(252,211,77,0.3)]'
                     : 'bg-white/10 border-white/25'
                 }`}
               >
-                <div className="flex items-center justify-between gap-3 mb-3">
-                  <div>
-                    <span className="text-xs md:text-sm 2xl:text-xl font-extrabold uppercase tracking-wider text-cyan-200">
-                      {isMultiplayer ? `Pemain ${idx + 1}` : 'Peserta'}
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-baseline gap-2 min-w-0">
+                    <span className="text-[11px] md:text-xs 2xl:text-xl font-extrabold uppercase tracking-wider text-cyan-200 shrink-0">
+                      {isMultiplayer ? `Pemain ${idx + 1}` : 'Peserta'}:
                     </span>
-                    <h3 className="font-kid-display text-xl md:text-3xl 2xl:text-5xl font-bold text-white">
+                    <h3 className="font-kid-display text-lg sm:text-xl md:text-2xl 2xl:text-5xl font-bold text-white truncate">
                       {player.playerName}
                     </h3>
                   </div>
                   {isWinner ? (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-300 text-slate-950 text-xs md:text-sm 2xl:text-2xl font-black">
-                      <Award className="w-4 h-4 2xl:w-6 2xl:h-6" />
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-950 text-xs md:text-sm 2xl:text-2xl font-black shrink-0">
+                      <Award className="w-3.5 h-3.5 2xl:w-6 2xl:h-6" />
                       Juara
                     </span>
                   ) : isMultiplayer && winnerInfo.isTie ? (
-                    <span className="px-3 py-1 rounded-full bg-cyan-300 text-slate-950 text-xs md:text-sm 2xl:text-2xl font-black">
+                    <span className="px-2.5 py-0.5 rounded-full bg-cyan-300 text-slate-950 text-xs md:text-sm 2xl:text-2xl font-black shrink-0">
                       Seri
                     </span>
                   ) : null}
                 </div>
 
                 {/* Big Score */}
-                <div className="rounded-2xl bg-slate-950/60 border border-white/15 p-3 md:p-4 2xl:p-6 text-center mb-3 md:mb-4">
-                  <span className="block text-xs md:text-sm 2xl:text-xl font-bold text-cyan-200">
+                <div className="rounded-2xl bg-slate-950/60 border border-white/15 py-2 px-3 md:py-2.5 2xl:p-6 text-center mb-2.5">
+                  <span className="block text-[11px] md:text-xs 2xl:text-xl font-bold text-cyan-200">
                     Skor Akhir
                   </span>
-                  <span className="text-4xl md:text-6xl 2xl:text-8xl font-black text-amber-300 tabular-nums">
+                  <span className="text-3xl sm:text-4xl md:text-5xl 2xl:text-8xl font-black text-amber-300 tabular-nums leading-none">
                     {player.score}
                   </span>
                 </div>
 
                 {/* Stat Metrics Grid */}
-                <div className="grid grid-cols-2 gap-2.5 md:gap-3 text-sm md:text-base 2xl:text-2xl">
-                  <div className="rounded-2xl bg-emerald-500/20 border border-emerald-300/35 p-2.5 md:p-3 flex items-center gap-2.5">
-                    <CheckCircle2 className="w-5 h-5 md:w-6 md:h-6 2xl:w-8 2xl:h-8 text-emerald-300 shrink-0" />
-                    <div>
-                      <span className="block text-xs 2xl:text-lg text-emerald-100/80">
+                <div
+                  className={`grid gap-2 text-xs sm:text-sm md:text-base 2xl:text-2xl ${
+                    isMultiplayer ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'
+                  }`}
+                >
+                  <div className="rounded-xl bg-emerald-500/20 border border-emerald-300/35 p-2 md:p-2.5 flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 md:w-5 md:h-5 2xl:w-8 2xl:h-8 text-emerald-300 shrink-0" />
+                    <div className="min-w-0">
+                      <span className="block text-[10px] sm:text-xs 2xl:text-lg text-emerald-100/80 truncate">
                         Total Benar
                       </span>
                       <strong className="font-black text-white tabular-nums">
@@ -197,10 +205,10 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
                     </div>
                   </div>
 
-                  <div className="rounded-2xl bg-rose-500/20 border border-rose-300/35 p-2.5 md:p-3 flex items-center gap-2.5">
-                    <XCircle className="w-5 h-5 md:w-6 md:h-6 2xl:w-8 2xl:h-8 text-rose-300 shrink-0" />
-                    <div>
-                      <span className="block text-xs 2xl:text-lg text-rose-100/80">
+                  <div className="rounded-xl bg-rose-500/20 border border-rose-300/35 p-2 md:p-2.5 flex items-center gap-2">
+                    <XCircle className="w-4 h-4 md:w-5 md:h-5 2xl:w-8 2xl:h-8 text-rose-300 shrink-0" />
+                    <div className="min-w-0">
+                      <span className="block text-[10px] sm:text-xs 2xl:text-lg text-rose-100/80 truncate">
                         Total Miss
                       </span>
                       <strong className="font-black text-white tabular-nums">
@@ -209,17 +217,17 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
                     </div>
                   </div>
 
-                  <div className="rounded-2xl bg-sky-500/20 border border-sky-300/35 p-2.5 md:p-3">
-                    <span className="block text-xs 2xl:text-lg text-sky-100/80">
+                  <div className="rounded-xl bg-sky-500/20 border border-sky-300/35 p-2 md:p-2.5">
+                    <span className="block text-[10px] sm:text-xs 2xl:text-lg text-sky-100/80 truncate">
                       Wave Selesai
                     </span>
                     <strong className="font-black text-white tabular-nums">
-                      {player.completedWaves} / 3 (Wave {player.currentWave})
+                      {player.completedWaves}/3 (W{player.currentWave})
                     </strong>
                   </div>
 
-                  <div className="rounded-2xl bg-violet-500/20 border border-violet-300/35 p-2.5 md:p-3">
-                    <span className="block text-xs 2xl:text-lg text-violet-100/80">
+                  <div className="rounded-xl bg-violet-500/20 border border-violet-300/35 p-2 md:p-2.5">
+                    <span className="block text-[10px] sm:text-xs 2xl:text-lg text-violet-100/80 truncate">
                       Akurasi
                     </span>
                     <strong className="font-black text-white tabular-nums">
@@ -233,20 +241,27 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
         </div>
 
         {/* Bottom Actions using EduPlay frame assets */}
-        <div className="flex flex-wrap items-center justify-center gap-4 md:gap-7 pt-1 shrink-0">
-          <FramedActionButton
-            variant="play"
-            label="Main Lagi"
-            showPlayGlyph
-            testId="btn-replay"
-            onClick={onReplay}
-          />
-          <FramedActionButton
-            variant="next"
-            label="Menu Number Rush"
-            testId="btn-back-to-menu"
-            onClick={onBackToMenu}
-          />
+        <div className="flex flex-col items-center gap-1 pt-1 shrink-0">
+          {nextPlayersLabel && (
+            <p className="text-[11px] sm:text-xs 2xl:text-lg font-bold text-cyan-200">
+              Giliran berikutnya: <strong className="text-amber-300">{nextPlayersLabel}</strong>
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-3 md:gap-6">
+            <FramedActionButton
+              variant="play"
+              label="Anak Selanjutnya"
+              showPlayGlyph
+              testId="btn-replay"
+              onClick={onNextTurn}
+            />
+            <FramedActionButton
+              variant="next"
+              label="Menu Number Rush"
+              testId="btn-back-to-menu"
+              onClick={onBackToMenu}
+            />
+          </div>
         </div>
       </div>
     </div>

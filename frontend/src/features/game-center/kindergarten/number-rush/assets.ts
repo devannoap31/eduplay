@@ -1,8 +1,15 @@
-import { getAssetUrl, getGameAssetUrl } from '@/utils/asset.util';
+import {
+  getAssetUrl,
+  getBackgroundAssetUrl,
+  getGameAssetUrl,
+  getImageAssetUrl,
+} from '@/utils/asset.util';
 import type { BubbleColor } from './types';
 
 export const NUMBER_RUSH_ASSETS = {
   background: getGameAssetUrl('kindergarten', 'number-rush', 'bg_underwater_4k.webp'),
+  setupBackground: getBackgroundAssetUrl('games', 'bg-1.webp'),
+  titleFrame: getImageAssetUrl('decorations', 'frame-tittle.webp'),
   oceanSurface: getGameAssetUrl('kindergarten', 'number-rush', 'Cartoon_ocean_surface_layer.png'),
   ship: getGameAssetUrl('kindergarten', 'number-rush', 'ship.png'),
   shipCannon: getGameAssetUrl('kindergarten', 'number-rush', 'ship_cannon.png'),
@@ -35,7 +42,29 @@ export const EDUPLAY_UI_ICONS = {
   frameNext: getAssetUrl('icons/frame-next.svg'),
   framePlay: getAssetUrl('icons/frame-play.svg'),
   playGlyph: getAssetUrl('icons/play.svg'),
+  studentList: getAssetUrl('icons/daftar-murid.svg'),
+  textboxBlue: getAssetUrl('icons/textbox-blue.svg'),
+  textboxRed: getAssetUrl('icons/textbox-red.svg'),
 } as const;
+
+export const STUDENT_AVATARS = {
+  male: [getAssetUrl('characters/people/anak-rambut-pendek.svg')],
+  female: [
+    getAssetUrl('characters/people/anak-jilbab.svg'),
+    getAssetUrl('characters/people/anak-rambut-panjang.svg'),
+  ],
+} as const;
+
+export function getStudentAvatarUrl(studentId: string, gender?: 'L' | 'P'): string {
+  const pool: readonly string[] =
+    gender === 'L' ? STUDENT_AVATARS.male : STUDENT_AVATARS.female;
+  if (pool.length === 0) return '';
+  let hash = 0;
+  for (let i = 0; i < studentId.length; i += 1) {
+    hash = (hash * 31 + studentId.charCodeAt(i)) >>> 0;
+  }
+  return pool[hash % pool.length];
+}
 
 export const BUBBLE_COLORS: readonly BubbleColor[] = [
   'blue',
