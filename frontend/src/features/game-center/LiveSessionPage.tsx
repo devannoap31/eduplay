@@ -182,151 +182,177 @@ export const LiveSessionPage: React.FC<{ isHost?: boolean }> = ({ isHost = false
   const quizFinished = started && questions.length > 0 && questionIndex >= questions.length;
 
   return (
-    <div className="max-w-3xl mx-auto p-4 md:p-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 flex items-center gap-2">
-            <Radio className="w-6 h-6 text-indigo-600" />
-            <span>{isHost ? 'Host Live Session (Socket.IO)' : 'Live Multiplayer Lobby'}</span>
-          </h1>
-          <p className="text-sm text-slate-500">
-            Sesi real-time SD/SMP menggunakan WebSocket (`/game`).
-          </p>
+    <div className={isHost ? 'w-full' : 'min-h-screen bg-slate-50 px-3 py-4 sm:px-6 sm:py-6'}>
+      <div className="max-w-3xl mx-auto space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 flex items-center gap-2">
+              <Radio className="w-6 h-6 text-indigo-600 shrink-0" />
+              <span className="break-words">
+                {isHost ? 'Host Live Session (Socket.IO)' : 'Live Multiplayer Lobby'}
+              </span>
+            </h1>
+            <p className="text-sm text-slate-500">
+              Sesi real-time SD/SMP menggunakan WebSocket (`/game`).
+            </p>
+          </div>
+          <Badge variant={connected ? 'success' : 'warning'} className="shrink-0">
+            {connected ? 'WebSocket Terhubung' : 'Menghubungkan...'}
+          </Badge>
         </div>
-        <Badge variant={connected ? 'success' : 'warning'}>
-          {connected ? 'WebSocket Terhubung' : 'Menghubungkan...'}
-        </Badge>
-      </div>
 
-      <Card className="p-5 space-y-4">
-        <form onSubmit={handleJoin} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Input
-            required
-            placeholder="Kode Sesi / PIN"
-            value={sessionId}
-            onChange={(e) => setSessionId(e.target.value.toUpperCase())}
-            className="font-mono font-bold uppercase"
-          />
-          {!isHost && (
+        <Card className="p-4 sm:p-5 space-y-4">
+          <form
+            onSubmit={handleJoin}
+            className={`grid grid-cols-1 ${isHost ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3`}
+          >
             <Input
               required
-              placeholder="Nama Pemain"
-              value={playerName}
-              onChange={(e) => setPlayerName(e.target.value)}
+              placeholder="Kode Sesi / PIN"
+              value={sessionId}
+              onChange={(e) => setSessionId(e.target.value.toUpperCase())}
+              className="font-mono font-bold uppercase"
             />
-          )}
-          <Button type="submit" variant="primary" size="md" className="gap-1.5">
-            <Users className="w-4 h-4" />
-            <span>{joined ? 'Terhubung ke Lobby' : 'Gabung Lobby'}</span>
-          </Button>
-        </form>
-
-        {joined && isHost && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
-            <div className="space-y-1">
-              <p className="text-xs text-slate-600">
-                Link peserta: <span className="font-mono font-bold">/live/{sessionId}</span>
-              </p>
-              {quizzes.length > 0 && (
-                <select
-                  value={selectedQuizId}
-                  onChange={(e) => setSelectedQuizId(e.target.value)}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
-                >
-                  {quizzes.map((q) => (
-                    <option key={q.id} value={q.id}>
-                      Kuis: {q.title} ({q._count?.questions ?? 0} soal)
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-            <Button type="button" variant="kid" size="sm" onClick={handleStartSession} className="gap-1.5">
-              <Play className="w-4 h-4" />
-              <span>{started ? 'Sesi Berjalan' : 'Mulai Sesi'}</span>
+            {!isHost && (
+              <Input
+                required
+                placeholder="Nama Pemain"
+                value={playerName}
+                onChange={(e) => setPlayerName(e.target.value)}
+              />
+            )}
+            <Button type="submit" variant="primary" size="md" className="gap-1.5 w-full">
+              <Users className="w-4 h-4 shrink-0" />
+              <span>{joined ? 'Terhubung ke Lobby' : 'Gabung Lobby'}</span>
             </Button>
-          </div>
-        )}
+          </form>
 
-        {joined && !isHost && !started && (
-          <div className="pt-2 border-t border-slate-100">
-            <Badge variant="info">Menunggu Host Memulai Sesi...</Badge>
-          </div>
-        )}
-
-        {joined && !isHost && started && currentQuestion && (
-          <div className="pt-3 border-t border-slate-100 space-y-3">
-            <div className="flex items-center justify-between">
-              <Badge variant="success">
-                Soal {questionIndex + 1} / {questions.length}
-              </Badge>
-              {answerFeedback === 'correct' && (
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600">
-                  <CheckCircle2 className="w-4 h-4" /> Benar! +10 pts
-                </span>
-              )}
-              {answerFeedback === 'wrong' && (
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-600">
-                  <XCircle className="w-4 h-4" /> Kurang tepat
-                </span>
-              )}
+          {joined && isHost && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <p className="text-xs text-slate-600 break-all">
+                  Link peserta: <span className="font-mono font-bold">/live/{sessionId}</span>
+                </p>
+                {quizzes.length > 0 && (
+                  <select
+                    value={selectedQuizId}
+                    onChange={(e) => setSelectedQuizId(e.target.value)}
+                    className="w-full max-w-full min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+                  >
+                    {quizzes.map((q) => (
+                      <option key={q.id} value={q.id}>
+                        Kuis: {q.title} ({q._count?.questions ?? 0} soal)
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="kid"
+                size="sm"
+                onClick={handleStartSession}
+                className="gap-1.5 w-full sm:w-auto shrink-0 rounded-xl border-2 py-2.5"
+              >
+                <Play className="w-4 h-4 shrink-0" />
+                <span>{started ? 'Sesi Berjalan' : 'Mulai Sesi'}</span>
+              </Button>
             </div>
-            <p className="font-black text-slate-900 text-lg">{currentQuestion.prompt}</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {currentQuestion.options.map((opt, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  disabled={answerFeedback !== null}
-                  onClick={() => handleSelectOption(idx)}
-                  className="px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-500 hover:bg-indigo-50 text-left font-bold text-slate-800 transition-colors cursor-pointer"
+          )}
+
+          {joined && !isHost && !started && (
+            <div className="pt-2 border-t border-slate-100">
+              <Badge variant="info">Menunggu Host Memulai Sesi...</Badge>
+            </div>
+          )}
+
+          {joined && !isHost && started && currentQuestion && (
+            <div className="pt-3 border-t border-slate-100 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Badge variant="success">
+                  Soal {questionIndex + 1} / {questions.length}
+                </Badge>
+                {answerFeedback === 'correct' && (
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600">
+                    <CheckCircle2 className="w-4 h-4" /> Benar! +10 pts
+                  </span>
+                )}
+                {answerFeedback === 'wrong' && (
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-600">
+                    <XCircle className="w-4 h-4" /> Kurang tepat
+                  </span>
+                )}
+              </div>
+              <p className="font-black text-slate-900 text-base sm:text-lg break-words">
+                {currentQuestion.prompt}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {currentQuestion.options.map((opt, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    disabled={answerFeedback !== null}
+                    onClick={() => handleSelectOption(idx)}
+                    className="px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-500 hover:bg-indigo-50 text-left font-bold text-slate-800 transition-colors cursor-pointer break-words"
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {joined && !isHost && started && questions.length === 0 && (
+            <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-3">
+              <Badge variant="success">Permainan Dimulai! (Mode Bebas)</Badge>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                className="w-full sm:w-auto"
+                onClick={() => handleSendBonusPoint(10)}
+              >
+                Kirim Jawaban Benar (+10 pts)
+              </Button>
+            </div>
+          )}
+
+          {quizFinished && (
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 font-bold text-emerald-800 text-sm">
+              Semua soal selesai dijawab! Lihat peringkat akhir di leaderboard di bawah.
+            </div>
+          )}
+        </Card>
+
+        <Card className="p-4 sm:p-5 space-y-3">
+          <h2 className="font-bold text-slate-900 flex items-center gap-2">
+            <Trophy className="w-5 h-5 text-amber-500 shrink-0" />
+            <span>Leaderboard Real-Time ({leaderboard.length} peserta)</span>
+          </h2>
+          {leaderboard.length === 0 ? (
+            <p className="text-sm text-slate-500">Belum ada peserta di lobby.</p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {leaderboard.map((row, idx) => (
+                <div
+                  key={`${row.playerName}-${idx}`}
+                  className="py-2.5 flex items-center justify-between gap-2"
                 >
-                  {opt}
-                </button>
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <span className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 font-black text-xs flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <span className="font-bold text-slate-900 text-sm min-w-0 break-words">
+                      {row.playerName}
+                    </span>
+                  </div>
+                  <span className="font-black text-indigo-700 shrink-0">{row.score} pts</span>
+                </div>
               ))}
             </div>
-          </div>
-        )}
-
-        {joined && !isHost && started && questions.length === 0 && (
-          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-3">
-            <Badge variant="success">Permainan Dimulai! (Mode Bebas)</Badge>
-            <Button type="button" variant="primary" size="sm" onClick={() => handleSendBonusPoint(10)}>
-              Kirim Jawaban Benar (+10 pts)
-            </Button>
-          </div>
-        )}
-
-        {quizFinished && (
-          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 font-bold text-emerald-800 text-sm">
-            Semua soal selesai dijawab! Lihat peringkat akhir di leaderboard di bawah.
-          </div>
-        )}
-      </Card>
-
-      <Card className="p-5 space-y-3">
-        <h2 className="font-bold text-slate-900 flex items-center gap-2">
-          <Trophy className="w-5 h-5 text-amber-500" />
-          <span>Leaderboard Real-Time ({leaderboard.length} peserta)</span>
-        </h2>
-        {leaderboard.length === 0 ? (
-          <p className="text-sm text-slate-500">Belum ada peserta di lobby.</p>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {leaderboard.map((row, idx) => (
-              <div key={`${row.playerName}-${idx}`} className="py-2.5 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <span className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 font-black text-xs flex items-center justify-center">
-                    {idx + 1}
-                  </span>
-                  <span className="font-bold text-slate-900 text-sm">{row.playerName}</span>
-                </div>
-                <span className="font-black text-indigo-700">{row.score} pts</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+          )}
+        </Card>
+      </div>
     </div>
   );
 };

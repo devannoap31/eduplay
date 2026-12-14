@@ -84,22 +84,24 @@ export const TeachersSubjectsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-black text-slate-900">Guru &amp; Mata Pelajaran</h1>
+        <h1 className="text-xl sm:text-2xl font-black text-slate-900">
+          Guru &amp; Mata Pelajaran
+        </h1>
         <p className="text-sm text-slate-500">
           Kelola akun guru sekolah dan mata pelajaran dinamis.
         </p>
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-sm font-semibold text-rose-700">
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-sm font-semibold text-rose-700 break-words">
           {error}
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="p-5 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        <Card className="p-4 sm:p-5 space-y-4">
           <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <UserCheck className="w-5 h-5 text-indigo-600" />
+            <UserCheck className="w-5 h-5 text-indigo-600 shrink-0" />
             <span>Tambah Akun Guru</span>
           </h2>
           <form onSubmit={handleCreateTeacher} className="space-y-2.5">
@@ -124,28 +126,31 @@ export const TeachersSubjectsPage: React.FC = () => {
               value={teacherPassword}
               onChange={(e) => setTeacherPassword(e.target.value)}
             />
-            <Button type="submit" variant="primary" size="md" className="gap-1.5">
-              <Plus className="w-4 h-4" />
+            <Button type="submit" variant="primary" size="md" className="gap-1.5 w-full sm:w-auto">
+              <Plus className="w-4 h-4 shrink-0" />
               <span>Tambah Guru</span>
             </Button>
           </form>
 
           <div className="divide-y divide-slate-100 pt-2">
             {teachers.map((t) => (
-              <div key={t.id} className="py-2.5">
-                <p className="font-bold text-sm text-slate-900">{t.user.fullName}</p>
-                <p className="text-xs text-slate-500">{t.user.email}</p>
+              <div key={t.id} className="py-2.5 min-w-0">
+                <p className="font-bold text-sm text-slate-900 break-words">{t.user.fullName}</p>
+                <p className="text-xs text-slate-500 break-all">{t.user.email}</p>
               </div>
             ))}
           </div>
         </Card>
 
-        <Card className="p-5 space-y-4">
+        <Card className="p-4 sm:p-5 space-y-4">
           <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <BookMarked className="w-5 h-5 text-emerald-600" />
+            <BookMarked className="w-5 h-5 text-emerald-600 shrink-0" />
             <span>Mata Pelajaran Sekolah</span>
           </h2>
-          <form onSubmit={handleCreateSubject} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <form
+            onSubmit={handleCreateSubject}
+            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5"
+          >
             <Input
               required
               placeholder="Kode (mis. SENI-TK)"
@@ -158,15 +163,20 @@ export const TeachersSubjectsPage: React.FC = () => {
               value={subjectName}
               onChange={(e) => setSubjectName(e.target.value)}
             />
-            <Button type="submit" variant="primary" size="md" className="gap-1.5">
-              <Plus className="w-4 h-4" />
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              className="gap-1.5 w-full sm:col-span-2 xl:col-span-1"
+            >
+              <Plus className="w-4 h-4 shrink-0" />
               <span>Tambah</span>
             </Button>
           </form>
 
           <div className="flex flex-wrap gap-2 pt-2">
             {subjects.map((s) => (
-              <Badge key={s.id} variant="primary">
+              <Badge key={s.id} variant="primary" className="max-w-full break-words whitespace-normal text-left">
                 {s.name} ({s.code})
               </Badge>
             ))}

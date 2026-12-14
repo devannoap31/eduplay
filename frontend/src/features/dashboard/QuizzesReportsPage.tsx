@@ -111,48 +111,50 @@ export const QuizzesReportsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-black text-slate-900">Kuis, Observasi &amp; Laporan</h1>
+        <h1 className="text-xl sm:text-2xl font-black text-slate-900">
+          Kuis, Observasi &amp; Laporan
+        </h1>
         <p className="text-sm text-slate-500">
           Buat kuis cepat, catat observasi perkembangan anak TK, dan pantau ringkasan kelas.
         </p>
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-sm font-semibold text-rose-700">
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-sm font-semibold text-rose-700 break-words">
           {error}
         </div>
       )}
       {successMsg && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-semibold text-emerald-700">
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-semibold text-emerald-700 break-words">
           {successMsg}
         </div>
       )}
 
       {summary && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <Card className="p-4">
             <p className="text-xs font-bold text-slate-400 uppercase">Sesi Game</p>
-            <p className="text-2xl font-black text-slate-900">{summary.totalGameSessions}</p>
+            <p className="text-2xl font-black text-slate-900 mt-1">{summary.totalGameSessions}</p>
           </Card>
           <Card className="p-4">
             <p className="text-xs font-bold text-slate-400 uppercase">Rata-rata Skor Game</p>
-            <p className="text-2xl font-black text-indigo-600">{summary.averageGameScore}</p>
+            <p className="text-2xl font-black text-indigo-600 mt-1">{summary.averageGameScore}</p>
           </Card>
           <Card className="p-4">
             <p className="text-xs font-bold text-slate-400 uppercase">Total Kuis</p>
-            <p className="text-2xl font-black text-slate-900">{summary.totalQuizzes}</p>
+            <p className="text-2xl font-black text-slate-900 mt-1">{summary.totalQuizzes}</p>
           </Card>
           <Card className="p-4">
             <p className="text-xs font-bold text-slate-400 uppercase">Rata-rata Nilai Kuis</p>
-            <p className="text-2xl font-black text-emerald-600">{summary.averageQuizScore}</p>
+            <p className="text-2xl font-black text-emerald-600 mt-1">{summary.averageQuizScore}</p>
           </Card>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="p-5 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        <Card className="p-4 sm:p-5 space-y-4">
           <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <ClipboardList className="w-5 h-5 text-indigo-600" />
+            <ClipboardList className="w-5 h-5 text-indigo-600 shrink-0" />
             <span>Buat Kuis Cepat</span>
           </h2>
           <form onSubmit={handleCreateQuiz} className="space-y-2.5">
@@ -168,7 +170,7 @@ export const QuizzesReportsPage: React.FC = () => {
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
             />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <Input
                 required
                 placeholder="Pilihan A"
@@ -185,28 +187,28 @@ export const QuizzesReportsPage: React.FC = () => {
             <select
               value={correctIdx}
               onChange={(e) => setCorrectIdx(Number(e.target.value))}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
+              className="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
             >
               <option value={0}>Jawaban Benar: Pilihan A</option>
               <option value={1}>Jawaban Benar: Pilihan B</option>
             </select>
-            <Button type="submit" variant="primary" size="md" className="gap-1.5">
-              <Plus className="w-4 h-4" />
+            <Button type="submit" variant="primary" size="md" className="gap-1.5 w-full sm:w-auto">
+              <Plus className="w-4 h-4 shrink-0" />
               <span>Simpan Kuis</span>
             </Button>
           </form>
         </Card>
 
-        <Card className="p-5 space-y-4">
+        <Card className="p-4 sm:p-5 space-y-4">
           <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <MessageSquarePlus className="w-5 h-5 text-emerald-600" />
+            <MessageSquarePlus className="w-5 h-5 text-emerald-600 shrink-0" />
             <span>Catatan Observasi Guru (TK)</span>
           </h2>
           <form onSubmit={handleCreateObservation} className="space-y-2.5">
             <select
               value={obsStudentId}
               onChange={(e) => setObsStudentId(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
+              className="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
               required
             >
               {students.map((s) => (
@@ -221,24 +223,27 @@ export const QuizzesReportsPage: React.FC = () => {
               value={obsNote}
               onChange={(e) => setObsNote(e.target.value)}
             />
-            <Button type="submit" variant="primary" size="md" className="gap-1.5">
-              <Plus className="w-4 h-4" />
+            <Button type="submit" variant="primary" size="md" className="gap-1.5 w-full sm:w-auto">
+              <Plus className="w-4 h-4 shrink-0" />
               <span>Simpan Catatan</span>
             </Button>
           </form>
         </Card>
       </div>
 
-      <Card className="p-5">
+      <Card className="p-4 sm:p-5">
         <h2 className="font-bold text-slate-900 mb-3 flex items-center gap-2">
-          <BarChart3 className="w-5 h-5 text-indigo-600" />
+          <BarChart3 className="w-5 h-5 text-indigo-600 shrink-0" />
           <span>Daftar Kuis Aktif ({quizzes.length})</span>
         </h2>
         <div className="divide-y divide-slate-100">
           {quizzes.map((q) => (
-            <div key={q.id} className="py-2.5 flex items-center justify-between">
-              <span className="font-bold text-sm text-slate-900">{q.title}</span>
-              <Badge variant="primary">
+            <div
+              key={q.id}
+              className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+            >
+              <span className="font-bold text-sm text-slate-900 min-w-0 break-words">{q.title}</span>
+              <Badge variant="primary" className="shrink-0 w-fit">
                 {q._count?.questions ?? 0} soal &bull; {q._count?.attempts ?? 0} dikerjakan
               </Badge>
             </div>

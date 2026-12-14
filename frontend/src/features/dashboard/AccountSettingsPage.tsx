@@ -148,31 +148,33 @@ export const AccountSettingsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-black text-slate-900">Kode Unik & Pengaturan Akun</h1>
+        <h1 className="text-xl sm:text-2xl font-black text-slate-900">
+          Kode Unik &amp; Pengaturan Akun
+        </h1>
         <p className="text-sm text-slate-500 font-medium">
           Kelola kode unik 6 digit untuk akses Game Center IFP serta ubah nama, email, dan password Anda.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
         {/* Card 1: Kode Unik Game Center */}
-        <Card className="p-6 space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-sky-100 text-sky-700">
+        <Card className="p-4 sm:p-6 space-y-4">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-sky-100 text-sky-700 shrink-0">
               <KeyRound className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="font-bold text-slate-900">Kode Unik Game Center (6 Digit)</h2>
               <p className="text-xs text-slate-500">
-                1 akun hanya memiliki 1 kode aktif (huruf & angka, tidak membedakan huruf besar/kecil).
+                1 akun hanya memiliki 1 kode aktif (huruf &amp; angka, tidak membedakan huruf besar/kecil).
               </p>
             </div>
           </div>
 
           {currentCode && (
-            <div className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 flex items-center justify-between">
+            <div className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-sky-800 uppercase">Kode Aktif Saat Ini</span>
-              <span className="font-mono text-xl font-black tracking-[0.25em] text-sky-900">
+              <span className="font-mono text-lg sm:text-xl font-black tracking-[0.18em] sm:tracking-[0.25em] text-sky-900 break-all">
                 {currentCode}
               </span>
             </div>
@@ -207,7 +209,7 @@ export const AccountSettingsPage: React.FC = () => {
                       setSelectedClassId('');
                     }}
                     required
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
+                    className="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
                   >
                     <option value="">-- Pilih Sekolah --</option>
                     {schools.map((s) => (
@@ -225,7 +227,7 @@ export const AccountSettingsPage: React.FC = () => {
                   <select
                     value={selectedClassId}
                     onChange={(e) => setSelectedClassId(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
+                    className="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
                   >
                     <option value="">Semua Kelas di Sekolah Ini</option>
                     {(selectedSchool?.classes ?? []).map((cls) => (
@@ -239,7 +241,7 @@ export const AccountSettingsPage: React.FC = () => {
             )}
 
             {codeError && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 break-words">
                 {codeError}
               </div>
             )}
@@ -247,24 +249,30 @@ export const AccountSettingsPage: React.FC = () => {
             {codeSuccess && (
               <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-700 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>{codeSuccess}</span>
+                <span className="min-w-0 break-words">{codeSuccess}</span>
               </div>
             )}
 
-            <Button type="submit" variant="primary" size="md" disabled={codeSaving || codeLoading}>
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              disabled={codeSaving || codeLoading}
+              className="w-full sm:w-auto"
+            >
               {codeSaving ? 'Menyimpan...' : 'Simpan Kode Unik'}
             </Button>
           </form>
         </Card>
 
         {/* Card 2: Ubah Nama, Email & Password */}
-        <Card className="p-6 space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-indigo-100 text-indigo-700">
+        <Card className="p-4 sm:p-6 space-y-4">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-indigo-100 text-indigo-700 shrink-0">
               <UserCog className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="font-bold text-slate-900">Ubah Nama, Email & Password</h2>
+            <div className="min-w-0">
+              <h2 className="font-bold text-slate-900">Ubah Nama, Email &amp; Password</h2>
               <p className="text-xs text-slate-500">
                 Kosongkan kolom password baru jika hanya ingin mengubah nama atau email.
               </p>
@@ -295,7 +303,7 @@ export const AccountSettingsPage: React.FC = () => {
 
             <div className="pt-2 border-t border-slate-100 space-y-3">
               <p className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5" />
+                <Lock className="w-3.5 h-3.5 shrink-0" />
                 <span>Ganti Password (Opsional)</span>
               </p>
               <Input
@@ -314,7 +322,7 @@ export const AccountSettingsPage: React.FC = () => {
             </div>
 
             {profileError && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 break-words">
                 {profileError}
               </div>
             )}
@@ -322,11 +330,17 @@ export const AccountSettingsPage: React.FC = () => {
             {profileSuccess && (
               <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-700 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>{profileSuccess}</span>
+                <span className="min-w-0 break-words">{profileSuccess}</span>
               </div>
             )}
 
-            <Button type="submit" variant="primary" size="md" disabled={profileSaving}>
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              disabled={profileSaving}
+              className="w-full sm:w-auto"
+            >
               {profileSaving ? 'Menyimpan...' : 'Simpan Perubahan Akun'}
             </Button>
           </form>

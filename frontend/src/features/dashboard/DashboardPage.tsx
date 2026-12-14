@@ -66,35 +66,43 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+      <div className="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 mb-1">
-            <h1 className="text-2xl font-black text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 break-words">
               Selamat Datang, {user?.fullName || 'Pengguna'}
             </h1>
             {user?.roles.map((role) => (
-              <Badge key={role} variant="primary">
+              <Badge key={role} variant="primary" className="shrink-0">
                 {role}
               </Badge>
             ))}
           </div>
-          <p className="text-sm text-slate-500 font-medium">
+          <p className="text-xs sm:text-sm text-slate-500 font-medium">
             TIRTANUSA Portal &bull; Manajemen Sekolah, Kelas, Siswa, dan Kode Unik Game Center
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col sm:flex-row flex-wrap gap-2.5 w-full lg:w-auto shrink-0">
           {!subscription?.isGracePeriod && (
-            <Link to="/dashboard/account">
-              <Button variant="primary" size="md" className="gap-2">
-                <KeyRound className="w-4 h-4" />
-                <span>Kode Unik & Profil</span>
+            <Link to="/dashboard/account" className="w-full sm:w-auto">
+              <Button
+                variant="primary"
+                size="md"
+                className="gap-2 w-full sm:w-auto min-h-[44px] px-5 rounded-xl"
+              >
+                <KeyRound className="w-4 h-4 shrink-0" />
+                <span>Kode Unik &amp; Profil</span>
               </Button>
             </Link>
           )}
-          <Link to="/game-center">
-            <Button variant="kid" size="md" className="gap-2">
-              <Gamepad2 className="w-5 h-5" />
+          <Link to="/game-center" className="w-full sm:w-auto">
+            <Button
+              variant="kid"
+              size="md"
+              className="gap-2 w-full sm:w-auto min-h-[44px] px-5 py-2 text-sm rounded-xl border-2"
+            >
+              <Gamepad2 className="w-4 h-4 shrink-0" />
               <span>Buka Game Center</span>
             </Button>
           </Link>
@@ -102,16 +110,16 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {!isRoot && subscription && (
-        <Card className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-4 border-l-sky-500">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-sky-100 text-sky-700">
+        <Card className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-4 border-l-sky-500">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="p-2.5 rounded-xl bg-sky-100 text-sky-700 shrink-0">
               <CalendarClock className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="font-bold text-slate-900">
+            <div className="min-w-0">
+              <h2 className="font-bold text-slate-900 break-words">
                 Masa Aktif {user?.schoolContext?.schoolName ?? 'Sekolah'}
               </h2>
-              <p className="text-xs text-slate-600 font-medium">
+              <p className="text-xs text-slate-600 font-medium break-words">
                 {subscription.status === 'UNLIMITED' &&
                   'Aktif Selamanya (Mitra Resmi TIRTANUSA)'}
                 {subscription.status === 'ACTIVE' &&
@@ -131,6 +139,7 @@ export const DashboardPage: React.FC = () => {
                 ? 'success'
                 : 'warning'
             }
+            className="shrink-0 self-start sm:self-center"
           >
             {subscription.status === 'UNLIMITED'
               ? 'Selamanya'
@@ -197,33 +206,39 @@ export const DashboardPage: React.FC = () => {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="p-6 space-y-3">
-          <h3 className="font-black text-slate-900">Kelola Siswa &amp; Kode Akses</h3>
-          <p className="text-sm text-slate-600">
-            Tambahkan profil siswa TK tanpa akun login, terbitkan kode penghubung wali murid, atau
-            buat kode Quick Access untuk siswa SD/SMP.
-          </p>
-          <Link to="/dashboard/classes">
-            <Button variant="outline" size="sm">
-              Buka Kelas &amp; Siswa
-            </Button>
-          </Link>
-        </Card>
+      {!subscription?.isGracePeriod && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Card className="p-5 sm:p-6 flex flex-col justify-between gap-3">
+            <div className="space-y-2">
+              <h3 className="font-black text-slate-900">Kelola Siswa &amp; Kode Akses</h3>
+              <p className="text-sm text-slate-600">
+                Tambahkan profil siswa TK tanpa akun login, terbitkan kode penghubung wali murid,
+                atau buat kode Quick Access untuk siswa SD/SMP.
+              </p>
+            </div>
+            <Link to="/dashboard/classes" className="w-full sm:w-auto self-start">
+              <Button variant="outline" size="sm" className="w-full sm:w-auto">
+                Buka Kelas &amp; Siswa
+              </Button>
+            </Link>
+          </Card>
 
-        <Card className="p-6 space-y-3">
-          <h3 className="font-black text-slate-900">Siapkan Perangkat IFP TK</h3>
-          <p className="text-sm text-slate-600">
-            Buat token kiosk per kelas TK agar papan IFP langsung memuat nama anak asli dan
-            menyimpan hasil permainan ke database.
-          </p>
-          <Link to="/dashboard/kiosk">
-            <Button variant="outline" size="sm">
-              Kelola Token Kiosk
-            </Button>
-          </Link>
-        </Card>
-      </div>
+          <Card className="p-5 sm:p-6 flex flex-col justify-between gap-3">
+            <div className="space-y-2">
+              <h3 className="font-black text-slate-900">Siapkan Perangkat IFP TK</h3>
+              <p className="text-sm text-slate-600">
+                Kelola kode unik 6 digit agar papan IFP langsung memuat nama anak asli dan
+                menyimpan hasil permainan ke database.
+              </p>
+            </div>
+            <Link to="/dashboard/account" className="w-full sm:w-auto self-start">
+              <Button variant="outline" size="sm" className="w-full sm:w-auto">
+                Kelola Kode Unik IFP
+              </Button>
+            </Link>
+          </Card>
+        </div>
+      )}
     </div>
   );
 };

@@ -94,28 +94,28 @@ export const MaterialsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-black text-slate-900">Materi Pembelajaran</h1>
+        <h1 className="text-xl sm:text-2xl font-black text-slate-900">Materi Pembelajaran</h1>
         <p className="text-sm text-slate-500">
           Kelola materi Matematika, Bahasa Inggris, IPAS, dan mata pelajaran lainnya.
         </p>
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-sm font-semibold text-rose-700">
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-sm font-semibold text-rose-700 break-words">
           {error}
         </div>
       )}
 
-      <Card className="p-5 space-y-4">
+      <Card className="p-4 sm:p-5 space-y-4">
         <h2 className="font-bold text-slate-900 flex items-center gap-2">
-          <BookOpen className="w-5 h-5 text-indigo-600" />
+          <BookOpen className="w-5 h-5 text-indigo-600 shrink-0" />
           <span>Tambah Materi Baru</span>
         </h2>
         <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <select
             value={subjectId}
             onChange={(e) => setSubjectId(e.target.value)}
-            className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
+            className="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
             required
           >
             {subjects.map((s) => (
@@ -140,36 +140,54 @@ export const MaterialsPage: React.FC = () => {
             value={contentUrl}
             onChange={(e) => setContentUrl(e.target.value)}
           />
-          <label className="md:col-span-2 flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/50 text-xs font-bold text-indigo-700 cursor-pointer hover:bg-indigo-50">
-            <Upload className="w-4 h-4" />
-            <span>{uploading ? 'Mengunggah file...' : 'Atau unggah file media (Gambar / Audio / Video / PDF maks. 10MB)'}</span>
+          <label className="md:col-span-2 flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/50 text-xs font-bold text-indigo-700 cursor-pointer hover:bg-indigo-50">
+            <Upload className="w-4 h-4 shrink-0" />
+            <span className="min-w-0 break-words">
+              {uploading
+                ? 'Mengunggah file...'
+                : 'Atau unggah file media (Gambar / Audio / Video / PDF maks. 10MB)'}
+            </span>
             <input type="file" className="hidden" onChange={handleFileUpload} disabled={uploading} />
           </label>
           <div className="md:col-span-2">
-            <Button type="submit" variant="primary" size="md" className="gap-1.5">
-              <Plus className="w-4 h-4" />
+            <Button type="submit" variant="primary" size="md" className="gap-1.5 w-full sm:w-auto">
+              <Plus className="w-4 h-4 shrink-0" />
               <span>Publikasikan Materi</span>
             </Button>
           </div>
         </form>
       </Card>
 
-      <Card className="p-5">
+      <Card className="p-4 sm:p-5">
         <h2 className="font-bold text-slate-900 mb-4">Daftar Materi ({materials.length})</h2>
         {materials.length === 0 ? (
           <p className="text-sm text-slate-500">Belum ada materi tersimpan.</p>
         ) : (
           <div className="divide-y divide-slate-100">
             {materials.map((m) => (
-              <div key={m.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-slate-900">{m.title}</span>
-                    {m.subject && <Badge variant="primary">{m.subject.name}</Badge>}
+              <div
+                key={m.id}
+                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-slate-900 break-words">{m.title}</span>
+                    {m.subject && (
+                      <Badge variant="primary" className="shrink-0">
+                        {m.subject.name}
+                      </Badge>
+                    )}
                   </div>
-                  {m.description && <p className="text-xs text-slate-500 mt-0.5">{m.description}</p>}
+                  {m.description && (
+                    <p className="text-xs text-slate-500 mt-0.5 break-words">{m.description}</p>
+                  )}
                 </div>
-                <Badge variant={m.status === 'ACTIVE' ? 'success' : 'warning'}>{m.status}</Badge>
+                <Badge
+                  variant={m.status === 'ACTIVE' ? 'success' : 'warning'}
+                  className="self-start sm:self-center shrink-0"
+                >
+                  {m.status}
+                </Badge>
               </div>
             ))}
           </div>

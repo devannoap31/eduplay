@@ -187,27 +187,29 @@ export const SchoolsModulesPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-black text-slate-900">Sekolah &amp; Aktivasi Modul (Root)</h1>
+        <h1 className="text-xl sm:text-2xl font-black text-slate-900">
+          Sekolah &amp; Aktivasi Modul (Root)
+        </h1>
         <p className="text-sm text-slate-500">
           Daftarkan sekolah (TK/SD/SMP), buatkan akun Admin Sekolah, dan nyalakan/matikan modul.
         </p>
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-sm font-semibold text-rose-700">
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-sm font-semibold text-rose-700 break-words">
           {error}
         </div>
       )}
       {successMsg && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-semibold text-emerald-700">
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-semibold text-emerald-700 break-words">
           {successMsg}
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="p-5 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        <Card className="p-4 sm:p-5 space-y-4">
           <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <School className="w-5 h-5 text-indigo-600" />
+            <School className="w-5 h-5 text-indigo-600 shrink-0" />
             <span>Tambah Sekolah Baru</span>
           </h2>
           <form onSubmit={handleCreateSchool} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -226,7 +228,7 @@ export const SchoolsModulesPage: React.FC = () => {
             <select
               value={stage}
               onChange={(e) => setStage(e.target.value as 'TK' | 'SD' | 'SMP')}
-              className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
+              className="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
             >
               <option value="TK">Jenjang: TK</option>
               <option value="SD">Jenjang: SD</option>
@@ -235,7 +237,7 @@ export const SchoolsModulesPage: React.FC = () => {
             <select
               value={subscriptionPlan}
               onChange={(e) => setSubscriptionPlan(e.target.value as SubscriptionPlanType)}
-              className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
+              className="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
             >
               {SUBSCRIPTION_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -243,23 +245,23 @@ export const SchoolsModulesPage: React.FC = () => {
                 </option>
               ))}
             </select>
-            <Button type="submit" variant="primary" size="md" className="gap-1.5 sm:col-span-2">
-              <Plus className="w-4 h-4" />
+            <Button type="submit" variant="primary" size="md" className="gap-1.5 w-full sm:col-span-2">
+              <Plus className="w-4 h-4 shrink-0" />
               <span>Daftarkan Sekolah</span>
             </Button>
           </form>
         </Card>
 
-        <Card className="p-5 space-y-4">
+        <Card className="p-4 sm:p-5 space-y-4">
           <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <UserPlus className="w-5 h-5 text-emerald-600" />
+            <UserPlus className="w-5 h-5 text-emerald-600 shrink-0" />
             <span>Buat Akun Admin Sekolah</span>
           </h2>
           <form onSubmit={handleCreateAdmin} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <select
               value={adminSchoolId}
               onChange={(e) => setAdminSchoolId(e.target.value)}
-              className="sm:col-span-2 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
+              className="w-full min-w-0 sm:col-span-2 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
               required
             >
               {schools.map((s) => (
@@ -281,16 +283,18 @@ export const SchoolsModulesPage: React.FC = () => {
               value={adminEmail}
               onChange={(e) => setAdminEmail(e.target.value)}
             />
-            <Input
-              type="password"
-              required
-              minLength={6}
-              placeholder="Password (min. 6 karakter)"
-              value={adminPassword}
-              onChange={(e) => setAdminPassword(e.target.value)}
-            />
-            <Button type="submit" variant="primary" size="md" className="gap-1.5">
-              <Plus className="w-4 h-4" />
+            <div className="sm:col-span-2">
+              <Input
+                type="password"
+                required
+                minLength={6}
+                placeholder="Password (min. 6 karakter)"
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+              />
+            </div>
+            <Button type="submit" variant="primary" size="md" className="gap-1.5 w-full sm:col-span-2">
+              <Plus className="w-4 h-4 shrink-0" />
               <span>Buat Akun Admin</span>
             </Button>
           </form>
@@ -301,18 +305,18 @@ export const SchoolsModulesPage: React.FC = () => {
         {schools.map((school) => {
           const sub = school.subscription;
           return (
-            <Card key={school.id} className="p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-black text-slate-900">{school.name}</h3>
-                  <p className="text-xs text-slate-500">
+            <Card key={school.id} className="p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="font-black text-slate-900 break-words">{school.name}</h3>
+                  <p className="text-xs text-slate-500 break-words">
                     Kode: {school.code} &bull; Jenjang: {school.stage}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-                    <CalendarClock className="w-4 h-4 text-indigo-600" />
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full md:w-auto shrink-0">
+                  <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto text-xs font-bold text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2">
+                    <CalendarClock className="w-4 h-4 text-indigo-600 shrink-0" />
                     <select
                       value={school.subscriptionPlan}
                       onChange={(e) =>
@@ -322,7 +326,7 @@ export const SchoolsModulesPage: React.FC = () => {
                         )
                       }
                       aria-label={`Masa aktif ${school.name}`}
-                      className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
+                      className="w-full sm:w-auto min-w-0 bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
                     >
                       {SUBSCRIPTION_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -338,6 +342,7 @@ export const SchoolsModulesPage: React.FC = () => {
                           ? 'success'
                           : 'warning'
                       }
+                      className="shrink-0 self-start sm:self-center"
                     >
                       {sub.status === 'UNLIMITED'
                         ? 'Selamanya'
@@ -362,7 +367,7 @@ export const SchoolsModulesPage: React.FC = () => {
                       type="button"
                       onClick={() => handleToggleModule(school.id, mod)}
                       title={`Kode modul: ${mod.moduleCode}`}
-                      className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors text-left cursor-pointer ${
                         mod.isEnabled
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
                           : 'bg-slate-100 text-slate-500 border-slate-200'
@@ -376,7 +381,7 @@ export const SchoolsModulesPage: React.FC = () => {
 
               <div className="space-y-1.5 pt-2 border-t border-slate-100">
                 <p className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                  <Gamepad2 className="w-3.5 h-3.5 text-sky-600" />
+                  <Gamepad2 className="w-3.5 h-3.5 text-sky-600 shrink-0" />
                   <span>Akses Game Center (7 Game)</span>
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -388,7 +393,7 @@ export const SchoolsModulesPage: React.FC = () => {
                         key={g.slug}
                         type="button"
                         onClick={() => handleToggleGame(school.id, g.slug, isEnabled)}
-                        className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors text-left cursor-pointer ${
                           isEnabled
                             ? 'bg-sky-50 text-sky-700 border-sky-300'
                             : 'bg-rose-50 text-rose-600 border-rose-200'

@@ -9,6 +9,7 @@ import {
   Mail,
   School,
 } from 'lucide-react';
+import { getAssetUrl } from '@/utils/asset.util';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { useAuthStore, type UserRole } from './auth.store';
@@ -51,28 +52,38 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const logoUrl = getAssetUrl('branding/logo/eduplay-logo.svg');
+
   return (
-    <div className="min-h-[80vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full bg-white p-8 rounded-3xl shadow-xl border border-slate-100">
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 bg-indigo-600 text-white rounded-2xl mb-3">
-            <GraduationCap className="w-8 h-8" />
-          </div>
-          <h2 className="text-2xl font-black text-slate-900">Masuk ke TIRTANUSA</h2>
-          <p className="text-sm text-slate-500 mt-1">
+    <div className="min-h-[80vh] flex items-center justify-center py-6 sm:py-12 px-3 sm:px-6 lg:px-8">
+      <div className="max-w-md w-full bg-white p-5 sm:p-8 rounded-3xl shadow-xl border border-slate-100">
+        <div className="text-center mb-5 sm:mb-6">
+          {logoUrl ? (
+            <img
+              src={logoUrl}
+              alt="TIRTANUSA Logo"
+              className="w-14 h-14 mx-auto rounded-2xl object-contain mb-3"
+            />
+          ) : (
+            <div className="inline-flex items-center justify-center w-14 h-14 bg-indigo-600 text-white rounded-2xl mb-3">
+              <GraduationCap className="w-8 h-8" />
+            </div>
+          )}
+          <h2 className="text-xl sm:text-2xl font-black text-slate-900">Masuk ke TIRTANUSA</h2>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
             Portal Guru, Wali Murid, Administrator, dan Quick Access Siswa
           </p>
         </div>
 
         {/* Tab Switcher */}
-        <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl mb-5">
+        <div className="grid grid-cols-2 gap-1.5 sm:gap-2 p-1 bg-slate-100 rounded-xl mb-5">
           <button
             type="button"
             onClick={() => {
               clearError();
               setTab('staff');
             }}
-            className={`py-2 px-3 rounded-lg text-xs font-bold transition-colors ${
+            className={`py-2 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-bold leading-snug transition-colors cursor-pointer ${
               tab === 'staff'
                 ? 'bg-white text-indigo-700 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -86,7 +97,7 @@ export const LoginPage: React.FC = () => {
               clearError();
               setTab('student');
             }}
-            className={`py-2 px-3 rounded-lg text-xs font-bold transition-colors ${
+            className={`py-2 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-bold leading-snug transition-colors cursor-pointer ${
               tab === 'student'
                 ? 'bg-white text-indigo-700 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -97,9 +108,9 @@ export const LoginPage: React.FC = () => {
         </div>
 
         {/* Notice for TK Students */}
-        <div className="mb-5 p-3.5 bg-amber-50 border border-amber-200 rounded-2xl flex items-start gap-2.5">
-          <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
-          <p className="text-xs text-amber-800 leading-relaxed font-medium">
+        <div className="mb-5 p-3 sm:p-3.5 bg-amber-50 border border-amber-200 rounded-2xl flex items-start gap-2.5">
+          <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+          <p className="text-xs text-amber-800 leading-relaxed font-medium min-w-0 break-words">
             <strong>Siswa TK tidak perlu login di sini!</strong> Anak dapat langsung bermain di{' '}
             <Link to="/game-center" className="underline font-bold text-amber-900">
               Game Center TK
@@ -109,7 +120,7 @@ export const LoginPage: React.FC = () => {
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+          <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 break-words">
             {error}
           </div>
         )}
@@ -121,7 +132,7 @@ export const LoginPage: React.FC = () => {
                 Email atau Username
               </label>
               <div className="relative">
-                <Mail className="w-5 h-5 text-slate-400 absolute left-3 top-3" />
+                <Mail className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
                   type="text"
                   required
@@ -138,7 +149,7 @@ export const LoginPage: React.FC = () => {
                 Kata Sandi
               </label>
               <div className="relative">
-                <Lock className="w-5 h-5 text-slate-400 absolute left-3 top-3" />
+                <Lock className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
                   type="password"
                   required
@@ -168,7 +179,7 @@ export const LoginPage: React.FC = () => {
                 Kode Sekolah
               </label>
               <div className="relative">
-                <School className="w-5 h-5 text-slate-400 absolute left-3 top-3" />
+                <School className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
                   type="text"
                   required
@@ -185,7 +196,7 @@ export const LoginPage: React.FC = () => {
                 Kode Akses Siswa
               </label>
               <div className="relative">
-                <KeyRound className="w-5 h-5 text-slate-400 absolute left-3 top-3" />
+                <KeyRound className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
                   type="text"
                   required
