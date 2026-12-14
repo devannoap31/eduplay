@@ -52,6 +52,8 @@ class GameLoadErrorBoundary extends Component<
   }
 }
 
+const REQUIRE_GAME_ACCESS_CODE = false;
+
 export const GameRunner: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
 
@@ -63,7 +65,7 @@ export const GameRunner: React.FC = () => {
   const storedCode = getStoredGameCode();
   const storedContext = getStoredGameAccessContext();
 
-  if (!storedCode || !storedContext) {
+  if (REQUIRE_GAME_ACCESS_CODE && (!storedCode || !storedContext)) {
     return <Navigate to="/game-center" replace />;
   }
 
@@ -78,7 +80,7 @@ export const GameRunner: React.FC = () => {
     );
   }
 
-  if (storedContext.disabledGameSlugs.includes(slug)) {
+  if (REQUIRE_GAME_ACCESS_CODE && storedContext?.disabledGameSlugs.includes(slug)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-sky-50 p-6">
         <div className="max-w-md w-full text-center p-8 bg-white rounded-3xl border-4 border-slate-300 shadow-lg">

@@ -87,6 +87,8 @@ const KID_FRIENDLY_SUMMARIES: Record<string, string> = {
   'monster-tavern': 'Layani kedai tepi pantai ceria',
 };
 
+const REQUIRE_GAME_ACCESS_CODE = false; // Sementara dinonaktifkan untuk expo (ubah ke true saat backend siap)
+
 export const GameCenterHome: React.FC = () => {
   const games = getAllRegisteredGames();
   const { initSession } = useGameSession();
@@ -112,6 +114,10 @@ export const GameCenterHome: React.FC = () => {
 
   // Re-validate stored 6-digit code on mount so game locks & expiry stay fresh
   useEffect(() => {
+    if (!REQUIRE_GAME_ACCESS_CODE) {
+      setIsCheckingStoredCode(false);
+      return;
+    }
     const stored = getStoredGameCode();
     if (!stored) {
       setIsCheckingStoredCode(false);
@@ -350,7 +356,7 @@ export const GameCenterHome: React.FC = () => {
           <h1 className="font-kid-display text-xl leading-tight font-bold tracking-tight text-[#0C4A6E] sm:text-3xl lg:text-[2rem] 2xl:text-5xl">
             Dunia Bermain Laut
           </h1>
-          {accessContext ? (
+          {REQUIRE_GAME_ACCESS_CODE && accessContext ? (
             <div className="mt-1 flex flex-wrap items-center justify-center gap-2 text-xs font-extrabold text-[#0284C7] sm:text-sm 2xl:text-lg">
               <span>
                 {accessContext.schoolName} ({accessContext.ownerName}) • Kode:{' '}
@@ -367,7 +373,9 @@ export const GameCenterHome: React.FC = () => {
             </div>
           ) : (
             <p className="mt-0.5 text-xs font-extrabold text-[#0284C7] sm:text-sm lg:text-[0.92rem] 2xl:text-xl">
-              Masukkan kode unik 6 digit dari Guru atau Admin untuk mulai bermain!
+              {REQUIRE_GAME_ACCESS_CODE
+                ? 'Masukkan kode unik 6 digit dari Guru atau Admin untuk mulai bermain!'
+                : 'Ayo belajar sambil bermain dan menjelajahi dunia laut!'}
             </p>
           )}
         </div>
@@ -409,7 +417,7 @@ export const GameCenterHome: React.FC = () => {
       </header>
 
       {/* Zona Scroll Khusus Daftar Menu Game atau Gerbang Kode Unik */}
-      {!accessContext ? (
+      {REQUIRE_GAME_ACCESS_CODE && !accessContext ? (
         <div className="relative z-20 flex flex-1 items-center justify-center px-4 pb-8">
           <div className="w-full max-w-md rounded-[2rem] border-4 border-[#F59E0B] bg-[#FFFDF7] p-6 text-center shadow-[0_10px_0_#D97706,0_20px_40px_rgba(7,46,79,0.38)] sm:p-8 2xl:max-w-xl 2xl:p-10">
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-100 text-sky-700 2xl:h-20 2xl:w-20">
@@ -466,7 +474,9 @@ export const GameCenterHome: React.FC = () => {
                   KID_FRIENDLY_SUMMARIES[definition.slug] ?? definition.description;
                 const centerLastSingle =
                   idx === games.length - 1 && games.length % 3 === 1 ? 'md:col-start-2' : '';
-                const isLocked = accessContext.disabledGameSlugs.includes(definition.slug);
+                const isLocked =
+                  REQUIRE_GAME_ACCESS_CODE &&
+                  Boolean(accessContext?.disabledGameSlugs.includes(definition.slug));
 
                 if (isLocked) {
                   return (
