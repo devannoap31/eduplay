@@ -52,7 +52,7 @@ class GameLoadErrorBoundary extends Component<
   }
 }
 
-const REQUIRE_GAME_ACCESS_CODE = false;
+const REQUIRE_GAME_ACCESS_CODE = true;
 
 export const GameRunner: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();

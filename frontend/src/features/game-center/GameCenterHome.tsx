@@ -87,7 +87,7 @@ const KID_FRIENDLY_SUMMARIES: Record<string, string> = {
   'monster-tavern': 'Layani kedai tepi pantai ceria',
 };
 
-const REQUIRE_GAME_ACCESS_CODE = false; // Sementara dinonaktifkan untuk expo (ubah ke true saat backend siap)
+const REQUIRE_GAME_ACCESS_CODE = true;
 
 export const GameCenterHome: React.FC = () => {
   const games = getAllRegisteredGames();
