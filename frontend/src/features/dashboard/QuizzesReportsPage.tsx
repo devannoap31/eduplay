@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BarChart3, ClipboardList, MessageSquarePlus, Plus } from 'lucide-react';
+import { BarChart3, ClipboardList, Plus } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -14,23 +14,14 @@ interface QuizItem {
 }
 
 interface ReportSummary {
-  activeStudents: number;
-  totalGameSessions: number;
-  averageGameScore: number;
   totalQuizzes: number;
   totalQuizAttempts: number;
   averageQuizScore: number;
 }
 
-interface StudentItem {
-  id: string;
-  fullName: string;
-}
-
 export const QuizzesReportsPage: React.FC = () => {
   const [quizzes, setQuizzes] = useState<QuizItem[]>([]);
   const [summary, setSummary] = useState<ReportSummary | null>(null);
-  const [students, setStudents] = useState<StudentItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -40,35 +31,28 @@ export const QuizzesReportsPage: React.FC = () => {
   const [optB, setOptB] = useState('');
   const [correctIdx, setCorrectIdx] = useState(0);
 
-  const [obsStudentId, setObsStudentId] = useState('');
-  const [obsNote, setObsNote] = useState('');
-
   const loadData = useCallback(async () => {
     try {
       setError(null);
-      const [quizList, reportSummary, studentList] = await Promise.all([
+      const [quizList, reportSummary] = await Promise.all([
         apiClient.get('/quizzes') as Promise<QuizItem[]>,
         apiClient.get('/reports/summary') as Promise<ReportSummary>,
-        apiClient.get('/students') as Promise<StudentItem[]>,
       ]);
       setQuizzes(quizList);
       setSummary(reportSummary);
-      setStudents(studentList);
-      if (!obsStudentId && studentList.length > 0) {
-        setObsStudentId(studentList[0].id);
-      }
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Gagal memuat kuis dan laporan'));
+      setError(getApiErrorMessage(err, 'Gagal memuat daftar kuis'));
     }
-  }, [obsStudentId]);
+  }, []);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   const handleCreateQuiz = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      setError(null);
       setSuccessMsg(null);
       await apiClient.post('/quizzes', {
         title: quizTitle.trim(),
@@ -91,31 +75,12 @@ export const QuizzesReportsPage: React.FC = () => {
     }
   };
 
-  const handleCreateObservation = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!obsStudentId) return;
-    try {
-      setSuccessMsg(null);
-      await apiClient.post(`/tk/students/${obsStudentId}/observations`, {
-        category: 'Perkembangan Belajar',
-        note: obsNote.trim(),
-        isShared: true,
-      });
-      setObsNote('');
-      setSuccessMsg('Catatan observasi guru disimpan dan dibagikan ke wali murid.');
-    } catch (err) {
-      setError(getApiErrorMessage(err, 'Gagal menyimpan observasi'));
-    }
-  };
-
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl sm:text-2xl font-black text-slate-900">
-          Kuis, Observasi &amp; Laporan
-        </h1>
+        <h1 className="text-xl sm:text-2xl font-black text-slate-900">Manajemen Kuis</h1>
         <p className="text-sm text-slate-500">
-          Buat kuis cepat, catat observasi perkembangan anak TK, dan pantau ringkasan kelas.
+          Buat kuis cepat dan pantau partisipasi siswa jenjang SD/SMP.
         </p>
       </div>
 
@@ -131,18 +96,14 @@ export const QuizzesReportsPage: React.FC = () => {
       )}
 
       {summary && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <Card className="p-4">
-            <p className="text-xs font-bold text-slate-400 uppercase">Sesi Game</p>
-            <p className="text-2xl font-black text-slate-900 mt-1">{summary.totalGameSessions}</p>
-          </Card>
-          <Card className="p-4">
-            <p className="text-xs font-bold text-slate-400 uppercase">Rata-rata Skor Game</p>
-            <p className="text-2xl font-black text-indigo-600 mt-1">{summary.averageGameScore}</p>
-          </Card>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
           <Card className="p-4">
             <p className="text-xs font-bold text-slate-400 uppercase">Total Kuis</p>
             <p className="text-2xl font-black text-slate-900 mt-1">{summary.totalQuizzes}</p>
+          </Card>
+          <Card className="p-4">
+            <p className="text-xs font-bold text-slate-400 uppercase">Total Dikerjakan</p>
+            <p className="text-2xl font-black text-indigo-600 mt-1">{summary.totalQuizAttempts}</p>
           </Card>
           <Card className="p-4">
             <p className="text-xs font-bold text-slate-400 uppercase">Rata-rata Nilai Kuis</p>
@@ -151,85 +112,52 @@ export const QuizzesReportsPage: React.FC = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        <Card className="p-4 sm:p-5 space-y-4">
-          <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <ClipboardList className="w-5 h-5 text-indigo-600 shrink-0" />
-            <span>Buat Kuis Cepat</span>
-          </h2>
-          <form onSubmit={handleCreateQuiz} className="space-y-2.5">
+      <Card className="p-4 sm:p-5 space-y-4">
+        <h2 className="font-bold text-slate-900 flex items-center gap-2">
+          <ClipboardList className="w-5 h-5 text-indigo-600 shrink-0" />
+          <span>Buat Kuis Cepat</span>
+        </h2>
+        <form onSubmit={handleCreateQuiz} className="space-y-2.5">
+          <Input
+            required
+            placeholder="Judul kuis (mis. Latihan Pecahan)"
+            value={quizTitle}
+            onChange={(e) => setQuizTitle(e.target.value)}
+          />
+          <Input
+            required
+            placeholder="Pertanyaan soal"
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <Input
               required
-              placeholder="Judul kuis (mis. Berhitung 1-5)"
-              value={quizTitle}
-              onChange={(e) => setQuizTitle(e.target.value)}
+              placeholder="Pilihan A"
+              value={optA}
+              onChange={(e) => setOptA(e.target.value)}
             />
             <Input
               required
-              placeholder="Pertanyaan soal"
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
+              placeholder="Pilihan B"
+              value={optB}
+              onChange={(e) => setOptB(e.target.value)}
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <Input
-                required
-                placeholder="Pilihan A"
-                value={optA}
-                onChange={(e) => setOptA(e.target.value)}
-              />
-              <Input
-                required
-                placeholder="Pilihan B"
-                value={optB}
-                onChange={(e) => setOptB(e.target.value)}
-              />
-            </div>
-            <select
-              value={correctIdx}
-              onChange={(e) => setCorrectIdx(Number(e.target.value))}
-              className="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
-            >
-              <option value={0}>Jawaban Benar: Pilihan A</option>
-              <option value={1}>Jawaban Benar: Pilihan B</option>
-            </select>
-            <Button type="submit" variant="primary" size="md" className="gap-1.5 w-full sm:w-auto">
-              <Plus className="w-4 h-4 shrink-0" />
-              <span>Simpan Kuis</span>
-            </Button>
-          </form>
-        </Card>
-
-        <Card className="p-4 sm:p-5 space-y-4">
-          <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <MessageSquarePlus className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span>Catatan Observasi Guru (TK)</span>
-          </h2>
-          <form onSubmit={handleCreateObservation} className="space-y-2.5">
-            <select
-              value={obsStudentId}
-              onChange={(e) => setObsStudentId(e.target.value)}
-              className="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
-              required
-            >
-              {students.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.fullName}
-                </option>
-              ))}
-            </select>
-            <Input
-              required
-              placeholder="Catatan perkembangan anak (terlihat oleh wali murid)"
-              value={obsNote}
-              onChange={(e) => setObsNote(e.target.value)}
-            />
-            <Button type="submit" variant="primary" size="md" className="gap-1.5 w-full sm:w-auto">
-              <Plus className="w-4 h-4 shrink-0" />
-              <span>Simpan Catatan</span>
-            </Button>
-          </form>
-        </Card>
-      </div>
+          </div>
+          <select
+            value={correctIdx}
+            onChange={(e) => setCorrectIdx(Number(e.target.value))}
+            className="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
+          >
+            <option value={0}>Jawaban Benar: Pilihan A</option>
+            <option value={1}>Jawaban Benar: Pilihan B</option>
+          </select>
+          <Button type="submit" variant="primary" size="md" className="gap-1.5 w-full sm:w-auto">
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>Simpan Kuis</span>
+          </Button>
+        </form>
+      </Card>
 
       <Card className="p-4 sm:p-5">
         <h2 className="font-bold text-slate-900 mb-3 flex items-center gap-2">
@@ -237,17 +165,23 @@ export const QuizzesReportsPage: React.FC = () => {
           <span>Daftar Kuis Aktif ({quizzes.length})</span>
         </h2>
         <div className="divide-y divide-slate-100">
-          {quizzes.map((q) => (
-            <div
-              key={q.id}
-              className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-            >
-              <span className="font-bold text-sm text-slate-900 min-w-0 break-words">{q.title}</span>
-              <Badge variant="primary" className="shrink-0 w-fit">
-                {q._count?.questions ?? 0} soal &bull; {q._count?.attempts ?? 0} dikerjakan
-              </Badge>
-            </div>
-          ))}
+          {quizzes.length === 0 ? (
+            <p className="text-sm text-slate-500 py-3">Belum ada kuis yang dibuat.</p>
+          ) : (
+            quizzes.map((q) => (
+              <div
+                key={q.id}
+                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              >
+                <span className="font-bold text-sm text-slate-900 min-w-0 break-words">
+                  {q.title}
+                </span>
+                <Badge variant="primary" className="shrink-0 w-fit">
+                  {q._count?.questions ?? 0} soal &bull; {q._count?.attempts ?? 0} dikerjakan
+                </Badge>
+              </div>
+            ))
+          )}
         </div>
       </Card>
     </div>
