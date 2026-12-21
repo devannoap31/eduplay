@@ -29,6 +29,7 @@ export interface SchoolContextDto {
   schoolStage?: 'TK' | 'SD' | 'SMP';
   subscription: SchoolSubscriptionDto;
   enabledModules: string[];
+  disabledGameSlugs?: string[];
 }
 
 export interface AuthUser {

@@ -212,6 +212,10 @@ export class AuthService {
           where: { isEnabled: true },
           select: { moduleCode: true },
         },
+        gameAccesses: {
+          where: { isEnabled: false },
+          select: { gameSlug: true },
+        },
       },
     });
     if (!school) return null;
@@ -223,6 +227,7 @@ export class AuthService {
       schoolStage: school.stage,
       subscription: evaluateSchoolSubscription(school),
       enabledModules: school.schoolModules.map((m) => m.moduleCode),
+      disabledGameSlugs: school.gameAccesses?.map((g) => g.gameSlug) ?? [],
     };
   }
 
