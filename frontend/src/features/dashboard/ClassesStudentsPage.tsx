@@ -5,12 +5,13 @@ import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { apiClient, getApiErrorMessage } from '../../services/api.client';
+import { useAuthStore } from '../authentication/auth.store';
+import { RootClassesPage } from './RootClassesPage';
 
 interface ClassItem {
   id: string;
   name: string;
   level: string;
-  academicYear: string;
   _count?: { students: number };
 }
 
@@ -30,6 +31,9 @@ interface IssuedCodeBanner {
 }
 
 export const ClassesStudentsPage: React.FC = () => {
+  const { user } = useAuthStore();
+  const isAdmin = Boolean(user?.roles.includes('ROOT') || user?.roles.includes('SCHOOL_ADMIN'));
+
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [students, setStudents] = useState<StudentItem[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<string>('');
@@ -63,8 +67,13 @@ export const ClassesStudentsPage: React.FC = () => {
   }, [selectedClassId]);
 
   useEffect(() => {
+    if (isAdmin) return;
     loadData();
-  }, [loadData]);
+  }, [isAdmin, loadData]);
+
+  if (isAdmin) {
+    return <RootClassesPage />;
+  }
 
   const handleCreateClass = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,7 +81,6 @@ export const ClassesStudentsPage: React.FC = () => {
       await apiClient.post('/classes', {
         name: newClassName.trim(),
         level: newClassLevel.trim(),
-        academicYear: '2026/2027',
       });
       setNewClassName('');
       await loadData();

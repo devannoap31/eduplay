@@ -216,9 +216,9 @@ export const DashboardPage: React.FC = () => {
                 atau buat kode Quick Access untuk siswa SD/SMP.
               </p>
             </div>
-            <Link to="/dashboard/classes" className="w-full sm:w-auto self-start">
+            <Link to="/dashboard/students" className="w-full sm:w-auto self-start">
               <Button variant="outline" size="sm" className="w-full sm:w-auto">
-                Buka Kelas &amp; Siswa
+                Buka Data Siswa
               </Button>
             </Link>
           </Card>
