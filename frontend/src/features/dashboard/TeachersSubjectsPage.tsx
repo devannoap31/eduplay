@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { apiClient, getApiErrorMessage } from '../../services/api.client';
+import { useAuthStore } from '../authentication/auth.store';
 
 interface TeacherItem {
   id: string;
@@ -20,6 +21,10 @@ interface SubjectItem {
 }
 
 export const TeachersSubjectsPage: React.FC = () => {
+  const { user } = useAuthStore();
+  const isRoot = Boolean(user?.roles.includes('ROOT'));
+  const isTkSchoolAdmin = Boolean(!isRoot && user?.schoolContext?.schoolStage === 'TK');
+
   const [teachers, setTeachers] = useState<TeacherItem[]>([]);
   const [subjects, setSubjects] = useState<SubjectItem[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +39,12 @@ export const TeachersSubjectsPage: React.FC = () => {
   const loadData = useCallback(async () => {
     try {
       setError(null);
+      if (isTkSchoolAdmin) {
+        const teacherList = (await apiClient.get('/teachers')) as TeacherItem[];
+        setTeachers(teacherList);
+        setSubjects([]);
+        return;
+      }
       const [teacherList, subjectList] = await Promise.all([
         apiClient.get('/teachers') as Promise<TeacherItem[]>,
         apiClient.get('/subjects') as Promise<SubjectItem[]>,
@@ -41,9 +52,16 @@ export const TeachersSubjectsPage: React.FC = () => {
       setTeachers(teacherList);
       setSubjects(subjectList);
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Gagal memuat data guru dan mata pelajaran'));
+      setError(
+        getApiErrorMessage(
+          err,
+          isTkSchoolAdmin
+            ? 'Gagal memuat data guru'
+            : 'Gagal memuat data guru dan mata pelajaran',
+        ),
+      );
     }
-  }, []);
+  }, [isTkSchoolAdmin]);
 
   useEffect(() => {
     loadData();
@@ -85,10 +103,12 @@ export const TeachersSubjectsPage: React.FC = () => {
     <div className="space-y-6">
       <div>
         <h1 className="text-xl sm:text-2xl font-black text-slate-900">
-          Guru &amp; Mata Pelajaran
+          {isTkSchoolAdmin ? 'Guru' : 'Guru & Mata Pelajaran'}
         </h1>
         <p className="text-sm text-slate-500">
-          Kelola akun guru sekolah dan mata pelajaran dinamis.
+          {isTkSchoolAdmin
+            ? 'Kelola akun guru sekolah.'
+            : 'Kelola akun guru sekolah dan mata pelajaran dinamis.'}
         </p>
       </div>
 
@@ -98,15 +118,17 @@ export const TeachersSubjectsPage: React.FC = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+      <div className={`grid grid-cols-1 gap-4 sm:gap-6 ${isTkSchoolAdmin ? '' : 'lg:grid-cols-2'}`}>
         <Card className="p-4 sm:p-5 space-y-4">
           <h2 className="font-bold text-slate-900 flex items-center gap-2">
             <UserCheck className="w-5 h-5 text-indigo-600 shrink-0" />
             <span>Tambah Akun Guru</span>
           </h2>
-          <form onSubmit={handleCreateTeacher} className="space-y-2.5">
+          <form onSubmit={handleCreateTeacher} autoComplete="off" className="space-y-2.5">
             <Input
               required
+              name="new-teacher-name"
+              autoComplete="off"
               placeholder="Nama lengkap guru"
               value={teacherName}
               onChange={(e) => setTeacherName(e.target.value)}
@@ -114,6 +136,8 @@ export const TeachersSubjectsPage: React.FC = () => {
             <Input
               type="email"
               required
+              name="new-teacher-email"
+              autoComplete="off"
               placeholder="Email guru"
               value={teacherEmail}
               onChange={(e) => setTeacherEmail(e.target.value)}
@@ -122,6 +146,8 @@ export const TeachersSubjectsPage: React.FC = () => {
               type="password"
               required
               minLength={6}
+              name="new-teacher-password"
+              autoComplete="new-password"
               placeholder="Password awal (min. 6 karakter)"
               value={teacherPassword}
               onChange={(e) => setTeacherPassword(e.target.value)}
@@ -142,46 +168,48 @@ export const TeachersSubjectsPage: React.FC = () => {
           </div>
         </Card>
 
-        <Card className="p-4 sm:p-5 space-y-4">
-          <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <BookMarked className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span>Mata Pelajaran Sekolah</span>
-          </h2>
-          <form
-            onSubmit={handleCreateSubject}
-            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5"
-          >
-            <Input
-              required
-              placeholder="Kode (mis. SENI-TK)"
-              value={subjectCode}
-              onChange={(e) => setSubjectCode(e.target.value)}
-            />
-            <Input
-              required
-              placeholder="Nama mapel"
-              value={subjectName}
-              onChange={(e) => setSubjectName(e.target.value)}
-            />
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              className="gap-1.5 w-full sm:col-span-2 xl:col-span-1"
+        {!isTkSchoolAdmin && (
+          <Card className="p-4 sm:p-5 space-y-4">
+            <h2 className="font-bold text-slate-900 flex items-center gap-2">
+              <BookMarked className="w-5 h-5 text-emerald-600 shrink-0" />
+              <span>Mata Pelajaran Sekolah</span>
+            </h2>
+            <form
+              onSubmit={handleCreateSubject}
+              className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5"
             >
-              <Plus className="w-4 h-4 shrink-0" />
-              <span>Tambah</span>
-            </Button>
-          </form>
+              <Input
+                required
+                placeholder="Kode (mis. SENI-TK)"
+                value={subjectCode}
+                onChange={(e) => setSubjectCode(e.target.value)}
+              />
+              <Input
+                required
+                placeholder="Nama mapel"
+                value={subjectName}
+                onChange={(e) => setSubjectName(e.target.value)}
+              />
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                className="gap-1.5 w-full sm:col-span-2 xl:col-span-1"
+              >
+                <Plus className="w-4 h-4 shrink-0" />
+                <span>Tambah</span>
+              </Button>
+            </form>
 
-          <div className="flex flex-wrap gap-2 pt-2">
-            {subjects.map((s) => (
-              <Badge key={s.id} variant="primary" className="max-w-full break-words whitespace-normal text-left">
-                {s.name} ({s.code})
-              </Badge>
-            ))}
-          </div>
-        </Card>
+            <div className="flex flex-wrap gap-2 pt-2">
+              {subjects.map((s) => (
+                <Badge key={s.id} variant="primary" className="max-w-full break-words whitespace-normal text-left">
+                  {s.name} ({s.code})
+                </Badge>
+              ))}
+            </div>
+          </Card>
+        )}
       </div>
     </div>
   );

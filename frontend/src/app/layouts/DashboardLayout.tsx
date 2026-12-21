@@ -17,9 +17,14 @@ import {
   X,
   PanelLeftClose,
   PanelLeftOpen,
+  Layers,
+  ChevronDown,
+  Gamepad2,
+  FileBarChart2,
 } from 'lucide-react';
 import { getAssetUrl } from '@/utils/asset.util';
 import { useAuthStore, type UserRole } from '../../features/authentication/auth.store';
+import { GAME_QUESTION_EDITORS } from '../../features/dashboard/game-questions/game-questions.registry';
 
 function formatIndoDate(iso: string | null | undefined): string {
   if (!iso) return '-';
@@ -47,6 +52,9 @@ export const DashboardLayout: React.FC = () => {
 
   const [drawerOpenedPath, setDrawerOpenedPath] = useState<string | null>(null);
   const isMobileMenuOpen = drawerOpenedPath === location.pathname;
+  const [isGameMenuOpen, setIsGameMenuOpen] = useState(() =>
+    location.pathname.startsWith('/dashboard/game-questions'),
+  );
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
     if (typeof window === 'undefined') return false;
     // Start compact on tablet portrait widths so main workspace stays roomy
@@ -75,10 +83,15 @@ export const DashboardLayout: React.FC = () => {
   const logoUrl = getAssetUrl('branding/logo/eduplay-logo.svg');
   const isRoot = user?.roles.includes('ROOT');
   const isAdmin = Boolean(isRoot || user?.roles.includes('SCHOOL_ADMIN'));
+  const isTeacherOnly = Boolean(
+    user?.roles.includes('TEACHER') && !isRoot && !user?.roles.includes('SCHOOL_ADMIN'),
+  );
   const schoolContext = user?.schoolContext;
   const isTkSchool = Boolean(!isRoot && schoolContext?.schoolStage === 'TK');
+  const isTkSchoolAdmin = Boolean(!isRoot && user?.roles.includes('SCHOOL_ADMIN') && isTkSchool);
   const isGracePeriod = Boolean(!isRoot && schoolContext?.subscription.isGracePeriod);
   const enabledModules = schoolContext?.enabledModules;
+  const disabledGameSlugs = schoolContext?.disabledGameSlugs ?? [];
 
   const roleLabel = getRoleDisplayLabel(user?.roles);
   const userName = user?.fullName || 'Pengguna';
@@ -98,13 +111,29 @@ export const DashboardLayout: React.FC = () => {
     : [
         { label: 'Ringkasan', path: '/dashboard', icon: BarChart3 },
         ...(isRoot ? [{ label: 'Sekolah & Modul', path: '/dashboard/schools', icon: School }] : []),
-        ...(isAdmin ? [{ label: 'Guru & Mapel', path: '/dashboard/teachers', icon: UserCheck }] : []),
-        { label: 'Kelas & Siswa', path: '/dashboard/classes', icon: Users },
-        ...(isModuleEnabled('M04')
+        ...(isAdmin
+          ? [
+              {
+                label: isTkSchoolAdmin ? 'Guru' : 'Guru & Mapel',
+                path: '/dashboard/teachers',
+                icon: UserCheck,
+              },
+            ]
+          : []),
+        ...(isAdmin
+          ? [
+              { label: 'Kelas', path: '/dashboard/classes', icon: Layers },
+              { label: 'Siswa', path: '/dashboard/students', icon: Users },
+            ]
+          : [{ label: 'Siswa', path: '/dashboard/students', icon: Users }]),
+        ...(!isRoot && !isTkSchool && isModuleEnabled('M04')
           ? [{ label: 'Materi Belajar', path: '/dashboard/materials', icon: BookOpen }]
           : []),
-        ...(isModuleEnabled('M09') || isModuleEnabled('M10')
-          ? [{ label: 'Kuis & Laporan', path: '/dashboard/quizzes', icon: ClipboardList }]
+        ...(!isTkSchool && isModuleEnabled('M09')
+          ? [{ label: 'Kuis', path: '/dashboard/quizzes', icon: ClipboardList }]
+          : []),
+        ...(isModuleEnabled('M10')
+          ? [{ label: 'Laporan', path: '/dashboard/reports', icon: FileBarChart2 }]
           : []),
         ...(isModuleEnabled('M08') && !isTkSchool
           ? [{ label: 'Live Session', path: '/dashboard/live', icon: Radio }]
@@ -112,7 +141,15 @@ export const DashboardLayout: React.FC = () => {
         { label: 'Kode Unik & Profil', path: '/dashboard/account', icon: KeyRound },
       ];
 
-  const activeNavItem = navItems.find((item) => item.path === location.pathname) ?? navItems[0];
+  const showGameQuestionsDropdown = !isGracePeriod && !isRoot;
+  const isOnGameQuestionRoute = location.pathname.startsWith('/dashboard/game-questions');
+  const activeGameTitle = isOnGameQuestionRoute
+    ? GAME_QUESTION_EDITORS.find((g) => location.pathname === `/dashboard/game-questions/${g.slug}`)
+        ?.title
+    : null;
+  const activeNavItem = activeGameTitle
+    ? { label: activeGameTitle }
+    : (navItems.find((item) => item.path === location.pathname) ?? navItems[0]);
 
   const handleLogout = async () => {
     setDrawerOpenedPath(null);
@@ -139,28 +176,107 @@ export const DashboardLayout: React.FC = () => {
         const Icon = item.icon;
         const active = location.pathname === item.path;
         return (
-          <Link
-            key={item.path}
-            to={item.path}
-            onClick={onNavigate}
-            title={collapsed ? item.label : undefined}
-            aria-label={item.label}
-            aria-current={active ? 'page' : undefined}
-            className={`group relative flex items-center rounded-xl text-sm font-medium transition-colors ${
-              collapsed ? 'justify-center px-2 py-2.5' : 'gap-2.5 px-3 py-2.5'
-            } ${
-              active
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-            }`}
-          >
-            <Icon className="w-4 h-4 shrink-0" />
-            {collapsed ? (
-              <span className="sr-only">{item.label}</span>
-            ) : (
-              <span className="truncate">{item.label}</span>
+          <React.Fragment key={item.path}>
+            <Link
+              to={item.path}
+              onClick={onNavigate}
+              title={collapsed ? item.label : undefined}
+              aria-label={item.label}
+              aria-current={active ? 'page' : undefined}
+              className={`group relative flex items-center rounded-xl text-sm font-medium transition-colors ${
+                collapsed ? 'justify-center px-2 py-2.5' : 'gap-2.5 px-3 py-2.5'
+              } ${
+                active
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              {collapsed ? (
+                <span className="sr-only">{item.label}</span>
+              ) : (
+                <span className="truncate">{item.label}</span>
+              )}
+            </Link>
+            {item.path === '/dashboard/students' && showGameQuestionsDropdown && (
+              <div className="flex flex-col gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (collapsed) {
+                      setIsSidebarCollapsed(false);
+                      setIsGameMenuOpen(true);
+                    } else {
+                      setIsGameMenuOpen((prev) => !prev);
+                    }
+                  }}
+                  title={collapsed ? 'Edit Soal Game Center' : undefined}
+                  aria-label="Edit Soal Game Center"
+                  aria-expanded={!collapsed && isGameMenuOpen}
+                  className={`group relative flex items-center rounded-xl text-sm font-medium transition-colors cursor-pointer w-full text-left ${
+                    collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2.5'
+                  } ${
+                    isOnGameQuestionRoute
+                      ? 'bg-indigo-600/20 text-indigo-200 border border-indigo-500/40'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Gamepad2 className="w-4 h-4 shrink-0" />
+                    {collapsed ? (
+                      <span className="sr-only">Edit Soal Game Center</span>
+                    ) : (
+                      <span className="truncate">Edit Soal Game Center</span>
+                    )}
+                  </span>
+                  {!collapsed && (
+                    <ChevronDown
+                      className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
+                        isGameMenuOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  )}
+                </button>
+                {!collapsed && isGameMenuOpen && (
+                  <div className="ml-4 pl-2.5 border-l border-slate-700/80 flex flex-col gap-0.5 py-1">
+                    {GAME_QUESTION_EDITORS.map((game) => {
+                      const gamePath = `/dashboard/game-questions/${game.slug}`;
+                      const gameActive = location.pathname === gamePath;
+                      const isDisabled = disabledGameSlugs.includes(game.slug);
+                      return (
+                        <Link
+                          key={game.slug}
+                          to={gamePath}
+                          onClick={onNavigate}
+                          aria-current={gameActive ? 'page' : undefined}
+                          className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
+                            gameActive
+                              ? 'bg-indigo-600 text-white shadow-sm'
+                              : isDisabled
+                                ? 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                                : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                          }`}
+                        >
+                          <span className="truncate">{game.title}</span>
+                          {isDisabled && (
+                            <span
+                              className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                gameActive
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-rose-500/20 text-rose-300'
+                              }`}
+                            >
+                              Nonaktif
+                            </span>
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             )}
-          </Link>
+          </React.Fragment>
         );
       })}
     </nav>
@@ -376,8 +492,17 @@ export const DashboardLayout: React.FC = () => {
               </div>
             </div>
           )}
-          {(isGracePeriod && location.pathname !== '/dashboard') ||
-          (isTkSchool && location.pathname === '/dashboard/live') ? (
+          {isGracePeriod && location.pathname !== '/dashboard' ? (
+            <Navigate to="/dashboard" replace />
+          ) : isTeacherOnly && location.pathname === '/dashboard/classes' ? (
+            <Navigate to="/dashboard/students" replace />
+          ) : isTkSchool &&
+            (location.pathname === '/dashboard/live' ||
+              location.pathname === '/dashboard/quizzes') ? (
+            <Navigate to="/dashboard" replace />
+          ) : (isRoot || isTkSchool) && location.pathname === '/dashboard/materials' ? (
+            <Navigate to="/dashboard" replace />
+          ) : isRoot && location.pathname.startsWith('/dashboard/game-questions') ? (
             <Navigate to="/dashboard" replace />
           ) : (
             <Outlet />

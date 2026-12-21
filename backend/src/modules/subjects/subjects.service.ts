@@ -1,4 +1,9 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ActiveStatus, EducationStage } from '@prisma/client';
 import { CurrentUserData } from '../../common/decorators/current-user.decorator.js';
 import { buildSchoolWhereFilter, resolveScopedSchoolId } from '../../common/utils/tenant.util.js';
@@ -18,6 +23,16 @@ export class SubjectsService {
 
   async create(dto: CreateSubjectDto, user: CurrentUserData) {
     const schoolId = resolveScopedSchoolId(user, dto.schoolId);
+
+    const school = await this.prisma.school?.findUnique?.({
+      where: { id: schoolId },
+      select: { stage: true },
+    });
+    if (school?.stage === EducationStage.TK) {
+      throw new ForbiddenException(
+        'Mata pelajaran tidak tersedia untuk sekolah jenjang TK.',
+      );
+    }
 
     const existing = await this.prisma.subject.findUnique({
       where: { schoolId_code: { schoolId, code: dto.code } },

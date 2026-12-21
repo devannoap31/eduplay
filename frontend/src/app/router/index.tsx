@@ -35,6 +35,11 @@ const ClassesStudentsPage = lazy(() =>
     default: m.ClassesStudentsPage,
   })),
 );
+const RootStudentsPage = lazy(() =>
+  import('../../features/dashboard/RootStudentsPage').then((m) => ({
+    default: m.RootStudentsPage,
+  })),
+);
 const AccountSettingsPage = lazy(() =>
   import('../../features/dashboard/AccountSettingsPage').then((m) => ({
     default: m.AccountSettingsPage,
@@ -58,6 +63,16 @@ const TeachersSubjectsPage = lazy(() =>
 const QuizzesReportsPage = lazy(() =>
   import('../../features/dashboard/QuizzesReportsPage').then((m) => ({
     default: m.QuizzesReportsPage,
+  })),
+);
+const ReportsPage = lazy(() =>
+  import('../../features/dashboard/ReportsPage').then((m) => ({
+    default: m.ReportsPage,
+  })),
+);
+const GameQuestionEditorPage = lazy(() =>
+  import('../../features/dashboard/game-questions/GameQuestionEditorPage').then((m) => ({
+    default: m.GameQuestionEditorPage,
   })),
 );
 const LiveSessionPage = lazy(() =>
@@ -168,6 +183,19 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            element: <ProtectedRoute allowedRoles={['ROOT', 'SCHOOL_ADMIN', 'TEACHER']} />,
+            children: [
+              {
+                path: 'students',
+                element: (
+                  <Suspense fallback={<LoadingFallback />}>
+                    <RootStudentsPage />
+                  </Suspense>
+                ),
+              },
+            ],
+          },
+          {
             path: 'account',
             element: (
               <Suspense fallback={<LoadingFallback />}>
@@ -201,6 +229,22 @@ export const router = createBrowserRouter([
             element: (
               <Suspense fallback={<LoadingFallback />}>
                 <QuizzesReportsPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'reports',
+            element: (
+              <Suspense fallback={<LoadingFallback />}>
+                <ReportsPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'game-questions/:slug',
+            element: (
+              <Suspense fallback={<LoadingFallback />}>
+                <GameQuestionEditorPage />
               </Suspense>
             ),
           },
