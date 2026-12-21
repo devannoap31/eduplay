@@ -1,26 +1,63 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ActiveStatus } from '@prisma/client';
+import { ActiveStatus, RoleType } from '@prisma/client';
 import { CurrentUserData } from '../../common/decorators/current-user.decorator.js';
 import { generateRandomToken, hashToken } from '../../common/utils/crypto.util.js';
 import { buildSchoolWhereFilter, resolveScopedSchoolId } from '../../common/utils/tenant.util.js';
 import { PrismaService } from '../../database/prisma.service.js';
-import { CreateStudentDto, UpdateStudentDto } from './dto/students.dto.js';
+import {
+  BulkMoveStudentsDto,
+  CreateStudentDto,
+  UpdateStudentDto,
+} from './dto/students.dto.js';
 
 @Injectable()
 export class StudentsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(user: CurrentUserData, classId?: string) {
+  private async getTeacherClassIds(user: CurrentUserData): Promise<string[] | null> {
+    const isTeacherOnly =
+      Boolean(user.roles?.includes(RoleType.TEACHER)) &&
+      !user.roles?.includes(RoleType.ROOT) &&
+      !user.roles?.includes(RoleType.SCHOOL_ADMIN);
+
+    if (!isTeacherOnly) return null;
+
+    const teacherProfile = await this.prisma.teacher?.findUnique?.({
+      where: { userId: user.id },
+      include: {
+        classes: {
+          where: { status: ActiveStatus.ACTIVE },
+          select: { id: true },
+        },
+      },
+    });
+    return teacherProfile ? teacherProfile.classes.map((c) => c.id) : null;
+  }
+
+  async findAll(user: CurrentUserData, classId?: string) {
+    const teacherClassIds = await this.getTeacherClassIds(user);
+    const classFilter = teacherClassIds
+      ? classId
+        ? teacherClassIds.includes(classId)
+          ? { classId }
+          : { classId: '__none__' }
+        : { classId: { in: teacherClassIds.length > 0 ? teacherClassIds : ['__none__'] } }
+      : classId
+        ? { classId }
+        : {};
+
     return this.prisma.student.findMany({
       where: {
         ...buildSchoolWhereFilter(user),
-        ...(classId ? { classId } : {}),
+        ...classFilter,
       },
       include: {
+        school: { select: { id: true, name: true, code: true, stage: true } },
         class: { select: { id: true, name: true, level: true } },
       },
       orderBy: [{ studentNumber: 'asc' }, { fullName: 'asc' }],
@@ -29,6 +66,11 @@ export class StudentsService {
 
   async create(dto: CreateStudentDto, user: CurrentUserData) {
     const schoolId = resolveScopedSchoolId(user, dto.schoolId);
+    const teacherClassIds = await this.getTeacherClassIds(user);
+
+    if (teacherClassIds && (!dto.classId || !teacherClassIds.includes(dto.classId))) {
+      throw new ForbiddenException('Guru hanya dapat menambahkan siswa ke kelas yang diajarnya.');
+    }
 
     if (dto.classId) {
       const targetClass = await this.prisma.class.findFirst({
@@ -51,25 +93,105 @@ export class StudentsService {
         avatarAsset: dto.avatarAsset,
         status: ActiveStatus.ACTIVE,
       },
+      include: {
+        school: { select: { id: true, name: true, code: true, stage: true } },
+        class: { select: { id: true, name: true, level: true } },
+      },
     });
   }
 
   async update(id: string, dto: UpdateStudentDto, user: CurrentUserData) {
     const existing = await this.findScopedStudent(id, user);
+    const teacherClassIds = await this.getTeacherClassIds(user);
+    const isRoot = user.roles?.includes(RoleType.ROOT);
+    const targetSchoolId =
+      isRoot && dto.schoolId ? dto.schoolId : existing.schoolId;
+
+    if (teacherClassIds && dto.classId && !teacherClassIds.includes(dto.classId)) {
+      throw new ForbiddenException('Guru hanya dapat memindahkan siswa ke kelas yang diajarnya.');
+    }
+
+    if (isRoot && dto.schoolId && dto.schoolId !== existing.schoolId) {
+      const targetSchool = await this.prisma.school.findFirst({
+        where: { id: dto.schoolId, deletedAt: null },
+      });
+      if (!targetSchool) {
+        throw new NotFoundException('Sekolah tujuan tidak ditemukan');
+      }
+    }
 
     if (dto.classId) {
       const targetClass = await this.prisma.class.findFirst({
-        where: { id: dto.classId, schoolId: existing.schoolId },
+        where: { id: dto.classId, schoolId: targetSchoolId },
       });
       if (!targetClass) {
         throw new BadRequestException('Kelas tidak ditemukan di sekolah ini');
       }
     }
 
+    const updateData = {
+      ...dto,
+      ...(isRoot && dto.schoolId ? { schoolId: targetSchoolId } : {}),
+    };
+
     return this.prisma.student.update({
       where: { id },
-      data: dto,
+      data: updateData,
+      include: {
+        school: { select: { id: true, name: true, code: true, stage: true } },
+        class: { select: { id: true, name: true, level: true } },
+      },
     });
+  }
+
+  async remove(id: string, user: CurrentUserData) {
+    await this.findScopedStudent(id, user);
+    await this.prisma.student.delete({ where: { id } });
+    return { deleted: true, id };
+  }
+
+  async bulkMove(dto: BulkMoveStudentsDto, user: CurrentUserData) {
+    const isRoot = user.roles?.includes(RoleType.ROOT);
+
+    if (!isRoot && dto.targetSchoolId && dto.targetSchoolId !== user.schoolId) {
+      throw new ForbiddenException('Admin sekolah tidak dapat memindahkan siswa ke sekolah lain');
+    }
+
+    const targetSchoolId = resolveScopedSchoolId(user, dto.targetSchoolId);
+
+    const targetClass = await this.prisma.class.findFirst({
+      where: { id: dto.targetClassId, schoolId: targetSchoolId },
+    });
+    if (!targetClass) {
+      throw new BadRequestException('Kelas tujuan tidak ditemukan pada sekolah yang dipilih');
+    }
+
+    if (!isRoot) {
+      const foreignCount = await this.prisma.student.count({
+        where: {
+          id: { in: dto.studentIds },
+          schoolId: { not: targetSchoolId },
+        },
+      });
+      if (foreignCount > 0) {
+        throw new ForbiddenException(
+          'Terdapat siswa dari sekolah lain yang tidak dapat dipindahkan.',
+        );
+      }
+    }
+
+    const result = await this.prisma.student.updateMany({
+      where: {
+        id: { in: dto.studentIds },
+        ...(isRoot ? {} : { schoolId: targetSchoolId }),
+      },
+      data: {
+        schoolId: targetSchoolId,
+        classId: dto.targetClassId,
+      },
+    });
+
+    return { movedCount: result.count };
   }
 
   async createParentLinkingCode(
@@ -126,7 +248,17 @@ export class StudentsService {
     user: CurrentUserData,
     expiresInDays = 30,
   ) {
-    await this.findScopedStudent(studentId, user);
+    const student = await this.findScopedStudent(studentId, user);
+    const levelLower = (student.class?.level ?? '').trim().toLowerCase();
+    const isTk =
+      student.school?.stage === 'TK' ||
+      levelLower === 'paud' ||
+      levelLower.startsWith('tk');
+    if (isTk) {
+      throw new BadRequestException(
+        'Kode Quick Access Siswa tidak tersedia untuk siswa jenjang TK/PAUD.',
+      );
+    }
 
     const rawCode = generateRandomToken(4).toUpperCase();
     const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
@@ -149,8 +281,19 @@ export class StudentsService {
   }
 
   private async findScopedStudent(id: string, user: CurrentUserData) {
+    const teacherClassIds = await this.getTeacherClassIds(user);
     const student = await this.prisma.student.findFirst({
-      where: { id, ...buildSchoolWhereFilter(user) },
+      where: {
+        id,
+        ...buildSchoolWhereFilter(user),
+        ...(teacherClassIds
+          ? { classId: { in: teacherClassIds.length > 0 ? teacherClassIds : ['__none__'] } }
+          : {}),
+      },
+      include: {
+        school: { select: { stage: true } },
+        class: { select: { level: true } },
+      },
     });
 
     if (!student) {

@@ -17,6 +17,7 @@ import { ModuleGuard } from '../../common/guards/module.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { TenantGuard } from '../../common/guards/tenant.guard.js';
 import {
+  BulkMoveStudentsDto,
   CreateCodeOptionsDto,
   CreateStudentDto,
   UpdateStudentDto,
@@ -40,6 +41,12 @@ export class StudentsController {
     return this.studentsService.create(dto, user);
   }
 
+  @Post('bulk-move')
+  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN)
+  bulkMove(@Body() dto: BulkMoveStudentsDto, @CurrentUser() user: CurrentUserData) {
+    return this.studentsService.bulkMove(dto, user);
+  }
+
   @Patch(':id')
   @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
   update(
@@ -48,6 +55,12 @@ export class StudentsController {
     @CurrentUser() user: CurrentUserData,
   ) {
     return this.studentsService.update(id, dto, user);
+  }
+
+  @Delete(':id')
+  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
+  remove(@Param('id') id: string, @CurrentUser() user: CurrentUserData) {
+    return this.studentsService.remove(id, user);
   }
 
   @Post(':id/parent-codes')

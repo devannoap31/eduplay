@@ -1,4 +1,14 @@
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 import { ActiveStatus } from '@prisma/client';
 
 export class CreateStudentDto {
@@ -38,6 +48,10 @@ export class CreateStudentDto {
 export class UpdateStudentDto {
   @IsOptional()
   @IsString()
+  schoolId?: string;
+
+  @IsOptional()
+  @IsString()
   classId?: string | null;
 
   @IsOptional()
@@ -67,4 +81,19 @@ export class CreateCodeOptionsDto {
   @Min(1)
   @Max(90)
   expiresInDays?: number;
+}
+
+export class BulkMoveStudentsDto {
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Pilih minimal 1 siswa untuk dipindahkan' })
+  @IsString({ each: true })
+  studentIds!: string[];
+
+  @IsOptional()
+  @IsString()
+  targetSchoolId?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Kelas tujuan wajib dipilih' })
+  targetClassId!: string;
 }

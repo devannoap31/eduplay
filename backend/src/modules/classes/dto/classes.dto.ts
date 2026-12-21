@@ -17,13 +17,13 @@ export class CreateClassDto {
   @IsString()
   @IsNotEmpty({ message: 'Tingkat/jenjang kelas wajib diisi' })
   level!: string;
-
-  @IsString()
-  @IsNotEmpty({ message: 'Tahun ajaran wajib diisi' })
-  academicYear!: string;
 }
 
 export class UpdateClassDto {
+  @IsOptional()
+  @IsString()
+  schoolId?: string;
+
   @IsOptional()
   @IsString()
   teacherId?: string | null;
@@ -35,10 +35,6 @@ export class UpdateClassDto {
   @IsOptional()
   @IsString()
   level?: string;
-
-  @IsOptional()
-  @IsString()
-  academicYear?: string;
 
   @IsOptional()
   @IsEnum(ActiveStatus)

@@ -243,7 +243,6 @@ async function main() {
         teacherId: teacherProfile.id,
         name: 'TK A Ceria',
         level: 'TK A',
-        academicYear: '2026/2027',
         status: ActiveStatus.ACTIVE,
       },
     }));
@@ -259,7 +258,6 @@ async function main() {
         teacherId: teacherBProfile.id,
         name: 'TK B Melati',
         level: 'TK B',
-        academicYear: '2026/2027',
         status: ActiveStatus.ACTIVE,
       },
     }));

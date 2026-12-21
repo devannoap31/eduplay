@@ -278,8 +278,7 @@ model Class {
   schoolId   String       @map("school_id")
   teacherId  String?      @map("teacher_id") // Wali kelas
   name       String
-  level      String // e.g. "TK A", "TK B", "Kelas 1"
-  academicYear String    @map("academic_year")
+  level      String // e.g. "PAUD", "TK A", "TK B", "Kelas 1"
   status     ActiveStatus @default(ACTIVE)
   createdAt  DateTime     @default(now()) @map("created_at")
   updatedAt  DateTime     @updatedAt @map("updated_at")
