@@ -235,32 +235,46 @@ async function main() {
   const existingTkA = await prisma.class.findFirst({
     where: { schoolId: school.id, name: 'TK A Ceria' },
   });
-  const tkAClass =
-    existingTkA ??
-    (await prisma.class.create({
-      data: {
-        schoolId: school.id,
-        teacherId: teacherProfile.id,
-        name: 'TK A Ceria',
-        level: 'TK A',
-        status: ActiveStatus.ACTIVE,
-      },
-    }));
+  const tkAClass = existingTkA
+    ? await prisma.class.update({
+        where: { id: existingTkA.id },
+        data: {
+          teacherId: teacherProfile.id,
+          level: 'TK A',
+          status: ActiveStatus.ACTIVE,
+        },
+      })
+    : await prisma.class.create({
+        data: {
+          schoolId: school.id,
+          teacherId: teacherProfile.id,
+          name: 'TK A Ceria',
+          level: 'TK A',
+          status: ActiveStatus.ACTIVE,
+        },
+      });
 
   const existingTkB = await prisma.class.findFirst({
     where: { schoolId: school.id, name: 'TK B Melati' },
   });
-  const tkBClass =
-    existingTkB ??
-    (await prisma.class.create({
-      data: {
-        schoolId: school.id,
-        teacherId: teacherBProfile.id,
-        name: 'TK B Melati',
-        level: 'TK B',
-        status: ActiveStatus.ACTIVE,
-      },
-    }));
+  const tkBClass = existingTkB
+    ? await prisma.class.update({
+        where: { id: existingTkB.id },
+        data: {
+          teacherId: teacherBProfile.id,
+          level: 'TK B',
+          status: ActiveStatus.ACTIVE,
+        },
+      })
+    : await prisma.class.create({
+        data: {
+          schoolId: school.id,
+          teacherId: teacherBProfile.id,
+          name: 'TK B Melati',
+          level: 'TK B',
+          status: ActiveStatus.ACTIVE,
+        },
+      });
 
   const tkAStudentCount = await prisma.student.count({
     where: { schoolId: school.id, classId: tkAClass.id },

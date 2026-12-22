@@ -56,12 +56,13 @@ jobs:
           # Kirim Backend (menjaga file .env, node_modules, dan public tetap aman)
           tar -czf - -C backend dist prisma prisma.config.ts package.json package-lock.json | ssh -i ~/.ssh/id_ed25519 -p "$SSH_PORT" -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "mkdir -p ~/tirtanusa/backend && rm -rf ~/tirtanusa/backend/dist ~/tirtanusa/backend/prisma && tar -xzf - -C ~/tirtanusa/backend"
 
-          # Install dependency, migrasi MySQL, & restart khusus app Tirtanusa
+          # Install dependency, reset tabel DB Tirtanusa, migrasi MySQL, & restart khusus app Tirtanusa
           ssh -i ~/.ssh/id_ed25519 -p "$SSH_PORT" -o StrictHostKeyChecking=no "$SSH_USER@$SSH_HOST" "bash -lc '
             source ~/nodevenv/tirtanusa/backend/24/bin/activate
             cd ~/tirtanusa/backend
             npm ci
             npx prisma generate
+            node prisma/reset-tables.mjs
             npx prisma migrate deploy
             npx prisma db seed
             mkdir -p tmp && touch tmp/restart.txt
