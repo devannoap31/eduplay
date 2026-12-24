@@ -17,7 +17,8 @@ import {
   UpdateSchoolDto,
 } from './dto/schools.dto.js';
 
-const DEFAULT_SCHOOL_MODULES = ['M04', 'M05', 'M07', 'M08', 'M09', 'M10', 'M11', 'M12'];
+const DEFAULT_SCHOOL_MODULES = ['M04', 'M05', 'M07', 'M08', 'M09', 'M10', 'M11', 'M12', 'M13'];
+const TK_ENABLED_MODULES = new Set(['M07', 'M10', 'M11', 'M12', 'M13']);
 const ALL_GAME_SLUGS = [
   'number-ordering',
   'picture-word-match',
@@ -115,7 +116,10 @@ export class SchoolsService {
         schoolModules: {
           create: DEFAULT_SCHOOL_MODULES.map((moduleCode) => ({
             moduleCode,
-            isEnabled: true,
+            isEnabled:
+              (dto.stage ?? EducationStage.TK) === EducationStage.TK
+                ? TK_ENABLED_MODULES.has(moduleCode)
+                : true,
           })),
         },
         gameAccesses: {
@@ -182,6 +186,31 @@ export class SchoolsService {
       data: { status },
     });
 
+    // When deactivating a school, revoke refresh tokens for non-ROOT users belonging to it
+    if (status !== ActiveStatus.ACTIVE) {
+      const memberships = await this.prisma.schoolMembership.findMany({
+        where: { schoolId: id },
+        select: { userId: true },
+      });
+      const userIds = Array.from(new Set(memberships.map((m) => m.userId)));
+      if (userIds.length > 0) {
+        const nonRootUsers = await this.prisma.user.findMany({
+          where: {
+            id: { in: userIds },
+            userRoles: { none: { role: { name: RoleType.ROOT } } },
+          },
+          select: { id: true },
+        });
+        const revokeIds = nonRootUsers.map((u) => u.id);
+        if (revokeIds.length > 0) {
+          await this.prisma.refreshToken.updateMany({
+            where: { userId: { in: revokeIds }, revokedAt: null },
+            data: { revokedAt: new Date() },
+          });
+        }
+      }
+    }
+
     await this.prisma.auditLog.create({
       data: {
         schoolId: id,
@@ -193,6 +222,70 @@ export class SchoolsService {
     });
 
     return updated;
+  }
+
+  async remove(id: string, actorId: string) {
+    const school = await this.prisma.school.findUnique({
+      where: { id },
+      include: {
+        memberships: { select: { userId: true } },
+        teachers: { select: { userId: true } },
+      },
+    });
+
+    if (!school) {
+      throw new NotFoundException('Sekolah tidak ditemukan');
+    }
+
+    const candidateUserIds = Array.from(
+      new Set([
+        ...school.memberships.map((m) => m.userId),
+        ...school.teachers.map((t) => t.userId),
+      ]),
+    );
+
+    let orphanUserIds: string[] = [];
+    if (candidateUserIds.length > 0) {
+      const candidates = await this.prisma.user.findMany({
+        where: {
+          id: { in: candidateUserIds },
+          userRoles: { none: { role: { name: RoleType.ROOT } } },
+          memberships: { none: { schoolId: { not: id } } },
+        },
+        select: { id: true },
+      });
+      orphanUserIds = candidates.map((u) => u.id);
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.school.delete({ where: { id } });
+
+      if (orphanUserIds.length > 0) {
+        await tx.user.deleteMany({
+          where: { id: { in: orphanUserIds } },
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          schoolId: null,
+          actorId,
+          action: 'SCHOOL_DELETED',
+          target: id,
+          metadata: {
+            code: school.code,
+            name: school.name,
+            deletedUsersCount: orphanUserIds.length,
+          },
+        },
+      });
+    });
+
+    return {
+      deleted: true,
+      id,
+      deletedUsersCount: orphanUserIds.length,
+    };
   }
 
   async createSchoolAdmin(

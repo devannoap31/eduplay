@@ -1,11 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CalendarClock, Plus, School, SlidersHorizontal, UserPlus, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  CalendarClock,
+  Plus,
+  Power,
+  School,
+  SlidersHorizontal,
+  Trash2,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { apiClient, getApiErrorMessage } from '../../services/api.client';
 import type { SchoolSubscriptionDto } from '../authentication/auth.store';
+import { DeleteConfirmModal } from './root-management.shared';
 
 type SubscriptionPlanType =
   | 'TRIAL_7_DAYS'
@@ -66,9 +77,27 @@ const MODULE_LABELS: Record<string, string> = {
   M08: 'Sesi Permainan',
   M09: 'Kuis & Tugas',
   M10: 'Laporan & Observasi',
-  M11: 'Kiosk IFP TK',
+  M11: 'Kode Unik Game Center',
   M12: 'Portal Wali Murid',
+  M13: 'Edit Soal Game Center',
 };
+
+const TK_VISIBLE_MODULES = ['M07', 'M10', 'M11', 'M12', 'M13'];
+const NON_TK_VISIBLE_MODULES = ['M04', 'M05', 'M07', 'M08', 'M09', 'M10', 'M11', 'M12', 'M13'];
+
+function getVisibleModulesForSchool(school: SchoolItem): SchoolModuleItem[] {
+  const allowedCodes = school.stage === 'TK' ? TK_VISIBLE_MODULES : NON_TK_VISIBLE_MODULES;
+  return allowedCodes.map((code) => {
+    const existing = school.schoolModules.find((m) => m.moduleCode === code);
+    return (
+      existing ?? {
+        id: `${school.id}-${code}`,
+        moduleCode: code,
+        isEnabled: false,
+      }
+    );
+  });
+}
 
 function getModuleLabel(code: string): string {
   return MODULE_LABELS[code] ?? code;
@@ -91,6 +120,10 @@ export const SchoolsModulesPage: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [createTab, setCreateTab] = useState<'school' | 'admin'>('school');
   const [managingSchoolId, setManagingSchoolId] = useState<string | null>(null);
+  const [togglingSchool, setTogglingSchool] = useState<SchoolItem | null>(null);
+  const [isTogglingStatus, setIsTogglingStatus] = useState(false);
+  const [deletingSchool, setDeletingSchool] = useState<SchoolItem | null>(null);
+  const [isDeletingSchool, setIsDeletingSchool] = useState(false);
 
   const managingSchool = schools.find((s) => s.id === managingSchoolId) ?? null;
 
@@ -189,6 +222,53 @@ export const SchoolsModulesPage: React.FC = () => {
     }
   };
 
+  const handleConfirmToggleStatus = async () => {
+    if (!togglingSchool) return;
+    const nextStatus = togglingSchool.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    setIsTogglingStatus(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await apiClient.patch(`/schools/${togglingSchool.id}/status`, { status: nextStatus });
+      setSuccessMsg(
+        nextStatus === 'INACTIVE'
+          ? `Sekolah "${togglingSchool.name}" berhasil dinonaktifkan. Data tetap tersimpan aman.`
+          : `Sekolah "${togglingSchool.name}" berhasil diaktifkan kembali.`,
+      );
+      setTogglingSchool(null);
+      await loadSchools();
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Gagal mengubah status sekolah'));
+      setTogglingSchool(null);
+    } finally {
+      setIsTogglingStatus(false);
+    }
+  };
+
+  const handleConfirmDeleteSchool = async () => {
+    if (!deletingSchool) return;
+    setIsDeletingSchool(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await apiClient.delete(`/schools/${deletingSchool.id}`);
+      if (adminSchoolId === deletingSchool.id) {
+        setAdminSchoolId('');
+      }
+      if (managingSchoolId === deletingSchool.id) {
+        setManagingSchoolId(null);
+      }
+      setSuccessMsg(`Sekolah "${deletingSchool.name}" beserta seluruh datanya berhasil dihapus.`);
+      setDeletingSchool(null);
+      await loadSchools();
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Gagal menghapus sekolah'));
+      setDeletingSchool(null);
+    } finally {
+      setIsDeletingSchool(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -232,32 +312,40 @@ export const SchoolsModulesPage: React.FC = () => {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[680px]">
+          <table className="w-full text-left border-collapse min-w-[880px]">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-black uppercase tracking-wider text-slate-500">
                 <th className="py-3 px-4">Sekolah</th>
                 <th className="py-3 px-4 w-[230px]">Masa Aktif</th>
-                <th className="py-3 px-4 w-[240px]">Modul &amp; Game</th>
+                <th className="py-3 px-4 w-[220px]">Modul &amp; Game</th>
+                <th className="py-3 px-4 w-[220px] text-center">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 align-middle text-sm">
               {schools.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="py-8 text-center text-slate-500 font-medium">
+                  <td colSpan={4} className="py-8 text-center text-slate-500 font-medium">
                     Belum ada sekolah terdaftar.
                   </td>
                 </tr>
               ) : (
                 schools.map((school) => {
                   const sub = school.subscription;
-                  const enabledModulesCount = school.schoolModules.filter((m) => m.isEnabled).length;
+                  const isActiveSchool = school.status === 'ACTIVE';
+                  const visibleModules = getVisibleModulesForSchool(school);
+                  const enabledModulesCount = visibleModules.filter((m) => m.isEnabled).length;
                   const enabledGamesCount = GAME_ITEMS.filter((g) => {
                     const rec = school.gameAccesses?.find((ga) => ga.gameSlug === g.slug);
                     return rec ? rec.isEnabled : true;
                   }).length;
 
                   return (
-                    <tr key={school.id} className="hover:bg-slate-50/70 transition-colors">
+                    <tr
+                      key={school.id}
+                      className={`transition-colors ${
+                        isActiveSchool ? 'hover:bg-slate-50/70' : 'bg-slate-50/80 opacity-85'
+                      }`}
+                    >
                       <td className="py-3.5 px-4">
                         <div className="font-black text-slate-900">{school.name}</div>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
@@ -265,6 +353,9 @@ export const SchoolsModulesPage: React.FC = () => {
                             {school.code}
                           </span>
                           <Badge variant="primary">{school.stage}</Badge>
+                          <Badge variant={isActiveSchool ? 'success' : 'warning'}>
+                            {isActiveSchool ? 'Aktif' : 'Nonaktif'}
+                          </Badge>
                         </div>
                       </td>
 
@@ -322,9 +413,38 @@ export const SchoolsModulesPage: React.FC = () => {
                           <span>Atur Modul &amp; Game</span>
                         </Button>
                         <p className="mt-1.5 text-[11px] font-semibold text-slate-500 text-center">
-                          {enabledModulesCount}/{school.schoolModules.length} Modul &bull;{' '}
+                          {enabledModulesCount}/{visibleModules.length} Modul &bull;{' '}
                           {enabledGamesCount}/{GAME_ITEMS.length} Game aktif
                         </p>
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setTogglingSchool(school)}
+                            className={`gap-1 ${
+                              isActiveSchool
+                                ? 'text-amber-700 border-amber-300 hover:bg-amber-50'
+                                : 'text-emerald-700 border-emerald-300 hover:bg-emerald-50'
+                            }`}
+                          >
+                            <Power className="w-3.5 h-3.5" />
+                            <span>{isActiveSchool ? 'Nonaktifkan' : 'Aktifkan'}</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            onClick={() => setDeletingSchool(school)}
+                            className="gap-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Hapus</span>
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -529,10 +649,10 @@ export const SchoolsModulesPage: React.FC = () => {
             <div className="p-5 space-y-5 overflow-y-auto">
               <div className="space-y-2">
                 <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  Modul Dashboard (Admin Sekolah &amp; Guru)
+                  Modul Dashboard ({managingSchool.stage} &bull; Admin Sekolah &amp; Guru)
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {managingSchool.schoolModules.map((mod) => (
+                  {getVisibleModulesForSchool(managingSchool).map((mod) => (
                     <button
                       key={mod.id}
                       type="button"
@@ -587,6 +707,80 @@ export const SchoolsModulesPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Modal Konfirmasi Nonaktifkan / Aktifkan Sekolah */}
+      {togglingSchool && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi Status Sekolah"
+          onClick={() => !isTogglingStatus && setTogglingSchool(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl bg-white border border-slate-200 p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start gap-3">
+              <div
+                className={`p-2.5 rounded-2xl shrink-0 ${
+                  togglingSchool.status === 'ACTIVE'
+                    ? 'bg-amber-100 text-amber-700'
+                    : 'bg-emerald-100 text-emerald-700'
+                }`}
+              >
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-lg font-black text-slate-900">
+                  {togglingSchool.status === 'ACTIVE'
+                    ? 'Nonaktifkan Sekolah?'
+                    : 'Aktifkan Sekolah?'}
+                </h3>
+                <p className="text-sm text-slate-600 mt-1">
+                  {togglingSchool.status === 'ACTIVE'
+                    ? `Sekolah "${togglingSchool.name}" akan dinonaktifkan. Data tetap tersimpan, tetapi Admin Sekolah, Guru, dan Game Center tidak dapat diakses sementara.`
+                    : `Sekolah "${togglingSchool.name}" akan diaktifkan kembali sehingga Admin Sekolah, Guru, dan Game Center dapat diakses seperti biasa.`}
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                disabled={isTogglingStatus}
+                onClick={() => setTogglingSchool(null)}
+              >
+                BATAL
+              </Button>
+              <Button
+                type="button"
+                variant={togglingSchool.status === 'ACTIVE' ? 'danger' : 'primary'}
+                size="md"
+                disabled={isTogglingStatus}
+                onClick={handleConfirmToggleStatus}
+              >
+                {isTogglingStatus ? 'Memproses...' : 'IYA'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Hapus Permanen Sekolah */}
+      <DeleteConfirmModal
+        isOpen={Boolean(deletingSchool)}
+        title="Hapus Data Sekolah Permanen?"
+        description={
+          deletingSchool
+            ? `Apakah Anda yakin ingin menghapus sekolah "${deletingSchool.name}" secara permanen beserta seluruh kelas, siswa, guru, dan akun terkait? Tindakan ini tidak dapat dibatalkan.`
+            : ''
+        }
+        isDeleting={isDeletingSchool}
+        onCancel={() => setDeletingSchool(null)}
+        onConfirm={handleConfirmDeleteSchool}
+      />
     </div>
   );
 };

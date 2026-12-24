@@ -29,14 +29,14 @@ export class GameAccessController {
 
   @Get('my-code')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
+  @Roles(RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
   getMyCode(@CurrentUser() user: CurrentUserData) {
     return this.kioskService.getMyAccessCode(user);
   }
 
   @Put('my-code')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
+  @Roles(RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
   upsertMyCode(
     @Body() dto: UpsertMyAccessCodeDto,
     @CurrentUser() user: CurrentUserData,

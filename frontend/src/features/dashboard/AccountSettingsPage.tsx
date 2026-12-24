@@ -35,6 +35,7 @@ interface MyCodeResponse {
 
 export const AccountSettingsPage: React.FC = () => {
   const { user, setUser } = useAuthStore();
+  const isRootUser = Boolean(user?.roles.includes('ROOT'));
 
   // 6-digit Game Center unique code state
   const [code, setCode] = useState('');
@@ -58,6 +59,10 @@ export const AccountSettingsPage: React.FC = () => {
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
 
   useEffect(() => {
+    if (isRootUser) {
+      setCodeLoading(false);
+      return;
+    }
     let active = true;
     async function loadMyCode() {
       try {
@@ -85,7 +90,7 @@ export const AccountSettingsPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isRootUser]);
 
   const selectedSchool = schools.find((s) => s.id === selectedSchoolId);
 
@@ -149,16 +154,19 @@ export const AccountSettingsPage: React.FC = () => {
     <div className="space-y-6">
       <div>
         <h1 className="text-xl sm:text-2xl font-black text-slate-900">
-          Kode Unik &amp; Pengaturan Akun
+          {isRootUser ? 'Profil' : 'Kode Unik & Pengaturan Akun'}
         </h1>
         <p className="text-sm text-slate-500 font-medium">
-          Kelola kode unik 6 digit untuk akses Game Center IFP serta ubah nama, email, dan password Anda.
+          {isRootUser
+            ? 'Ubah nama, email, dan password akun Anda.'
+            : 'Kelola kode unik 6 digit untuk akses Game Center IFP serta ubah nama, email, dan password Anda.'}
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        {/* Card 1: Kode Unik Game Center */}
-        <Card className="p-4 sm:p-6 space-y-4">
+      <div className={`grid grid-cols-1 gap-4 sm:gap-6 ${isRootUser ? 'max-w-2xl' : 'lg:grid-cols-2'}`}>
+        {/* Card 1: Kode Unik Game Center (disembunyikan untuk ROOT) */}
+        {!isRootUser && (
+          <Card className="p-4 sm:p-6 space-y-4">
           <div className="flex items-start sm:items-center gap-3">
             <div className="p-2.5 rounded-xl bg-sky-100 text-sky-700 shrink-0">
               <KeyRound className="w-5 h-5" />
@@ -263,7 +271,8 @@ export const AccountSettingsPage: React.FC = () => {
               {codeSaving ? 'Menyimpan...' : 'Simpan Kode Unik'}
             </Button>
           </form>
-        </Card>
+          </Card>
+        )}
 
         {/* Card 2: Ubah Nama, Email & Password */}
         <Card className="p-4 sm:p-6 space-y-4">

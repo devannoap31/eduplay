@@ -29,25 +29,25 @@ export class EvaluationsController {
   constructor(private readonly evaluationsService: EvaluationsService) {}
 
   @Get('quizzes')
-  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER, RoleType.STUDENT)
+  @Roles(RoleType.SCHOOL_ADMIN, RoleType.TEACHER, RoleType.STUDENT)
   findAllQuizzes(@CurrentUser() user: CurrentUserData) {
     return this.evaluationsService.findAllQuizzes(user);
   }
 
   @Get('quizzes/:id')
-  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER, RoleType.STUDENT)
+  @Roles(RoleType.SCHOOL_ADMIN, RoleType.TEACHER, RoleType.STUDENT)
   findOneQuiz(@Param('id') id: string, @CurrentUser() user: CurrentUserData) {
     return this.evaluationsService.findOneQuiz(id, user);
   }
 
   @Post('quizzes')
-  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
+  @Roles(RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
   createQuiz(@Body() dto: CreateQuizDto, @CurrentUser() user: CurrentUserData) {
     return this.evaluationsService.createQuiz(dto, user);
   }
 
   @Post('quizzes/:id/attempt')
-  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER, RoleType.STUDENT)
+  @Roles(RoleType.SCHOOL_ADMIN, RoleType.TEACHER, RoleType.STUDENT)
   submitAttempt(
     @Param('id') id: string,
     @Body() dto: SubmitQuizAttemptDto,
@@ -57,7 +57,7 @@ export class EvaluationsController {
   }
 
   @Get('assignments')
-  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER, RoleType.STUDENT)
+  @Roles(RoleType.SCHOOL_ADMIN, RoleType.TEACHER, RoleType.STUDENT)
   findAllAssignments(
     @CurrentUser() user: CurrentUserData,
     @Query('classId') classId?: string,
@@ -66,7 +66,7 @@ export class EvaluationsController {
   }
 
   @Post('assignments')
-  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
+  @Roles(RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
   createAssignment(
     @Body() dto: CreateAssignmentDto,
     @CurrentUser() user: CurrentUserData,

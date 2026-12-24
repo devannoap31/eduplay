@@ -16,7 +16,7 @@ export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
   @Get('reports/summary')
-  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
+  @Roles(RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
   getSummary(@CurrentUser() user: CurrentUserData) {
     return this.reportsService.getSummary(user);
   }
@@ -24,7 +24,7 @@ export class ReportsController {
   @Get('tk/students/:studentId/observations')
   @UseGuards(ModuleGuard)
   @RequireModule('M10')
-  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
+  @Roles(RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
   listObservations(
     @Param('studentId') studentId: string,
     @CurrentUser() user: CurrentUserData,
@@ -35,7 +35,7 @@ export class ReportsController {
   @Post('tk/students/:studentId/observations')
   @UseGuards(ModuleGuard)
   @RequireModule('M10')
-  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
+  @Roles(RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
   createObservation(
     @Param('studentId') studentId: string,
     @Body() dto: CreateObservationDto,

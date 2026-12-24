@@ -55,6 +55,11 @@ export class AuthService {
 
     if (!roles.includes(RoleType.ROOT) && primarySchoolId) {
       const ctx = await this.getSchoolContext(primarySchoolId);
+      if (ctx?.schoolStatus && ctx.schoolStatus !== ActiveStatus.ACTIVE) {
+        throw new ForbiddenException(
+          'Sekolah sedang dinonaktifkan. Hubungi administrator TIRTANUSA untuk mengaktifkan kembali.',
+        );
+      }
       if (ctx?.subscription.status === 'EXPIRED') {
         throw new ForbiddenException(
           'Masa aktif sekolah dan masa tenggang 5 hari telah berakhir. Hubungi administrator TIRTANUSA untuk memperpanjang.',
@@ -99,6 +104,15 @@ export class AuthService {
     const roles = existing.user.userRoles.map((ur) => ur.role.name);
     const primarySchoolId = existing.user.memberships[0]?.schoolId;
 
+    if (!roles.includes(RoleType.ROOT) && primarySchoolId) {
+      const ctx = await this.getSchoolContext(primarySchoolId);
+      if (ctx?.schoolStatus && ctx.schoolStatus !== ActiveStatus.ACTIVE) {
+        throw new ForbiddenException(
+          'Sekolah sedang dinonaktifkan. Hubungi administrator TIRTANUSA untuk mengaktifkan kembali.',
+        );
+      }
+    }
+
     return this.issueTokens(
       existing.user.id,
       existing.user.email ?? undefined,
@@ -133,15 +147,26 @@ export class AuthService {
       throw new NotFoundException('Pengguna tidak ditemukan');
     }
 
+    const roles = user.userRoles.map((ur) => ur.role.name);
     const primarySchoolId = user.memberships[0]?.schoolId;
     const schoolContext = primarySchoolId ? await this.getSchoolContext(primarySchoolId) : null;
+
+    if (
+      !roles.includes(RoleType.ROOT) &&
+      schoolContext?.schoolStatus &&
+      schoolContext.schoolStatus !== ActiveStatus.ACTIVE
+    ) {
+      throw new ForbiddenException(
+        'Sekolah sedang dinonaktifkan. Hubungi administrator TIRTANUSA untuk mengaktifkan kembali.',
+      );
+    }
 
     return {
       id: user.id,
       email: user.email,
       username: user.username,
       fullName: user.fullName,
-      roles: user.userRoles.map((ur) => ur.role.name),
+      roles,
       schoolId: primarySchoolId ?? null,
       schoolContext,
       schools: user.memberships.map((m) => ({
@@ -225,6 +250,7 @@ export class AuthService {
       schoolName: school.name,
       schoolCode: school.code,
       schoolStage: school.stage,
+      schoolStatus: school.status,
       subscription: evaluateSchoolSubscription(school),
       enabledModules: school.schoolModules.map((m) => m.moduleCode),
       disabledGameSlugs: school.gameAccesses?.map((g) => g.gameSlug) ?? [],

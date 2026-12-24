@@ -1,7 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { EducationStage, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service.js';
 import { ToggleModuleDto } from './dto/platform-admin.dto.js';
+
+const TK_DISALLOWED_MODULES = new Set(['M04', 'M05', 'M08', 'M09']);
 
 @Injectable()
 export class PlatformAdminService {
@@ -34,6 +36,16 @@ export class PlatformAdminService {
 
     if (!school) {
       throw new NotFoundException('Sekolah tidak ditemukan');
+    }
+
+    if (
+      school.stage === EducationStage.TK &&
+      dto.isEnabled &&
+      TK_DISALLOWED_MODULES.has(moduleCode)
+    ) {
+      throw new ForbiddenException(
+        `Modul ${moduleCode} tidak tersedia untuk sekolah jenjang TK.`,
+      );
     }
 
     const configJson = dto.config

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -96,5 +97,11 @@ export class SchoolsController {
     @CurrentUser() user: CurrentUserData,
   ) {
     return this.schoolsService.setGameAccess(id, gameSlug, dto.isEnabled, user.id);
+  }
+
+  @Delete(':id')
+  @Roles(RoleType.ROOT)
+  remove(@Param('id') id: string, @CurrentUser() user: CurrentUserData) {
+    return this.schoolsService.remove(id, user.id);
   }
 }

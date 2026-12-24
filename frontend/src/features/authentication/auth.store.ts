@@ -218,8 +218,17 @@ export const useAuthStore = create<AuthState>()(
           if (me?.id) {
             set({ user: me });
           }
-        } catch {
-          // ignore silent background refresh failure
+        } catch (err: unknown) {
+          const status = (err as { response?: { status?: number } })?.response?.status;
+          if (status === 403) {
+            syncTokensToStorage(null, null);
+            set({
+              accessToken: null,
+              refreshToken: null,
+              user: null,
+              student: null,
+            });
+          }
         }
       },
     }),
