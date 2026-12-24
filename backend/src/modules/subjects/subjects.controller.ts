@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -42,5 +43,11 @@ export class SubjectsController {
     @CurrentUser() user: CurrentUserData,
   ) {
     return this.subjectsService.update(id, dto, user);
+  }
+
+  @Delete(':id')
+  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN)
+  remove(@Param('id') id: string, @CurrentUser() user: CurrentUserData) {
+    return this.subjectsService.remove(id, user);
   }
 }

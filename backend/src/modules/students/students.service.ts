@@ -34,9 +34,19 @@ export class StudentsService {
           where: { status: ActiveStatus.ACTIVE },
           select: { id: true },
         },
+        teacherClasses: {
+          select: { class: { select: { id: true, status: true } } },
+        },
       },
     });
-    return teacherProfile ? teacherProfile.classes.map((c) => c.id) : null;
+    if (!teacherProfile) return null;
+    const ids = new Set<string>(teacherProfile.classes.map((c) => c.id));
+    for (const tc of teacherProfile.teacherClasses ?? []) {
+      if (tc.class.status === ActiveStatus.ACTIVE) {
+        ids.add(tc.class.id);
+      }
+    }
+    return Array.from(ids);
   }
 
   async findAll(user: CurrentUserData, classId?: string) {

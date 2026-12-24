@@ -71,7 +71,16 @@ export class ClassesService {
     return this.prisma.class.findMany({
       where: {
         ...(isRoot ? {} : { schoolId: user.schoolId ?? '__none__' }),
-        ...(scopedTeacherId ? { teacherId: scopedTeacherId } : {}),
+        ...(isTeacherOnly && scopedTeacherId
+          ? {
+              OR: [
+                { teacherId: scopedTeacherId },
+                { teacherClasses: { some: { teacherId: scopedTeacherId } } },
+              ],
+            }
+          : scopedTeacherId
+            ? { teacherId: scopedTeacherId }
+            : {}),
         ...(filters?.status ? { status: filters.status } : {}),
       },
       include: {
