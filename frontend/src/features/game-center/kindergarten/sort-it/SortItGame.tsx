@@ -202,26 +202,29 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     setMascotPrompt,
   } = useSortGame({ onRoundCompleted: markActivePlayersCompleted })
 
-  const isMultiplayerSupported = currentLevel.mode !== 'color' || colorCount === 4
+  const isMultiplayerSupported =
+    currentLevel.mode !== 'shadow' && (currentLevel.mode !== 'color' || colorCount === 4)
   const isMultiplayerActiveMode = isMultiplayerSupported && playMode === 'multiplayer'
-  const isShadowCooperative = currentLevel.mode === 'shadow' && isMultiplayerActiveMode
+
+  const openIndividualStudentSelect = useCallback(() => {
+    setPlayMode('individual')
+    setSelectedStudents([])
+    setMultiplayerResults(null)
+    goToStudents()
+  }, [goToStudents])
 
   const handleStartForPlayers = useCallback(
     (playersToStart: readonly SortStudent[]) => {
       setMultiplayerResults(null)
       setSelectedStudents([...playersToStart])
-      const shadowCount =
-        currentLevel.mode === 'shadow' && playersToStart.length >= 2 ? 8 : undefined
-      startGame(undefined, { shadowCount })
+      startGame()
     },
-    [currentLevel.mode, startGame]
+    [startGame]
   )
 
   const handleResetActiveRound = useCallback(() => {
-    const shadowCount =
-      currentLevel.mode === 'shadow' && selectedStudents.length >= 2 ? 8 : undefined
-    startGame(undefined, { shadowCount })
-  }, [currentLevel.mode, selectedStudents.length, startGame])
+    startGame()
+  }, [startGame])
 
   const handleCycleClass = useCallback(() => {
     if (classOptions.length <= 1) return
@@ -379,26 +382,30 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     startFromWelcome,
     goToStudents,
   ])
-  // Menentukan layar berikutnya setelah Tutorial: warna -> Pengenalan Warna, tambah buah -> Tambah 1-5/1-10, lainnya -> Pilih Jumlah Pemain
+  // Menentukan layar berikutnya setelah Tutorial: warna -> Pengenalan Warna, tambah buah -> Tambah 1-5/1-10, bayangan -> Pilih Murid, lainnya -> Pilih Jumlah Pemain
   const handleTutorialNext = useCallback(() => {
     if (currentLevel.mode === 'color') {
       goToLearning()
     } else if (currentLevel.mode === 'addition') {
       goToAdditionMode()
+    } else if (currentLevel.mode === 'shadow') {
+      openIndividualStudentSelect()
     } else {
       goToPlayMode()
     }
-  }, [currentLevel.mode, goToLearning, goToAdditionMode, goToPlayMode])
+  }, [currentLevel.mode, goToLearning, goToAdditionMode, openIndividualStudentSelect, goToPlayMode])
 
   const handleOpenAfterModeIntro = useCallback(() => {
     if (currentLevel.mode === 'color') {
       goToColorMode()
     } else if (currentLevel.mode === 'addition') {
       goToAdditionMode()
+    } else if (currentLevel.mode === 'shadow') {
+      openIndividualStudentSelect()
     } else {
       goToPlayMode()
     }
-  }, [currentLevel.mode, goToColorMode, goToAdditionMode, goToPlayMode])
+  }, [currentLevel.mode, goToColorMode, goToAdditionMode, openIndividualStudentSelect, goToPlayMode])
 
   const displayBaseTitle =
     currentLevel.mode === 'addition'
@@ -408,7 +415,7 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
         : currentLevel.title
 
   const displayLevelTitle = isMultiplayerActiveMode
-    ? `${displayBaseTitle} • ${isShadowCooperative ? 'Kelompok' : 'Berdua'}`
+    ? `${displayBaseTitle} • Berdua`
     : displayBaseTitle
 
   // Tombol Back/Esc pada keyboard atau remote TV: jeda saat main, kembali ke Welcome, atau keluar game
@@ -586,13 +593,12 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
             selectedColorCount={colorCount}
             onSelectMode={(count) => {
               selectColorCount(count)
-              setSelectedStudents([])
-              setMultiplayerResults(null)
               if (count === 4) {
+                setSelectedStudents([])
+                setMultiplayerResults(null)
                 goToPlayMode()
               } else {
-                setPlayMode('individual')
-                goToStudents()
+                openIndividualStudentSelect()
               }
             }}
           />
@@ -613,7 +619,6 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
           <PlayModeScreen
             selectedMode={playMode}
             levelTitle={displayBaseTitle}
-            isCooperative={currentLevel.mode === 'shadow'}
             onSelectMode={(mode) => {
               setPlayMode(mode)
               setSelectedStudents([])
@@ -635,7 +640,6 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
             students={scopedStudents}
             selectedStudents={selectedStudents}
             pairSelection={isMultiplayerActiveMode}
-            isCooperative={isShadowCooperative}
             completedStudentIds={completedStudentIds}
             levelTitle={displayLevelTitle}
             activeClassLabel={activeClassLabel}
@@ -659,7 +663,6 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
           <StudentReadyScreen
             players={selectedStudents}
             levelTitle={displayBaseTitle}
-            isCooperative={isShadowCooperative}
             remainingCount={Math.max(1, scopedStudents.length - scopedDoneCount)}
             totalCount={scopedStudents.length}
             mascotMood={mascotMood}
