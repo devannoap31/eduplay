@@ -10,7 +10,8 @@ function hashPassword(password: string): string {
 
 const prisma = new PrismaClient();
 
-const DEFAULT_MODULES = ['M04', 'M05', 'M07', 'M08', 'M09', 'M10', 'M11', 'M12'];
+const DEFAULT_MODULES = ['M04', 'M05', 'M07', 'M08', 'M09', 'M10', 'M11', 'M12', 'M13'];
+const TK_ENABLED_MODULES = new Set(['M07', 'M10', 'M11', 'M12', 'M13']);
 
 async function seedRoles() {
   const roleDefinitions: Array<{ name: RoleType; description: string }> = [
@@ -79,10 +80,11 @@ async function main() {
   });
 
   for (const moduleCode of DEFAULT_MODULES) {
+    const isEnabled = TK_ENABLED_MODULES.has(moduleCode);
     await prisma.schoolModule.upsert({
       where: { schoolId_moduleCode: { schoolId: school.id, moduleCode } },
-      update: { isEnabled: true },
-      create: { schoolId: school.id, moduleCode, isEnabled: true },
+      update: { isEnabled },
+      create: { schoolId: school.id, moduleCode, isEnabled },
     });
   }
 
@@ -502,7 +504,535 @@ async function main() {
     });
   }
 
-  console.log('Seed TIRTANUSA selesai: roles, Root, TK Al Kautsar, guru, kelas, siswa contoh, 3 mapel, materi, kuis, dan 7 game awal siap.');
+  const sdSchool = await prisma.school.upsert({
+    where: { code: 'SD-PAJANG3' },
+    update: {
+      name: 'SD Negeri Pajang 3 Surakarta',
+      stage: EducationStage.SD,
+      status: ActiveStatus.ACTIVE,
+      subscriptionPlan: SubscriptionPlan.UNLIMITED,
+      subscriptionExpiresAt: null,
+    },
+    create: {
+      code: 'SD-PAJANG3',
+      name: 'SD Negeri Pajang 3 Surakarta',
+      address: 'Surakarta',
+      stage: EducationStage.SD,
+      status: ActiveStatus.ACTIVE,
+      subscriptionPlan: SubscriptionPlan.UNLIMITED,
+      subscriptionExpiresAt: null,
+    },
+  });
+
+  for (const moduleCode of DEFAULT_MODULES) {
+    await prisma.schoolModule.upsert({
+      where: { schoolId_moduleCode: { schoolId: sdSchool.id, moduleCode } },
+      update: { isEnabled: true },
+      create: { schoolId: sdSchool.id, moduleCode, isEnabled: true },
+    });
+  }
+
+  for (const gameSlug of ALL_GAME_SLUGS) {
+    await prisma.schoolGameAccess.upsert({
+      where: { schoolId_gameSlug: { schoolId: sdSchool.id, gameSlug } },
+      update: { isEnabled: true },
+      create: { schoolId: sdSchool.id, gameSlug, isEnabled: true },
+    });
+  }
+
+  const sdAdminEmail = process.env.SEED_SD_ADMIN_EMAIL || 'sdpajang3@tirtanusa.id';
+  const sdSchoolAdmin = await prisma.user.upsert({
+    where: { username: 'admin_sdpajang3' },
+    update: {
+      email: sdAdminEmail,
+      fullName: 'Admin SD Negeri Pajang 3 Surakarta',
+      status: ActiveStatus.ACTIVE,
+    },
+    create: {
+      email: sdAdminEmail,
+      username: 'admin_sdpajang3',
+      passwordHash: hashPassword(adminPassword),
+      fullName: 'Admin SD Negeri Pajang 3 Surakarta',
+      status: ActiveStatus.ACTIVE,
+    },
+  });
+  await assignRole(sdSchoolAdmin.id, RoleType.SCHOOL_ADMIN);
+  await prisma.schoolMembership.upsert({
+    where: {
+      userId_schoolId_roleType: {
+        userId: sdSchoolAdmin.id,
+        schoolId: sdSchool.id,
+        roleType: RoleType.SCHOOL_ADMIN,
+      },
+    },
+    update: { status: ActiveStatus.ACTIVE },
+    create: {
+      userId: sdSchoolAdmin.id,
+      schoolId: sdSchool.id,
+      roleType: RoleType.SCHOOL_ADMIN,
+      status: ActiveStatus.ACTIVE,
+    },
+  });
+  await prisma.accountAccessCode.upsert({
+    where: { userId: sdSchoolAdmin.id },
+    update: { schoolId: sdSchool.id },
+    create: { userId: sdSchoolAdmin.id, code: 'SDPJG3', schoolId: sdSchool.id },
+  });
+
+  // 1. Mata Pelajaran SD Negeri Pajang 3 Surakarta (6 mapel standar Kurikulum Merdeka)
+  const sdAllGrades = ['Kelas 1', 'Kelas 2', 'Kelas 3', 'Kelas 4', 'Kelas 5', 'Kelas 6'];
+  const sdUpperGrades = ['Kelas 3', 'Kelas 4', 'Kelas 5', 'Kelas 6'];
+  const sdSubjectDefs = [
+    {
+      code: 'MAT-SD',
+      name: 'Matematika',
+      description: 'Bilangan, operasi hitung, pengukuran, dan geometri dasar SD.',
+      gradeLevels: sdAllGrades,
+    },
+    {
+      code: 'BIN-SD',
+      name: 'Bahasa Indonesia',
+      description: 'Membaca, menulis, menyimak, dan berbicara Bahasa Indonesia.',
+      gradeLevels: sdAllGrades,
+    },
+    {
+      code: 'BIG-SD',
+      name: 'Bahasa Inggris',
+      description: 'Kosakata dasar, percakapan sederhana, dan pengenalan bahasa Inggris.',
+      gradeLevels: sdAllGrades,
+    },
+    {
+      code: 'PPK-SD',
+      name: 'Pendidikan Pancasila',
+      description: 'Nilai Pancasila, kewarganegaraan, dan kerukunan di lingkungan sekolah.',
+      gradeLevels: sdAllGrades,
+    },
+    {
+      code: 'SBD-SD',
+      name: 'Seni & Budaya',
+      description: 'Seni rupa, musik, tari, dan kreativitas siswa sekolah dasar.',
+      gradeLevels: sdAllGrades,
+    },
+    {
+      code: 'IPA-SD',
+      name: 'IPAS',
+      description: 'Ilmu Pengetahuan Alam dan Sosial terpadu untuk kelas 3–6 SD.',
+      gradeLevels: sdUpperGrades,
+    },
+  ];
+
+  const sdSubjectMap = new Map<string, string>();
+  for (const subj of sdSubjectDefs) {
+    const record = await prisma.subject.upsert({
+      where: { schoolId_code: { schoolId: sdSchool.id, code: subj.code } },
+      update: {
+        name: subj.name,
+        description: subj.description,
+        stage: EducationStage.SD,
+        gradeLevels: subj.gradeLevels,
+        status: ActiveStatus.ACTIVE,
+      },
+      create: {
+        schoolId: sdSchool.id,
+        code: subj.code,
+        name: subj.name,
+        description: subj.description,
+        stage: EducationStage.SD,
+        gradeLevels: subj.gradeLevels,
+        status: ActiveStatus.ACTIVE,
+      },
+    });
+    sdSubjectMap.set(subj.code, record.id);
+  }
+
+  // 2. 12 Guru & 12 Kelas SD Negeri Pajang 3 Surakarta (1A/1B s/d 6A/6B)
+  const sdTeacherClassDefs = [
+    {
+      grade: 1,
+      section: 'A',
+      className: 'Kelas 1A',
+      level: 'Kelas 1',
+      fullName: 'Bu Rina Wijaya',
+      username: 'rina_pajang3',
+      email: 'rinapajang3@tirtanusa.id',
+      code: 'SDP01A',
+      nip: '198801012015012001',
+      specialty: 'Wali Kelas 1A & Matematika',
+      subjectCodes: ['MAT-SD', 'PPK-SD'],
+    },
+    {
+      grade: 1,
+      section: 'B',
+      className: 'Kelas 1B',
+      level: 'Kelas 1',
+      fullName: 'Pak Budi Santoso',
+      username: 'budi_pajang3',
+      email: 'budipajang3@tirtanusa.id',
+      code: 'SDP01B',
+      nip: '198902122015011002',
+      specialty: 'Wali Kelas 1B & Bahasa Indonesia',
+      subjectCodes: ['BIN-SD', 'SBD-SD'],
+    },
+    {
+      grade: 2,
+      section: 'A',
+      className: 'Kelas 2A',
+      level: 'Kelas 2',
+      fullName: 'Bu Dewi Lestari',
+      username: 'dewi_pajang3',
+      email: 'dewipajang3@tirtanusa.id',
+      code: 'SDP02A',
+      nip: '199003152016012003',
+      specialty: 'Wali Kelas 2A & Matematika',
+      subjectCodes: ['MAT-SD', 'BIG-SD'],
+    },
+    {
+      grade: 2,
+      section: 'B',
+      className: 'Kelas 2B',
+      level: 'Kelas 2',
+      fullName: 'Pak Andi Prasetyo',
+      username: 'andi_pajang3',
+      email: 'andipajang3@tirtanusa.id',
+      code: 'SDP02B',
+      nip: '198704202014011004',
+      specialty: 'Wali Kelas 2B & Bahasa Indonesia',
+      subjectCodes: ['BIN-SD', 'PPK-SD'],
+    },
+    {
+      grade: 3,
+      section: 'A',
+      className: 'Kelas 3A',
+      level: 'Kelas 3',
+      fullName: 'Bu Fitri Handayani',
+      username: 'fitri_pajang3',
+      email: 'fitripajang3@tirtanusa.id',
+      code: 'SDP03A',
+      nip: '199105102017012005',
+      specialty: 'Wali Kelas 3A & IPAS',
+      subjectCodes: ['IPA-SD', 'MAT-SD'],
+    },
+    {
+      grade: 3,
+      section: 'B',
+      className: 'Kelas 3B',
+      level: 'Kelas 3',
+      fullName: 'Pak Eko Kurniawan',
+      username: 'eko_pajang3',
+      email: 'ekopajang3@tirtanusa.id',
+      code: 'SDP03B',
+      nip: '198606182013011006',
+      specialty: 'Wali Kelas 3B & Bahasa Inggris',
+      subjectCodes: ['BIG-SD', 'BIN-SD'],
+    },
+    {
+      grade: 4,
+      section: 'A',
+      className: 'Kelas 4A',
+      level: 'Kelas 4',
+      fullName: 'Bu Maya Kartika',
+      username: 'maya_pajang3',
+      email: 'mayapajang3@tirtanusa.id',
+      code: 'SDP04A',
+      nip: '199207222018012007',
+      specialty: 'Wali Kelas 4A & Matematika',
+      subjectCodes: ['MAT-SD', 'IPA-SD'],
+    },
+    {
+      grade: 4,
+      section: 'B',
+      className: 'Kelas 4B',
+      level: 'Kelas 4',
+      fullName: 'Pak Rizky Maulana',
+      username: 'rizky_pajang3',
+      email: 'rizkypajang3@tirtanusa.id',
+      code: 'SDP04B',
+      nip: '199008142016011008',
+      specialty: 'Wali Kelas 4B & Pendidikan Pancasila',
+      subjectCodes: ['PPK-SD', 'SBD-SD'],
+    },
+    {
+      grade: 5,
+      section: 'A',
+      className: 'Kelas 5A',
+      level: 'Kelas 5',
+      fullName: 'Bu Nurul Hidayah',
+      username: 'nurul_pajang3',
+      email: 'nurulpajang3@tirtanusa.id',
+      code: 'SDP05A',
+      nip: '198809052014012009',
+      specialty: 'Wali Kelas 5A & Bahasa Indonesia',
+      subjectCodes: ['BIN-SD', 'IPA-SD'],
+    },
+    {
+      grade: 5,
+      section: 'B',
+      className: 'Kelas 5B',
+      level: 'Kelas 5',
+      fullName: 'Pak Hendra Saputra',
+      username: 'hendra_pajang3',
+      email: 'hendrapajang3@tirtanusa.id',
+      code: 'SDP05B',
+      nip: '198510252012011010',
+      specialty: 'Wali Kelas 5B & Matematika',
+      subjectCodes: ['MAT-SD', 'BIG-SD'],
+    },
+    {
+      grade: 6,
+      section: 'A',
+      className: 'Kelas 6A',
+      level: 'Kelas 6',
+      fullName: 'Bu Ratna Sari',
+      username: 'ratna_pajang3',
+      email: 'ratnapajang3@tirtanusa.id',
+      code: 'SDP06A',
+      nip: '198411112011012011',
+      specialty: 'Wali Kelas 6A & IPAS',
+      subjectCodes: ['IPA-SD', 'MAT-SD'],
+    },
+    {
+      grade: 6,
+      section: 'B',
+      className: 'Kelas 6B',
+      level: 'Kelas 6',
+      fullName: 'Pak Agus Setiawan',
+      username: 'agus_pajang3',
+      email: 'aguspajang3@tirtanusa.id',
+      code: 'SDP06B',
+      nip: '198312302010011012',
+      specialty: 'Wali Kelas 6B & Bahasa Indonesia',
+      subjectCodes: ['BIN-SD', 'PPK-SD'],
+    },
+  ];
+
+  const sdFirstNamesMale = [
+    'Aditya',
+    'Bagas',
+    'Daffa',
+    'Fajar',
+    'Galih',
+    'Hafiz',
+    'Ilham',
+    'Kenza',
+    'Lutfi',
+    'Naufal',
+    'Rafa',
+    'Raka',
+    'Satria',
+    'Taufik',
+    'Zaki',
+  ];
+  const sdFirstNamesFemale = [
+    'Aisyah',
+    'Alya',
+    'Aurel',
+    'Cahya',
+    'Dinda',
+    'Farah',
+    'Hana',
+    'Intan',
+    'Kayla',
+    'Nabila',
+    'Putri',
+    'Rania',
+    'Salma',
+    'Syifa',
+    'Zahra',
+  ];
+  const sdLastNames = [
+    'Pratama',
+    'Saputra',
+    'Wijaya',
+    'Santoso',
+    'Nugroho',
+    'Hidayat',
+    'Ramadhan',
+    'Kurniawan',
+    'Lestari',
+    'Maharani',
+    'Permata',
+    'Azzahra',
+    'Rahmawati',
+    'Kusuma',
+    'Putri',
+    'Maulana',
+    'Setiawan',
+    'Salsabila',
+    'Anindya',
+    'Firmansyah',
+  ];
+
+  const sdTeachersByGrade = new Map<number, Array<{ teacherId: string; subjectCodes: string[] }>>();
+  const sdClassesByGrade = new Map<number, Array<{ id: string; name: string }>>();
+
+  for (let i = 0; i < sdTeacherClassDefs.length; i += 1) {
+    const def = sdTeacherClassDefs[i];
+
+    const tUser = await prisma.user.upsert({
+      where: { username: def.username },
+      update: {
+        email: def.email,
+        fullName: def.fullName,
+        status: ActiveStatus.ACTIVE,
+      },
+      create: {
+        email: def.email,
+        username: def.username,
+        passwordHash: hashPassword(adminPassword),
+        fullName: def.fullName,
+        status: ActiveStatus.ACTIVE,
+      },
+    });
+    await assignRole(tUser.id, RoleType.TEACHER);
+    await prisma.schoolMembership.upsert({
+      where: {
+        userId_schoolId_roleType: {
+          userId: tUser.id,
+          schoolId: sdSchool.id,
+          roleType: RoleType.TEACHER,
+        },
+      },
+      update: { status: ActiveStatus.ACTIVE },
+      create: {
+        userId: tUser.id,
+        schoolId: sdSchool.id,
+        roleType: RoleType.TEACHER,
+        status: ActiveStatus.ACTIVE,
+      },
+    });
+
+    const tProfile = await prisma.teacher.upsert({
+      where: { userId: tUser.id },
+      update: {
+        schoolId: sdSchool.id,
+        nip: def.nip,
+        specialty: def.specialty,
+        status: ActiveStatus.ACTIVE,
+      },
+      create: {
+        userId: tUser.id,
+        schoolId: sdSchool.id,
+        nip: def.nip,
+        specialty: def.specialty,
+        status: ActiveStatus.ACTIVE,
+      },
+    });
+
+    await prisma.accountAccessCode.upsert({
+      where: { userId: tUser.id },
+      update: { schoolId: sdSchool.id },
+      create: { userId: tUser.id, code: def.code, schoolId: sdSchool.id },
+    });
+
+    const existingClass = await prisma.class.findFirst({
+      where: { schoolId: sdSchool.id, name: def.className },
+    });
+    const sdClass = existingClass
+      ? await prisma.class.update({
+          where: { id: existingClass.id },
+          data: {
+            teacherId: tProfile.id,
+            level: def.level,
+            status: ActiveStatus.ACTIVE,
+          },
+        })
+      : await prisma.class.create({
+          data: {
+            schoolId: sdSchool.id,
+            teacherId: tProfile.id,
+            name: def.className,
+            level: def.level,
+            status: ActiveStatus.ACTIVE,
+          },
+        });
+
+    const gradeTeachers = sdTeachersByGrade.get(def.grade) ?? [];
+    gradeTeachers.push({ teacherId: tProfile.id, subjectCodes: def.subjectCodes });
+    sdTeachersByGrade.set(def.grade, gradeTeachers);
+
+    const gradeClasses = sdClassesByGrade.get(def.grade) ?? [];
+    gradeClasses.push({ id: sdClass.id, name: sdClass.name });
+    sdClassesByGrade.set(def.grade, gradeClasses);
+
+    // 3. 20 Siswa per kelas (total 240 siswa SD)
+    const studentCount = await prisma.student.count({
+      where: { schoolId: sdSchool.id, classId: sdClass.id },
+    });
+    if (studentCount < 20) {
+      const studentsToCreate = [];
+      for (let num = 1; num <= 20; num += 1) {
+        const padded = String(num).padStart(2, '0');
+        const studentNumber = `K${def.grade}${def.section}-${padded}`;
+        const exists = await prisma.student.findFirst({
+          where: { schoolId: sdSchool.id, classId: sdClass.id, studentNumber },
+          select: { id: true },
+        });
+        if (exists) continue;
+
+        const isMale = num % 2 === 1;
+        const pool = isMale ? sdFirstNamesMale : sdFirstNamesFemale;
+        const firstName = pool[(i * 7 + num - 1) % pool.length];
+        const lastName = sdLastNames[(i * 5 + num + def.grade) % sdLastNames.length];
+        studentsToCreate.push({
+          schoolId: sdSchool.id,
+          classId: sdClass.id,
+          fullName: `${firstName} ${lastName}`,
+          nickname: firstName,
+          studentNumber,
+          gender: isMale ? 'L' : 'P',
+          status: ActiveStatus.ACTIVE,
+        });
+      }
+      if (studentsToCreate.length > 0) {
+        await prisma.student.createMany({ data: studentsToCreate });
+      }
+    }
+  }
+
+  // Assign TeacherSubject & TeacherClass (guru kelas A & B saling mengajar mapel di kedua kelas paralel)
+  for (let grade = 1; grade <= 6; grade += 1) {
+    const teachersInGrade = sdTeachersByGrade.get(grade) ?? [];
+    const classesInGrade = sdClassesByGrade.get(grade) ?? [];
+
+    for (const tInfo of teachersInGrade) {
+      for (const code of tInfo.subjectCodes) {
+        const subjectId = sdSubjectMap.get(code);
+        if (subjectId) {
+          await prisma.teacherSubject.upsert({
+            where: {
+              teacherId_subjectId: {
+                teacherId: tInfo.teacherId,
+                subjectId,
+              },
+            },
+            update: {},
+            create: {
+              teacherId: tInfo.teacherId,
+              subjectId,
+            },
+          });
+        }
+      }
+
+      for (const cls of classesInGrade) {
+        await prisma.teacherClass.upsert({
+          where: {
+            teacherId_classId: {
+              teacherId: tInfo.teacherId,
+              classId: cls.id,
+            },
+          },
+          update: {},
+          create: {
+            teacherId: tInfo.teacherId,
+            classId: cls.id,
+          },
+        });
+      }
+    }
+  }
+
+  console.log('Seed TIRTANUSA selesai: roles, Root, TK Al Kautsar (20 siswa), SD Negeri Pajang 3 Surakarta (12 guru, 6 mapel, 12 kelas, 240 siswa), dan 7 game awal siap.');
 }
 
 main()
