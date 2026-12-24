@@ -21,6 +21,7 @@ import {
   ChevronDown,
   Gamepad2,
   FileBarChart2,
+  BookMarked,
 } from 'lucide-react';
 import { getAssetUrl } from '@/utils/asset.util';
 import { useAuthStore, type UserRole } from '../../features/authentication/auth.store';
@@ -113,11 +114,10 @@ export const DashboardLayout: React.FC = () => {
         ...(isRoot ? [{ label: 'Sekolah & Modul', path: '/dashboard/schools', icon: School }] : []),
         ...(isAdmin
           ? [
-              {
-                label: isTkSchoolAdmin ? 'Guru' : 'Guru & Mapel',
-                path: '/dashboard/teachers',
-                icon: UserCheck,
-              },
+              { label: 'Guru', path: '/dashboard/teachers', icon: UserCheck },
+              ...(!isTkSchoolAdmin
+                ? [{ label: 'Mata Pelajaran', path: '/dashboard/subjects', icon: BookMarked }]
+                : []),
             ]
           : []),
         ...(isAdmin
@@ -129,19 +129,23 @@ export const DashboardLayout: React.FC = () => {
         ...(!isRoot && !isTkSchool && isModuleEnabled('M04')
           ? [{ label: 'Materi Belajar', path: '/dashboard/materials', icon: BookOpen }]
           : []),
-        ...(!isTkSchool && isModuleEnabled('M09')
+        ...(!isRoot && !isTkSchool && isModuleEnabled('M09')
           ? [{ label: 'Kuis', path: '/dashboard/quizzes', icon: ClipboardList }]
           : []),
-        ...(isModuleEnabled('M10')
+        ...(!isRoot && isModuleEnabled('M10')
           ? [{ label: 'Laporan', path: '/dashboard/reports', icon: FileBarChart2 }]
           : []),
-        ...(isModuleEnabled('M08') && !isTkSchool
+        ...(!isRoot && isModuleEnabled('M08') && !isTkSchool
           ? [{ label: 'Live Session', path: '/dashboard/live', icon: Radio }]
           : []),
-        { label: 'Kode Unik & Profil', path: '/dashboard/account', icon: KeyRound },
+        {
+          label: isRoot ? 'Profil' : 'Kode Unik & Profil',
+          path: '/dashboard/account',
+          icon: KeyRound,
+        },
       ];
 
-  const showGameQuestionsDropdown = !isGracePeriod && !isRoot;
+  const showGameQuestionsDropdown = !isGracePeriod && !isRoot && isModuleEnabled('M13');
   const isOnGameQuestionRoute = location.pathname.startsWith('/dashboard/game-questions');
   const activeGameTitle = isOnGameQuestionRoute
     ? GAME_QUESTION_EDITORS.find((g) => location.pathname === `/dashboard/game-questions/${g.slug}`)
@@ -362,7 +366,7 @@ export const DashboardLayout: React.FC = () => {
             )}
           </div>
 
-          <div className="mt-4 overflow-y-auto flex-1 pr-0.5">
+          <div className="mt-4 overflow-y-auto flex-1 pr-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
             {renderNavLinks(false, () => setDrawerOpenedPath(null))}
           </div>
         </div>
@@ -442,7 +446,7 @@ export const DashboardLayout: React.FC = () => {
             </div>
           )}
 
-          <div className="mt-4 overflow-y-auto flex-1">
+          <div className="mt-4 overflow-y-auto flex-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
             {renderNavLinks(isSidebarCollapsed)}
           </div>
         </div>
@@ -498,11 +502,21 @@ export const DashboardLayout: React.FC = () => {
             <Navigate to="/dashboard/students" replace />
           ) : isTkSchool &&
             (location.pathname === '/dashboard/live' ||
-              location.pathname === '/dashboard/quizzes') ? (
+              location.pathname === '/dashboard/quizzes' ||
+              location.pathname === '/dashboard/subjects') ? (
             <Navigate to="/dashboard" replace />
-          ) : (isRoot || isTkSchool) && location.pathname === '/dashboard/materials' ? (
+          ) : isRoot &&
+            (location.pathname === '/dashboard/materials' ||
+              location.pathname === '/dashboard/quizzes' ||
+              location.pathname === '/dashboard/reports' ||
+              location.pathname === '/dashboard/live' ||
+              location.pathname.startsWith('/dashboard/game-questions')) ? (
             <Navigate to="/dashboard" replace />
-          ) : isRoot && location.pathname.startsWith('/dashboard/game-questions') ? (
+          ) : !isRoot &&
+            !isModuleEnabled('M13') &&
+            location.pathname.startsWith('/dashboard/game-questions') ? (
+            <Navigate to="/dashboard" replace />
+          ) : isTkSchool && location.pathname === '/dashboard/materials' ? (
             <Navigate to="/dashboard" replace />
           ) : (
             <Outlet />

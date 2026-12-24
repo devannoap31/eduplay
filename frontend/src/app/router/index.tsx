@@ -60,6 +60,11 @@ const TeachersSubjectsPage = lazy(() =>
     default: m.TeachersSubjectsPage,
   })),
 );
+const SubjectsPage = lazy(() =>
+  import('../../features/dashboard/SubjectsPage').then((m) => ({
+    default: m.SubjectsPage,
+  })),
+);
 const QuizzesReportsPage = lazy(() =>
   import('../../features/dashboard/QuizzesReportsPage').then((m) => ({
     default: m.QuizzesReportsPage,
@@ -219,6 +224,14 @@ export const router = createBrowserRouter([
                 element: (
                   <Suspense fallback={<LoadingFallback />}>
                     <TeachersSubjectsPage />
+                  </Suspense>
+                ),
+              },
+              {
+                path: 'subjects',
+                element: (
+                  <Suspense fallback={<LoadingFallback />}>
+                    <SubjectsPage />
                   </Suspense>
                 ),
               },

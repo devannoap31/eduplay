@@ -490,27 +490,8 @@ export const TeacherStudentsPage: React.FC = () => {
                 </div>
                 <div className="py-2.5 flex items-center justify-between gap-3">
                   <dt className="text-xs font-bold text-slate-500">Jenjang</dt>
-                  <dd className="flex items-center gap-1.5">
-                    <span className="text-sm font-bold text-slate-800">
-                      {detailStudent.class?.level ?? '-'}
-                    </span>
-                    <Badge
-                      variant={
-                        detailIsTk
-                          ? 'primary'
-                          : getStageLabelFromLevel(
-                                detailStudent.class?.level,
-                                detailStudent.school?.stage ?? schoolStage,
-                              ) === 'SD'
-                            ? 'success'
-                            : 'warning'
-                      }
-                    >
-                      {getStageLabelFromLevel(
-                        detailStudent.class?.level,
-                        detailStudent.school?.stage ?? schoolStage,
-                      )}
-                    </Badge>
+                  <dd className="text-sm font-bold text-slate-800">
+                    {detailStudent.class?.level ?? '-'}
                   </dd>
                 </div>
               </dl>
