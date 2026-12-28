@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Award, KeyRound, LogOut, Sparkles, UserCheck } from 'lucide-react';
+import { Award, KeyRound, LogOut, UserCheck } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -214,8 +214,7 @@ export const ParentPortalPage: React.FC = () => {
             </div>
 
             {progress.recentGameScores.length === 0 ? (
-              <div className="p-4 rounded-2xl bg-slate-50 text-sm text-slate-500 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-slate-400 shrink-0" />
+              <div className="p-4 rounded-2xl bg-slate-50 text-sm text-slate-500">
                 <span>Belum ada catatan permainan yang tersimpan.</span>
               </div>
             ) : (
