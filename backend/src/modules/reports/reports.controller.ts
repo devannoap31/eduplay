@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { RoleType } from '@prisma/client';
 import { CurrentUser, type CurrentUserData } from '../../common/decorators/current-user.decorator.js';
 import { RequireModule } from '../../common/decorators/require-module.decorator.js';
@@ -19,6 +19,22 @@ export class ReportsController {
   @Roles(RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
   getSummary(@CurrentUser() user: CurrentUserData) {
     return this.reportsService.getSummary(user);
+  }
+
+  @Get('reports/game-scores')
+  @Roles(RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
+  getGameScores(
+    @CurrentUser() user: CurrentUserData,
+    @Query('gameSlug') gameSlug?: string,
+    @Query('studentId') studentId?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const parsedLimit = limit ? Number.parseInt(limit, 10) : 50;
+    return this.reportsService.getGameScores(user, {
+      gameSlug: gameSlug?.trim() || undefined,
+      studentId: studentId?.trim() || undefined,
+      limit: Number.isNaN(parsedLimit) ? 50 : Math.min(200, Math.max(1, parsedLimit)),
+    });
   }
 
   @Get('tk/students/:studentId/observations')
