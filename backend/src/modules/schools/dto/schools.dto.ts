@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -93,4 +94,13 @@ export class UpdateSchoolSubscriptionDto {
 export class UpdateSchoolGameAccessDto {
   @IsBoolean()
   isEnabled!: boolean;
+}
+
+export class UpdateMySchoolCodeDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Kode sekolah wajib diisi' })
+  @Matches(/^[A-Za-z0-9-]{4,8}$/, {
+    message: 'Kode sekolah harus 4–8 karakter (huruf, angka, atau tanda hubung "-")',
+  })
+  code!: string;
 }

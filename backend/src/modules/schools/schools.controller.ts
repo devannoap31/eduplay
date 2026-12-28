@@ -17,6 +17,7 @@ import { TenantGuard } from '../../common/guards/tenant.guard.js';
 import {
   CreateSchoolAdminDto,
   CreateSchoolDto,
+  UpdateMySchoolCodeDto,
   UpdateSchoolDto,
   UpdateSchoolGameAccessDto,
   UpdateSchoolStatusDto,
@@ -46,6 +47,15 @@ export class SchoolsController {
   @Roles(RoleType.ROOT)
   create(@Body() dto: CreateSchoolDto, @CurrentUser() user: CurrentUserData) {
     return this.schoolsService.create(dto, user.id);
+  }
+
+  @Patch('my-school/code')
+  @Roles(RoleType.SCHOOL_ADMIN)
+  updateMySchoolCode(
+    @Body() dto: UpdateMySchoolCodeDto,
+    @CurrentUser() user: CurrentUserData,
+  ) {
+    return this.schoolsService.updateMySchoolCode(user, dto.code);
   }
 
   @Patch(':id')

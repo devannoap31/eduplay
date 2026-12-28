@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, KeyRound, Lock, UserCog } from 'lucide-react';
+import { Building2, CheckCircle2, KeyRound, Lock, UserCog } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
@@ -34,8 +34,21 @@ interface MyCodeResponse {
 }
 
 export const AccountSettingsPage: React.FC = () => {
-  const { user, setUser } = useAuthStore();
+  const { user, setUser, refreshProfile } = useAuthStore();
   const isRootUser = Boolean(user?.roles.includes('ROOT'));
+  const isSchoolAdmin = Boolean(!isRootUser && user?.roles.includes('SCHOOL_ADMIN'));
+
+  // School code state (SCHOOL_ADMIN only)
+  const [schoolCode, setSchoolCode] = useState(user?.schoolContext?.schoolCode ?? '');
+  const [schoolCodeSaving, setSchoolCodeSaving] = useState(false);
+  const [schoolCodeError, setSchoolCodeError] = useState<string | null>(null);
+  const [schoolCodeSuccess, setSchoolCodeSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user?.schoolContext?.schoolCode) {
+      setSchoolCode(user.schoolContext.schoolCode);
+    }
+  }, [user?.schoolContext?.schoolCode]);
 
   // 6-digit Game Center unique code state
   const [code, setCode] = useState('');
@@ -119,6 +132,33 @@ export const AccountSettingsPage: React.FC = () => {
       setCodeError(getApiErrorMessage(err, 'Gagal menyimpan kode unik'));
     } finally {
       setCodeSaving(false);
+    }
+  };
+
+  const handleSaveSchoolCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = schoolCode.trim().toUpperCase();
+    if (!/^[A-Z0-9-]{4,8}$/.test(cleaned)) {
+      setSchoolCodeError('Kode sekolah wajib 4–8 karakter (huruf, angka, atau tanda hubung "-").');
+      return;
+    }
+
+    setSchoolCodeSaving(true);
+    setSchoolCodeError(null);
+    setSchoolCodeSuccess(null);
+    try {
+      const updated = (await apiClient.patch('/schools/my-school/code', {
+        code: cleaned,
+      })) as unknown as { code: string };
+      setSchoolCode(updated.code);
+      await refreshProfile();
+      setSchoolCodeSuccess(
+        `Kode sekolah berhasil diubah menjadi "${updated.code}". Kode lama otomatis tidak berlaku.`,
+      );
+    } catch (err) {
+      setSchoolCodeError(getApiErrorMessage(err, 'Gagal memperbarui kode sekolah'));
+    } finally {
+      setSchoolCodeSaving(false);
     }
   };
 
@@ -355,6 +395,75 @@ export const AccountSettingsPage: React.FC = () => {
           </form>
         </Card>
       </div>
+
+      {/* Card 3: Ubah Kode Sekolah (Khusus Admin Sekolah semua jenjang) */}
+      {isSchoolAdmin && (
+        <Card className="p-4 sm:p-6 space-y-4 max-w-2xl">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-amber-100 text-amber-700 shrink-0">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-bold text-slate-900">Kode Sekolah</h2>
+              <p className="text-xs text-slate-500">
+                4–8 karakter (huruf, angka, atau tanda hubung &ldquo;-&rdquo;), otomatis kapital dan harus unik.
+              </p>
+            </div>
+          </div>
+
+          {user?.schoolContext?.schoolCode && (
+            <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-amber-800 uppercase">
+                Kode Sekolah Aktif Saat Ini
+              </span>
+              <span className="font-mono text-lg sm:text-xl font-black tracking-[0.15em] text-amber-950 break-all">
+                {user.schoolContext.schoolCode}
+              </span>
+            </div>
+          )}
+
+          <form onSubmit={handleSaveSchoolCode} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Kode Sekolah Baru (4–8 Karakter)
+              </label>
+              <Input
+                value={schoolCode}
+                maxLength={8}
+                onChange={(e) =>
+                  setSchoolCode(e.target.value.replace(/[^a-zA-Z0-9-]/g, '').toUpperCase())
+                }
+                placeholder="Misal: SDPJG3"
+                className="font-mono text-lg font-bold tracking-[0.15em] uppercase"
+                required
+              />
+            </div>
+
+            {schoolCodeError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 break-words">
+                {schoolCodeError}
+              </div>
+            )}
+
+            {schoolCodeSuccess && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-700 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span className="min-w-0 break-words">{schoolCodeSuccess}</span>
+              </div>
+            )}
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              disabled={schoolCodeSaving}
+              className="w-full sm:w-auto"
+            >
+              {schoolCodeSaving ? 'Menyimpan...' : 'Simpan Kode Sekolah'}
+            </Button>
+          </form>
+        </Card>
+      )}
     </div>
   );
 };

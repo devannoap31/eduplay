@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -150,6 +151,51 @@ export class SchoolsService {
     });
 
     return this.withSubscription(school);
+  }
+
+  async updateMySchoolCode(user: CurrentUserData, rawCode: string) {
+    if (!user.schoolId) {
+      throw new NotFoundException('Sekolah tidak ditemukan pada akun ini');
+    }
+
+    const normalizedCode = rawCode.trim().toUpperCase();
+    if (!/^[A-Z0-9-]{4,8}$/.test(normalizedCode)) {
+      throw new BadRequestException(
+        'Kode sekolah harus 4–8 karakter (huruf, angka, atau tanda hubung "-")',
+      );
+    }
+
+    const school = await this.findOne(user.schoolId);
+
+    const duplicate = await this.prisma.school.findFirst({
+      where: {
+        code: normalizedCode,
+        id: { not: school.id },
+      },
+      select: { id: true },
+    });
+
+    if (duplicate) {
+      throw new ConflictException(`Kode sekolah "${normalizedCode}" sudah digunakan sekolah lain`);
+    }
+
+    const updated = await this.prisma.school.update({
+      where: { id: school.id },
+      data: { code: normalizedCode },
+      select: { id: true, name: true, code: true, stage: true },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        schoolId: school.id,
+        actorId: user.id,
+        action: 'SCHOOL_CODE_UPDATED',
+        target: school.id,
+        metadata: { oldCode: school.code, newCode: normalizedCode },
+      },
+    });
+
+    return updated;
   }
 
   async update(id: string, dto: UpdateSchoolDto, actorId: string) {
