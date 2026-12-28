@@ -1,4 +1,4 @@
-import { IsEnum, IsNotEmpty, IsObject, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsEnum, IsNotEmpty, IsObject, IsOptional, IsString } from 'class-validator';
 import { ActiveStatus, MaterialType } from '@prisma/client';
 
 export class CreateMaterialDto {
@@ -25,6 +25,11 @@ export class CreateMaterialDto {
   @IsOptional()
   @IsObject()
   metadata?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsArray({ message: 'Daftar kelas tujuan harus berupa array' })
+  @IsString({ each: true })
+  classIds?: string[];
 }
 
 export class UpdateMaterialDto {
@@ -51,4 +56,9 @@ export class UpdateMaterialDto {
   @IsOptional()
   @IsEnum(ActiveStatus)
   status?: ActiveStatus;
+
+  @IsOptional()
+  @IsArray({ message: 'Daftar kelas tujuan harus berupa array' })
+  @IsString({ each: true })
+  classIds?: string[];
 }

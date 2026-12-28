@@ -286,8 +286,9 @@ model Class {
   updatedAt  DateTime     @updatedAt @map("updated_at")
 
   school          School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  teacher         Teacher?            @relation("HomeroomTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
+  teacher         Teacher?                @relation("HomeroomTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
   teacherClasses  TeacherClass[]
+  materialClasses LearningMaterialClass[]
   students        Student[]
   sessions        GameSession[]
   accessCodes     AccountAccessCode[]
@@ -361,12 +362,27 @@ model LearningMaterial {
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
 
-  subject  Subject            @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  teacher  Teacher?           @relation(fields: [teacherId], references: [id], onDelete: SetNull)
-  progress LearningProgress[]
+  subject       Subject                 @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacher       Teacher?                @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  progress      LearningProgress[]
+  targetClasses LearningMaterialClass[]
 
   @@index([subjectId])
   @@map("learning_materials")
+}
+
+model LearningMaterialClass {
+  id         String   @id @default(uuid())
+  materialId String   @map("material_id")
+  classId    String   @map("class_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  material LearningMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  class    Class            @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([materialId, classId])
+  @@index([classId])
+  @@map("learning_material_classes")
 }
 
 // ==========================================
