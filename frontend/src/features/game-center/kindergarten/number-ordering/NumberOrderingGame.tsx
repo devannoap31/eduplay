@@ -1,5 +1,19 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { fetchKioskStudents, submitKioskGameResult } from '../../../../services/kiosk.service';
+import {
+  fetchKioskStudents,
+  getStoredGameAccessContext,
+  getStoredGameCode,
+  submitKioskGameResult,
+  type KioskGameResultParams,
+  type KioskStudentDto,
+} from '../../../../services/kiosk.service';
+import {
+  DEFAULT_NUMBER_ORDERING_MISSING_LEVELS,
+  DEFAULT_NUMBER_ORDERING_SORT_LEVELS,
+  fetchNumberOrderingContent,
+  type NumberOrderingMissingLevelConfig,
+  type NumberOrderingSortLevelConfig,
+} from '../../../../services/gameContent.service';
 
 /* =========================================================================
    KONFIGURASI ASET SERAGAM (SELARAS DENGAN assets.ts & AudioManager.ts)
@@ -100,24 +114,11 @@ interface StudentProfile {
   gender: 'L' | 'P';
   classId: string;
   avatarType: StudentAvatarType;
+  isBackendStudent?: boolean;
 }
 
-interface SortLevelConfig {
-  level: number;
-  label: string;
-  slotCount: number;
-  defaultOrder: SortOrder;
-  pools: number[][];
-}
-
-interface MissingLevelConfig {
-  level: number;
-  label: string;
-  slotCount: number;
-  missingCount: number;
-  sequences: number[][];
-  distractors: number[];
-}
+type SortLevelConfig = NumberOrderingSortLevelConfig;
+type MissingLevelConfig = NumberOrderingMissingLevelConfig;
 
 interface CardItem {
   id: string;
@@ -136,6 +137,7 @@ interface PlayerBoardState {
   cards: CardItem[];
   selectedCardId: string | null;
   attempts: number;
+  totalAttempts: number;
   hintTargetSlot: number | null;
   hintTargetCardId: string | null;
   isHintActive: boolean;
@@ -228,27 +230,87 @@ function getStudentsByClassId(classId: string): StudentProfile[] {
   return MOCK_STUDENTS_BY_CLASS[classId] ?? MOCK_STUDENTS_BY_CLASS['tk-a'];
 }
 
-const SORT_LEVELS: SortLevelConfig[] = [
-  { level: 1, label: 'LEVEL 01', slotCount: 3, defaultOrder: 'asc', pools: [[1, 2, 3], [2, 3, 4], [3, 4, 5], [1, 3, 5]] },
-  { level: 2, label: 'LEVEL 02', slotCount: 3, defaultOrder: 'desc', pools: [[4, 5, 6], [5, 6, 7], [2, 4, 6], [7, 8, 9]] },
-  { level: 3, label: 'LEVEL 03', slotCount: 4, defaultOrder: 'asc', pools: [[1, 2, 3, 4], [2, 3, 4, 5], [4, 5, 6, 7], [6, 7, 8, 9]] },
-  { level: 4, label: 'LEVEL 04', slotCount: 4, defaultOrder: 'desc', pools: [[2, 4, 6, 8], [1, 3, 5, 7], [3, 5, 7, 9], [5, 6, 7, 8]] },
-  { level: 5, label: 'LEVEL 05', slotCount: 4, defaultOrder: 'asc', pools: [[3, 6, 8, 10], [7, 8, 9, 10], [2, 5, 8, 10], [4, 6, 9, 10]] },
-  { level: 6, label: 'LEVEL 06', slotCount: 5, defaultOrder: 'asc', pools: [[1, 2, 3, 4, 5], [3, 4, 5, 6, 7], [6, 7, 8, 9, 10], [2, 4, 6, 8, 10]] },
-  { level: 7, label: 'LEVEL 07', slotCount: 5, defaultOrder: 'desc', pools: [[1, 3, 5, 7, 9], [4, 5, 6, 7, 8], [8, 9, 10, 11, 12], [10, 11, 12, 13, 14]] },
-  { level: 8, label: 'LEVEL 08', slotCount: 5, defaultOrder: 'asc', pools: [[11, 12, 13, 14, 15], [10, 12, 14, 16, 18], [15, 16, 17, 18, 19], [12, 14, 16, 18, 20]] },
-];
+function resolveClassIdFromBackend(cls?: { id: string; name: string; level: string } | null, fallback = 'tk-a'): string {
+  const token = `${cls?.level ?? ''} ${cls?.name ?? ''}`.toLowerCase();
+  if (token.includes('tk b') || token.includes('tkb') || token.includes('kelompok b') || token.includes('kelas b')) {
+    return 'tk-b';
+  }
+  if (token.includes('paud') || token.includes('kb') || token.includes('bermain')) {
+    return 'paud';
+  }
+  if (token.includes('tk a') || token.includes('tka') || token.includes('kelompok a') || token.includes('kelas a')) {
+    return 'tk-a';
+  }
+  return fallback;
+}
 
-const MISSING_LEVELS: MissingLevelConfig[] = [
-  { level: 1, label: 'LEVEL 01', slotCount: 3, missingCount: 1, sequences: [[1, 2, 3], [2, 3, 4], [3, 4, 5]], distractors: [6, 7, 8] },
-  { level: 2, label: 'LEVEL 02', slotCount: 3, missingCount: 1, sequences: [[4, 5, 6], [5, 6, 7], [7, 8, 9]], distractors: [2, 3, 10] },
-  { level: 3, label: 'LEVEL 03', slotCount: 4, missingCount: 2, sequences: [[1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6]], distractors: [8, 9, 10] },
-  { level: 4, label: 'LEVEL 04', slotCount: 4, missingCount: 2, sequences: [[5, 6, 7, 8], [6, 7, 8, 9], [7, 8, 9, 10]], distractors: [1, 2, 4] },
-  { level: 5, label: 'LEVEL 05', slotCount: 4, missingCount: 2, sequences: [[2, 4, 6, 8], [1, 3, 5, 7], [4, 6, 8, 10]], distractors: [3, 5, 9] },
-  { level: 6, label: 'LEVEL 06', slotCount: 5, missingCount: 2, sequences: [[1, 2, 3, 4, 5], [4, 5, 6, 7, 8], [6, 7, 8, 9, 10]], distractors: [11, 12, 3] },
-  { level: 7, label: 'LEVEL 07', slotCount: 5, missingCount: 3, sequences: [[8, 9, 10, 11, 12], [10, 11, 12, 13, 14], [11, 12, 13, 14, 15]], distractors: [5, 7, 17] },
-  { level: 8, label: 'LEVEL 08', slotCount: 5, missingCount: 3, sequences: [[12, 14, 16, 18, 20], [15, 16, 17, 18, 19], [16, 17, 18, 19, 20]], distractors: [10, 11, 13] },
-];
+function mapKioskStudentsToProfiles(list: KioskStudentDto[], fallbackClassId = 'tk-a'): StudentProfile[] {
+  return list.map((item, idx) => ({
+    id: item.id,
+    name: item.nickname || item.fullName || `Siswa ${idx + 1}`,
+    gender: idx % 2 === 0 ? 'P' : 'L',
+    classId: resolveClassIdFromBackend(item.class, fallbackClassId),
+    avatarType: idx % 2 === 0 ? 'jilbab' : 'rambut-pendek',
+    isBackendStudent: true,
+  }));
+}
+
+function filterStudentsForClass(allBackendStudents: StudentProfile[], classId: string): StudentProfile[] {
+  if (allBackendStudents.length === 0) {
+    return getStudentsByClassId(classId);
+  }
+  if (classId === 'gabungan') {
+    return allBackendStudents;
+  }
+  const matched = allBackendStudents.filter((s) => s.classId === classId);
+  return matched.length > 0 ? matched : getStudentsByClassId(classId);
+}
+
+const KIOSK_SYNC_QUEUE_KEY = 'tirtanusa_number_ordering_sync_queue_v1';
+const MAX_SYNC_QUEUE_SIZE = 100;
+
+interface KioskSyncQueueItem {
+  queueId: string;
+  payload: KioskGameResultParams;
+  createdAt: string;
+  retryCount: number;
+}
+
+function readKioskSyncQueue(): KioskSyncQueueItem[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(KIOSK_SYNC_QUEUE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as KioskSyncQueueItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeKioskSyncQueue(items: KioskSyncQueueItem[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const trimmed = items.slice(-MAX_SYNC_QUEUE_SIZE);
+    if (trimmed.length === 0) {
+      localStorage.removeItem(KIOSK_SYNC_QUEUE_KEY);
+    } else {
+      localStorage.setItem(KIOSK_SYNC_QUEUE_KEY, JSON.stringify(trimmed));
+    }
+  } catch {
+    // Abaikan jika localStorage penuh
+  }
+}
+
+function enqueueKioskSyncItem(item: KioskSyncQueueItem): void {
+  const existing = readKioskSyncQueue();
+  if (existing.some((entry) => entry.queueId === item.queueId)) return;
+  writeKioskSyncQueue([...existing, item]);
+}
+
+const SORT_LEVELS: SortLevelConfig[] = DEFAULT_NUMBER_ORDERING_SORT_LEVELS;
+
+const MISSING_LEVELS: MissingLevelConfig[] = DEFAULT_NUMBER_ORDERING_MISSING_LEVELS;
 
 const NUMBER_WORDS_ID: Record<number, string> = {
   1: 'satu',
@@ -591,34 +653,171 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
     }
   }, [persisted]);
 
+  // Konfigurasi level dinamis (dimuat dari backend dengan fallback lokal)
+  const [sortLevels, setSortLevels] = useState<SortLevelConfig[]>(SORT_LEVELS);
+  const [missingLevels, setMissingLevels] = useState<MissingLevelConfig[]>(MISSING_LEVELS);
+
   // Alur Layar & Manajemen Daftar Kelas / Murid
   const [screen, setScreen] = useState<ScreenView>('playmode');
   const [gameType, setGameType] = useState<GameType>('sort');
   const [playMode, setPlayMode] = useState<PlayMode>('individual');
   const [selectedClass, setSelectedClass] = useState<ClassRoomProfile>(MOCK_CLASSES[0]);
-  const [students, setStudents] = useState<StudentProfile[]>(() => getStudentsByClassId('tk-a'));
+  const [kioskStudents, setKioskStudents] = useState<StudentProfile[]>(() => {
+    const ctx = getStoredGameAccessContext();
+    return ctx?.students && ctx.students.length > 0
+      ? mapKioskStudentsToProfiles(ctx.students, MOCK_CLASSES[0].id)
+      : [];
+  });
+  const [students, setStudents] = useState<StudentProfile[]>(() => {
+    const ctx = getStoredGameAccessContext();
+    const initialBackend =
+      ctx?.students && ctx.students.length > 0
+        ? mapKioskStudentsToProfiles(ctx.students, MOCK_CLASSES[0].id)
+        : [];
+    return filterStudentsForClass(initialBackend, MOCK_CLASSES[0].id);
+  });
   const [playedByClass, setPlayedByClass] = useState<Record<string, string[]>>({});
-  const [activePlayerIds, setActivePlayerIds] = useState<[string, string]>(['tka-01', 'tka-02']);
+  const [activePlayerIds, setActivePlayerIds] = useState<[string, string]>(() => {
+    const ctx = getStoredGameAccessContext();
+    const initialBackend =
+      ctx?.students && ctx.students.length > 0
+        ? mapKioskStudentsToProfiles(ctx.students, MOCK_CLASSES[0].id)
+        : [];
+    const initialList = filterStudentsForClass(initialBackend, MOCK_CLASSES[0].id);
+    const p1 = initialList[0]?.id ?? 'tka-01';
+    const p2 = initialList[1]?.id ?? p1;
+    return [p1, p2];
+  });
   const [multiPickingSlot, setMultiPickingSlot] = useState<1 | 2>(1);
 
+  const selectedClassIdRef = useRef<string>(selectedClass.id);
+  const roundStartTimeRef = useRef<number>(0);
+  const isFlushingQueueRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    selectedClassIdRef.current = selectedClass.id;
+  }, [selectedClass.id]);
+
+  const flushKioskSyncQueue = useCallback(async () => {
+    if (isFlushingQueueRef.current) return;
+    if (!getStoredGameCode()) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+    const snapshot = readKioskSyncQueue();
+    if (snapshot.length === 0) return;
+
+    isFlushingQueueRef.current = true;
+    const succeededIds = new Set<string>();
+    const retryMap = new Map<string, number>();
+
+    try {
+      for (const item of snapshot) {
+        const ok = await submitKioskGameResult(item.payload);
+        if (ok) {
+          succeededIds.add(item.queueId);
+        } else {
+          retryMap.set(item.queueId, item.retryCount + 1);
+        }
+      }
+
+      const latest = readKioskSyncQueue();
+      const remaining = latest
+        .filter((item) => !succeededIds.has(item.queueId))
+        .map((item) =>
+          retryMap.has(item.queueId)
+            ? { ...item, retryCount: retryMap.get(item.queueId) ?? item.retryCount }
+            : item,
+        );
+      writeKioskSyncQueue(remaining);
+    } finally {
+      isFlushingQueueRef.current = false;
+    }
+  }, []);
+
+  const dispatchKioskResult = useCallback(
+    (student: StudentProfile, payload: KioskGameResultParams) => {
+      // Hanya kirim ke backend untuk siswa asli dari sesi kiosk/sekolah
+      if (!student.isBackendStudent) return;
+
+      const queueItem: KioskSyncQueueItem = {
+        queueId: `no_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        payload,
+        createdAt: new Date().toISOString(),
+        retryCount: 0,
+      };
+
+      const hasCode = Boolean(getStoredGameCode());
+      const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+
+      if (!hasCode || !isOnline) {
+        enqueueKioskSyncItem(queueItem);
+        return;
+      }
+
+      void submitKioskGameResult(payload).then((ok) => {
+        if (!ok) {
+          enqueueKioskSyncItem(queueItem);
+        } else {
+          void flushKioskSyncQueue();
+        }
+      });
+    },
+    [flushKioskSyncQueue],
+  );
+
+  // Muat konfigurasi soal dinamis dari backend (fallback lokal agar layar tidak pernah kosong)
   useEffect(() => {
     let active = true;
-    fetchKioskStudents().then((kioskList) => {
-      if (!active || !kioskList || kioskList.length === 0) return;
-      const mapped: StudentProfile[] = kioskList.map((item, idx) => ({
-        id: item.id,
-        name: item.nickname || `Siswa ${idx + 1}`,
-        gender: idx % 2 === 0 ? 'P' : 'L',
-        classId: selectedClass.id,
-        avatarType: idx % 2 === 0 ? 'jilbab' : 'rambut-pendek',
-      }));
-      setStudents(mapped);
-      setActivePlayerIds([mapped[0].id, (mapped[1] ?? mapped[0]).id]);
+    void fetchNumberOrderingContent({
+      sortLevels: SORT_LEVELS,
+      missingLevels: MISSING_LEVELS,
+    }).then((result) => {
+      if (!active) return;
+      setSortLevels(result.sortLevels);
+      setMissingLevels(result.missingLevels);
     });
     return () => {
       active = false;
     };
-  }, [selectedClass.id]);
+  }, []);
+
+  // Muat & segarkan daftar siswa asli dari backend menggunakan x-game-code
+  useEffect(() => {
+    let active = true;
+    void fetchKioskStudents().then((kioskList) => {
+      if (!active || !kioskList || kioskList.length === 0) return;
+      const mapped = mapKioskStudentsToProfiles(kioskList, selectedClassIdRef.current);
+      setKioskStudents(mapped);
+      const classPool = filterStudentsForClass(mapped, selectedClassIdRef.current);
+      setStudents(classPool);
+      setActivePlayerIds((prev) => {
+        const hasP1 = classPool.some((s) => s.id === prev[0]);
+        const hasP2 = classPool.some((s) => s.id === prev[1]);
+        if (hasP1 && hasP2) return prev;
+        const p1 = hasP1 ? prev[0] : classPool[0].id;
+        const p2 = hasP2
+          ? prev[1]
+          : (classPool.find((s) => s.id !== p1) ?? classPool[0]).id;
+        return [p1, p2];
+      });
+      void flushKioskSyncQueue();
+    });
+    return () => {
+      active = false;
+    };
+  }, [flushKioskSyncQueue]);
+
+  // Coba kirim ulang antrean lokal saat komponen dibuka atau koneksi kembali online
+  useEffect(() => {
+    void flushKioskSyncQueue();
+    const handleOnline = () => {
+      void flushKioskSyncQueue();
+    };
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [flushKioskSyncQueue]);
   const [activePlayerTurn, setActivePlayerTurn] = useState<1 | 2>(1);
   const [playerScores, setPlayerScores] = useState<{ p1: number; p2: number }>({ p1: 0, p2: 0 });
   const [showRosterModal, setShowRosterModal] = useState<boolean>(false);
@@ -1009,7 +1208,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
 
   const handleSelectClassRoom = (cls: ClassRoomProfile) => {
     playBubblePop(580);
-    const classStudents = getStudentsByClassId(cls.id);
+    const classStudents = filterStudentsForClass(kioskStudents, cls.id);
     setSelectedClass(cls);
     setStudents(classStudents);
     setMultiPickingSlot(1);
@@ -1112,10 +1311,11 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       targetGameType: GameType,
       questionIndex: 1 | 2,
       carryStars: number,
-      carryStartTimeMs: number
+      carryStartTimeMs: number,
+      carryTotalAttempts = 0
     ): PlayerBoardState => {
       if (targetGameType === 'missing') {
-        const cfg = MISSING_LEVELS.find((l) => l.level === levelNum) || MISSING_LEVELS[0];
+        const cfg = missingLevels.find((l) => l.level === levelNum) || missingLevels[0] || MISSING_LEVELS[0];
         const seq = cfg.sequences[Math.floor(Math.random() * cfg.sequences.length)];
         const expected = [...seq];
         const allIndices = Array.from({ length: cfg.slotCount }, (_, i) => i);
@@ -1163,6 +1363,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
           cards: builtCards,
           selectedCardId: null,
           attempts: 0,
+          totalAttempts: carryTotalAttempts,
           hintTargetSlot: null,
           hintTargetCardId: null,
           isHintActive: false,
@@ -1175,7 +1376,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         };
       }
 
-      const cfg = SORT_LEVELS.find((l) => l.level === levelNum) || SORT_LEVELS[0];
+      const cfg = sortLevels.find((l) => l.level === levelNum) || sortLevels[0] || SORT_LEVELS[0];
       const order: SortOrder = persisted.sortMode === 'mixed' ? cfg.defaultOrder : persisted.sortMode;
       const pool = cfg.pools[Math.floor(Math.random() * cfg.pools.length)];
       const sorted = [...pool].sort((a, b) => a - b);
@@ -1203,6 +1404,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         })),
         selectedCardId: null,
         attempts: 0,
+        totalAttempts: carryTotalAttempts,
         hintTargetSlot: null,
         hintTargetCardId: null,
         isHintActive: false,
@@ -1217,7 +1419,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         elapsedSeconds: 0,
       };
     },
-    [persisted.sortMode]
+    [persisted.sortMode, missingLevels, sortLevels]
   );
 
   const startLevel = useCallback(
@@ -1250,9 +1452,10 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       setShowMultiVsStaging(false);
       const speakerPlayer = overrideStudent || currentStudent;
       const nowMs = Date.now();
+      roundStartTimeRef.current = nowMs;
 
       if (targetGameType === 'missing') {
-        const cfg = MISSING_LEVELS.find((l) => l.level === levelNum) || MISSING_LEVELS[0];
+        const cfg = missingLevels.find((l) => l.level === levelNum) || missingLevels[0] || MISSING_LEVELS[0];
         const seq = cfg.sequences[Math.floor(Math.random() * cfg.sequences.length)];
         const expected = [...seq];
         const allIndices = Array.from({ length: cfg.slotCount }, (_, i) => i);
@@ -1317,7 +1520,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         setScreen('gameplay');
         speakText(prompt, false);
       } else {
-        const cfg = SORT_LEVELS.find((l) => l.level === levelNum) || SORT_LEVELS[0];
+        const cfg = sortLevels.find((l) => l.level === levelNum) || sortLevels[0] || SORT_LEVELS[0];
         const order: SortOrder = persisted.sortMode === 'mixed' ? cfg.defaultOrder : persisted.sortMode;
         const pool = cfg.pools[Math.floor(Math.random() * cfg.pools.length)];
         const sorted = [...pool].sort((a, b) => a - b);
@@ -1376,6 +1579,8 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       player1Obj.name,
       player2Obj.name,
       buildSingleSideQuestionBoard,
+      missingLevels,
+      sortLevels,
     ]
   );
 
@@ -1595,7 +1800,8 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
           gameType,
           2,
           accumulatedStars,
-          b.startTimeMs
+          b.startTimeMs,
+          b.totalAttempts + nextAttempts
         );
         setMultiBoards((prev) =>
           prev
@@ -1609,8 +1815,29 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
       }
 
       const elapsedSeconds = Math.max(1, (Date.now() - b.startTimeMs) / 1000);
+      const totalAttempts = b.totalAttempts + nextAttempts;
+      const missCount = Math.max(0, totalAttempts - MULTIPLAYER_QUESTIONS_PER_TURN);
       const displayFiveStars = Math.min(5, Math.max(3, Math.round((accumulatedStars / 6) * 5)));
-      const maxLevels = gameType === 'missing' ? MISSING_LEVELS.length : SORT_LEVELS.length;
+      const maxLevels = gameType === 'missing' ? missingLevels.length : sortLevels.length;
+
+      const prevModeStars = persisted.starsByMode[gameType] || {};
+      const normalizedLevelStars = Math.min(3, Math.ceil(accumulatedStars / 2));
+      const bestStars = Math.max(prevModeStars[currentLevel] || 0, normalizedLevelStars);
+      const currUnlocked = persisted.unlockedLevelByMode[gameType] || 1;
+      const nextUnlocked =
+        currentLevel >= currUnlocked && currentLevel < maxLevels ? currentLevel + 1 : currUnlocked;
+      const nowIso = new Date().toISOString();
+
+      const progressPayload: ProgressEventPayload = {
+        eventId: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        gameId: gameType === 'missing' ? 'missing-numbers' : 'number-ordering',
+        studentId: playerObj.id,
+        studentName: playerObj.name,
+        playMode: 'multiplayer',
+        level: currentLevel,
+        stars: bestStars,
+        timestamp: nowIso,
+      };
 
       setPlayedByClass((prev) => {
         const curr = prev[selectedClass.id] ?? [];
@@ -1618,38 +1845,49 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         return { ...prev, [selectedClass.id]: merged };
       });
 
-      setPersisted((prev) => {
-        const prevModeStars = prev.starsByMode[gameType] || {};
-        const normalizedLevelStars = Math.min(3, Math.ceil(accumulatedStars / 2));
-        const bestStars = Math.max(prevModeStars[currentLevel] || 0, normalizedLevelStars);
-        const currUnlocked = prev.unlockedLevelByMode[gameType] || 1;
-        const nextUnlocked =
-          currentLevel >= currUnlocked && currentLevel < maxLevels ? currentLevel + 1 : currUnlocked;
-
-        const payload: ProgressEventPayload = {
-          eventId: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-          gameId: gameType === 'missing' ? 'missing-numbers' : 'number-ordering',
-          studentId: playerObj.id,
-          studentName: playerObj.name,
-          playMode: 'multiplayer',
-          level: currentLevel,
-          stars: bestStars,
-          timestamp: new Date().toISOString(),
-        };
-
-        if (onProgressSync) {
-          Promise.resolve(onProgressSync(payload)).catch(() => { });
-        }
-
-        return {
-          ...prev,
-          unlockedLevelByMode: { ...prev.unlockedLevelByMode, [gameType]: nextUnlocked },
-          starsByMode: {
-            ...prev.starsByMode,
-            [gameType]: { ...prevModeStars, [currentLevel]: bestStars },
+      setPersisted((prev) => ({
+        ...prev,
+        unlockedLevelByMode: { ...prev.unlockedLevelByMode, [gameType]: Math.max(prev.unlockedLevelByMode[gameType] || 1, nextUnlocked) },
+        starsByMode: {
+          ...prev.starsByMode,
+          [gameType]: {
+            ...(prev.starsByMode[gameType] || {}),
+            [currentLevel]: Math.max((prev.starsByMode[gameType] || {})[currentLevel] || 0, bestStars),
           },
-          pendingSyncQueue: [...prev.pendingSyncQueue, payload],
-        };
+        },
+        pendingSyncQueue: [...prev.pendingSyncQueue, progressPayload],
+      }));
+
+      if (onProgressSync) {
+        Promise.resolve(onProgressSync(progressPayload)).catch(() => { });
+      }
+
+      dispatchKioskResult(playerObj, {
+        gameSlug: 'number-ordering',
+        mode: 'INDIVIDUAL',
+        durationSeconds: Math.max(1, Math.round(elapsedSeconds)),
+        settings: {
+          gameType,
+          level: currentLevel,
+          playMode: 'multiplayer',
+        },
+        players: [
+          {
+            studentId: playerObj.id,
+            score: accumulatedStars * 10,
+            correctCount: MULTIPLAYER_QUESTIONS_PER_TURN,
+            missCount,
+            details: {
+              gameType,
+              level: currentLevel,
+              stars: displayFiveStars,
+              bestStars,
+              attempts: totalAttempts,
+              playMode: 'multiplayer',
+              timestamp: nowIso,
+            },
+          },
+        ],
       });
 
       const otherBoardAlreadyDone = multiBoards[otherSide].finished;
@@ -2001,7 +2239,28 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
 
     if (allCorrect) {
       const earnedStars = nextAttempts === 1 ? 3 : nextAttempts === 2 ? 2 : 1;
-      const maxLevels = gameType === 'missing' ? MISSING_LEVELS.length : SORT_LEVELS.length;
+      const maxLevels = gameType === 'missing' ? missingLevels.length : sortLevels.length;
+      const elapsedSeconds =
+        roundStartTimeRef.current > 0
+          ? Math.max(1, Math.round((Date.now() - roundStartTimeRef.current) / 1000))
+          : 1;
+      const prevModeStars = persisted.starsByMode[gameType] || {};
+      const bestStars = Math.max(prevModeStars[currentLevel] || 0, earnedStars);
+      const currUnlocked = persisted.unlockedLevelByMode[gameType] || 1;
+      const nextUnlocked =
+        currentLevel >= currUnlocked && currentLevel < maxLevels ? currentLevel + 1 : currUnlocked;
+      const nowIso = new Date().toISOString();
+
+      const progressPayload: ProgressEventPayload = {
+        eventId: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        gameId: gameType === 'missing' ? 'missing-numbers' : 'number-ordering',
+        studentId: currentStudent.id,
+        studentName: currentStudent.name,
+        playMode,
+        level: currentLevel,
+        stars: bestStars,
+        timestamp: nowIso,
+      };
 
       setPlayerScores((prev) =>
         activePlayerTurn === 1
@@ -2017,51 +2276,49 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
         };
       });
 
-      setPersisted((prev) => {
-        const prevModeStars = prev.starsByMode[gameType] || {};
-        const bestStars = Math.max(prevModeStars[currentLevel] || 0, earnedStars);
-        const currUnlocked = prev.unlockedLevelByMode[gameType] || 1;
-        const nextUnlocked =
-          currentLevel >= currUnlocked && currentLevel < maxLevels ? currentLevel + 1 : currUnlocked;
-
-        const payload: ProgressEventPayload = {
-          eventId: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-          gameId: gameType === 'missing' ? 'missing-numbers' : 'number-ordering',
-          studentId: currentStudent.id,
-          studentName: currentStudent.name,
-          playMode,
-          level: currentLevel,
-          stars: bestStars,
-          timestamp: new Date().toISOString(),
-        };
-
-        if (onProgressSync) {
-          Promise.resolve(onProgressSync(payload)).catch(() => { });
-        }
-
-        void submitKioskGameResult({
-          gameSlug: 'number-ordering',
-          mode: playMode === 'individual' ? 'INDIVIDUAL' : 'COOPERATIVE',
-          durationSeconds: 30,
-          players: [
-            {
-              studentId: currentStudent.id,
-              score: earnedStars * 10,
-              correctCount: 1,
-              missCount: Math.max(0, nextAttempts - 1),
-            },
-          ],
-        });
-
-        return {
-          ...prev,
-          unlockedLevelByMode: { ...prev.unlockedLevelByMode, [gameType]: nextUnlocked },
-          starsByMode: {
-            ...prev.starsByMode,
-            [gameType]: { ...prevModeStars, [currentLevel]: bestStars },
+      setPersisted((prev) => ({
+        ...prev,
+        unlockedLevelByMode: { ...prev.unlockedLevelByMode, [gameType]: Math.max(prev.unlockedLevelByMode[gameType] || 1, nextUnlocked) },
+        starsByMode: {
+          ...prev.starsByMode,
+          [gameType]: {
+            ...(prev.starsByMode[gameType] || {}),
+            [currentLevel]: Math.max((prev.starsByMode[gameType] || {})[currentLevel] || 0, bestStars),
           },
-          pendingSyncQueue: [...prev.pendingSyncQueue, payload],
-        };
+        },
+        pendingSyncQueue: [...prev.pendingSyncQueue, progressPayload],
+      }));
+
+      if (onProgressSync) {
+        Promise.resolve(onProgressSync(progressPayload)).catch(() => { });
+      }
+
+      dispatchKioskResult(currentStudent, {
+        gameSlug: 'number-ordering',
+        mode: 'INDIVIDUAL',
+        durationSeconds: elapsedSeconds,
+        settings: {
+          gameType,
+          level: currentLevel,
+          playMode,
+        },
+        players: [
+          {
+            studentId: currentStudent.id,
+            score: earnedStars * 10,
+            correctCount: 1,
+            missCount: Math.max(0, nextAttempts - 1),
+            details: {
+              gameType,
+              level: currentLevel,
+              stars: earnedStars,
+              bestStars,
+              attempts: nextAttempts,
+              playMode,
+              timestamp: nowIso,
+            },
+          },
+        ],
       });
 
       playSuccessFanfare();
@@ -2213,8 +2470,8 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
   const draggingCardObj = draggingCardId ? cards.find((c) => c.id === draggingCardId) || null : null;
   const activeLevelCfg =
     gameType === 'missing'
-      ? MISSING_LEVELS.find((l) => l.level === currentLevel) || MISSING_LEVELS[0]
-      : SORT_LEVELS.find((l) => l.level === currentLevel) || SORT_LEVELS[0];
+      ? missingLevels.find((l) => l.level === currentLevel) || missingLevels[0] || MISSING_LEVELS[0]
+      : sortLevels.find((l) => l.level === currentLevel) || sortLevels[0] || SORT_LEVELS[0];
 
   const isVolumeActive = persisted.soundEnabled && persisted.volumePercent > 0;
 
@@ -2947,10 +3204,10 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
             )}
 
             <div className="grid grid-cols-4 gap-4 sm:gap-6 max-w-3xl mx-auto">
-              {(gameType === 'missing' ? MISSING_LEVELS : SORT_LEVELS).map((cfg) => {
+              {(gameType === 'missing' ? missingLevels : sortLevels).map((cfg) => {
                 const modeUnlocked = persisted.unlockedLevelByMode[gameType] || 1;
                 const modeStars = persisted.starsByMode[gameType] || {};
-                const maxLevels = gameType === 'missing' ? MISSING_LEVELS.length : SORT_LEVELS.length;
+                const maxLevels = gameType === 'missing' ? missingLevels.length : sortLevels.length;
                 const unlockedMax = persisted.demoMode ? maxLevels : modeUnlocked;
                 const isUnlocked = cfg.level <= unlockedMax;
                 const isCurrentTarget = cfg.level === Math.min(modeUnlocked, maxLevels);
@@ -3920,7 +4177,7 @@ export const NumberOrderingGame: React.FC<NumberOrderingGameProps> = ({
                       [selectedClass.id]: Array.from(new Set([...curr, chosen.id])),
                     };
                   });
-                  const maxLevels = gameType === 'missing' ? MISSING_LEVELS.length : SORT_LEVELS.length;
+                  const maxLevels = gameType === 'missing' ? missingLevels.length : sortLevels.length;
                   const nextLvl = currentLevel < maxLevels ? currentLevel + 1 : 1;
                   startLevel(nextLvl, gameType, chosen);
                 }}
