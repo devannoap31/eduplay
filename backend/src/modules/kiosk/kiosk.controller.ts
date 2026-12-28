@@ -17,6 +17,7 @@ import { KioskGuard } from '../../common/guards/kiosk.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { CreateGameSessionDto, RecordScoreDto } from '../game-sessions/dto/game-sessions.dto.js';
 import { GameSessionsService } from '../game-sessions/game-sessions.service.js';
+import { PictureWordMatchQuestionsService } from '../game-center/picture-word-match-questions.service.js';
 import { UpsertMyAccessCodeDto, VerifyAccessCodeDto } from './dto/kiosk.dto.js';
 import { KioskService } from './kiosk.service.js';
 
@@ -25,6 +26,7 @@ export class GameAccessController {
   constructor(
     private readonly kioskService: KioskService,
     private readonly gameSessionsService: GameSessionsService,
+    private readonly pwmQuestionsService: PictureWordMatchQuestionsService,
   ) {}
 
   @Get('my-code')
@@ -53,6 +55,13 @@ export class GameAccessController {
   @UseGuards(KioskGuard)
   getStudents(@KioskContext() kiosk: KioskContextData) {
     return this.kioskService.getScopedStudents(kiosk);
+  }
+
+  @Get('games/picture-word-match/questions')
+  @UseGuards(KioskGuard)
+  async getPictureWordMatchQuestions(@KioskContext() kiosk: KioskContextData) {
+    await this.kioskService.assertGameEnabled(kiosk.schoolId, 'picture-word-match');
+    return this.pwmQuestionsService.findActiveForKiosk(kiosk);
   }
 
   @Post('sessions')

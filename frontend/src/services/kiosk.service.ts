@@ -82,6 +82,31 @@ export async function fetchKioskStudents(): Promise<KioskStudentDto[] | null> {
   }
 }
 
+export interface KioskPictureWordMatchQuestionDto {
+  id: string;
+  category: string;
+  word: string;
+  translation: string;
+  imageUrl: string;
+  sortOrder: number;
+}
+
+export async function fetchKioskPictureWordMatchQuestions(): Promise<
+  KioskPictureWordMatchQuestionDto[]
+> {
+  const code = getStoredGameCode();
+  if (!code) return [];
+
+  try {
+    const res = (await apiClient.get('/game-access/games/picture-word-match/questions', {
+      headers: { 'x-game-code': code },
+    })) as unknown as { questions?: KioskPictureWordMatchQuestionDto[] };
+    return Array.isArray(res?.questions) ? res.questions : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function submitKioskGameResult(params: {
   gameSlug: string;
   mode: 'INDIVIDUAL' | 'COOPERATIVE' | 'TEAM_BATTLE';

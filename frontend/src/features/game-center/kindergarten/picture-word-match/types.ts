@@ -26,7 +26,9 @@ export interface WordMatchItem {
   assetKey: string;
   translation: string;
   category: SpecificAnimalCategoryId;
-  crop: AnimalCrop;
+  crop?: AnimalCrop;
+  imageUrl?: string;
+  isCustom?: boolean;
 }
 
 export interface AnimalCategory {
@@ -53,6 +55,7 @@ export type BackgroundId = 'bg-1.webp' | 'bg-2.webp' | 'bg-3.webp' | 'bg-4.webp'
 export interface StudentPlayer {
   id: string;
   name: string;
+  isMock?: boolean;
 }
 
 export interface StudentRoundRecord {

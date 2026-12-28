@@ -7,9 +7,11 @@ import {
   GAME_BACKGROUNDS,
   ICON_ASSETS,
   STUDENT_AVATAR_ASSETS,
+  buildDynamicAnimalCategories,
   buildQuestionsForCategory,
   findAnimalByWord,
   getExpectedAnimalSoundFilename,
+  mergeAnimalBankWithCustomQuestions,
   resolveAnimalSoundUrl,
   resolveStudentAvatarAssetKey,
 } from './animals.data';
@@ -107,5 +109,70 @@ describe('Picture Word Match - Animals World Data & Assets', () => {
       resolvedUrls.add(audioUrl as string);
     }
     expect(resolvedUrls.size).toBe(30);
+  });
+
+  it('keeps all 30 built-in animals intact, prioritizes built-in over duplicate custom words, and merges unique custom words deterministically', () => {
+    const merged = mergeAnimalBankWithCustomQuestions([
+      {
+        id: 'q-dup-builtin',
+        category: 'pets',
+        word: ' cat ',
+        translation: 'Kucing Kustom',
+        imageUrl: '/uploads/custom-cat.webp',
+        sortOrder: 1,
+      },
+      {
+        id: 'q-custom-b',
+        category: 'wild',
+        word: 'Panda',
+        translation: 'Panda B',
+        imageUrl: '/uploads/panda-b.webp',
+        sortOrder: 20,
+      },
+      {
+        id: 'q-custom-a',
+        category: 'wild',
+        word: ' panda ',
+        translation: 'Panda A',
+        imageUrl: '/uploads/panda-a.webp',
+        sortOrder: 5,
+      },
+      {
+        id: 'q-invalid-cat',
+        category: 'unknown',
+        word: 'Dragon',
+        translation: 'Naga',
+        imageUrl: '/uploads/dragon.webp',
+        sortOrder: 1,
+      },
+    ]);
+
+    expect(merged).toHaveLength(31);
+    const builtInCat = merged.find((item) => item.word === 'Cat');
+    expect(builtInCat?.id).toBe('01-cat');
+    expect(builtInCat?.isCustom).toBeUndefined();
+    expect(builtInCat?.assetKey).toBe('animals/01_cat.webp');
+
+    const customPanda = merged.find((item) => item.word.toLowerCase() === 'panda');
+    expect(customPanda?.id).toBe('custom-q-custom-a');
+    expect(customPanda?.word).toBe('panda');
+    expect(customPanda?.translation).toBe('Panda A');
+    expect(customPanda?.isCustom).toBe(true);
+    expect(customPanda?.imageUrl).toContain('/uploads/panda-a.webp');
+
+    const categories = buildDynamicAnimalCategories(merged, 10);
+    expect(categories.find((c) => c.id === 'all')?.questionCount).toBe(31);
+    expect(categories.find((c) => c.id === 'all')?.maxScore).toBe(310);
+    expect(categories.find((c) => c.id === 'wild')?.questionCount).toBe(6);
+    expect(categories.find((c) => c.id === 'pets')?.questionCount).toBe(5);
+
+    const wildQuestions = buildQuestionsForCategory('wild', merged);
+    expect(wildQuestions).toHaveLength(6);
+    expect(new Set(wildQuestions.map((q) => q.animal.word.toLowerCase())).size).toBe(6);
+    for (const q of wildQuestions) {
+      expect(q.options).toHaveLength(3);
+      expect(new Set(q.options).size).toBe(3);
+      expect(q.options).toContain(q.animal.word);
+    }
   });
 });
