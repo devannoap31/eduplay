@@ -8,6 +8,8 @@ import {
   type KioskStudentDto,
 } from '../../../../services/kiosk.service';
 import {
+  DEFAULT_NUMBER_ORDERING_MISSING_LEVELS,
+  DEFAULT_NUMBER_ORDERING_SORT_LEVELS,
   fetchNumberOrderingContent,
   type NumberOrderingMissingLevelConfig,
   type NumberOrderingSortLevelConfig,
@@ -306,27 +308,9 @@ function enqueueKioskSyncItem(item: KioskSyncQueueItem): void {
   writeKioskSyncQueue([...existing, item]);
 }
 
-const SORT_LEVELS: SortLevelConfig[] = [
-  { level: 1, label: 'LEVEL 01', slotCount: 3, defaultOrder: 'asc', pools: [[1, 2, 3], [2, 3, 4], [3, 4, 5], [1, 3, 5]] },
-  { level: 2, label: 'LEVEL 02', slotCount: 3, defaultOrder: 'desc', pools: [[4, 5, 6], [5, 6, 7], [2, 4, 6], [7, 8, 9]] },
-  { level: 3, label: 'LEVEL 03', slotCount: 4, defaultOrder: 'asc', pools: [[1, 2, 3, 4], [2, 3, 4, 5], [4, 5, 6, 7], [6, 7, 8, 9]] },
-  { level: 4, label: 'LEVEL 04', slotCount: 4, defaultOrder: 'desc', pools: [[2, 4, 6, 8], [1, 3, 5, 7], [3, 5, 7, 9], [5, 6, 7, 8]] },
-  { level: 5, label: 'LEVEL 05', slotCount: 4, defaultOrder: 'asc', pools: [[3, 6, 8, 10], [7, 8, 9, 10], [2, 5, 8, 10], [4, 6, 9, 10]] },
-  { level: 6, label: 'LEVEL 06', slotCount: 5, defaultOrder: 'asc', pools: [[1, 2, 3, 4, 5], [3, 4, 5, 6, 7], [6, 7, 8, 9, 10], [2, 4, 6, 8, 10]] },
-  { level: 7, label: 'LEVEL 07', slotCount: 5, defaultOrder: 'desc', pools: [[1, 3, 5, 7, 9], [4, 5, 6, 7, 8], [8, 9, 10, 11, 12], [10, 11, 12, 13, 14]] },
-  { level: 8, label: 'LEVEL 08', slotCount: 5, defaultOrder: 'asc', pools: [[11, 12, 13, 14, 15], [10, 12, 14, 16, 18], [15, 16, 17, 18, 19], [12, 14, 16, 18, 20]] },
-];
+const SORT_LEVELS: SortLevelConfig[] = DEFAULT_NUMBER_ORDERING_SORT_LEVELS;
 
-const MISSING_LEVELS: MissingLevelConfig[] = [
-  { level: 1, label: 'LEVEL 01', slotCount: 3, missingCount: 1, sequences: [[1, 2, 3], [2, 3, 4], [3, 4, 5]], distractors: [6, 7, 8] },
-  { level: 2, label: 'LEVEL 02', slotCount: 3, missingCount: 1, sequences: [[4, 5, 6], [5, 6, 7], [7, 8, 9]], distractors: [2, 3, 10] },
-  { level: 3, label: 'LEVEL 03', slotCount: 4, missingCount: 2, sequences: [[1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6]], distractors: [8, 9, 10] },
-  { level: 4, label: 'LEVEL 04', slotCount: 4, missingCount: 2, sequences: [[5, 6, 7, 8], [6, 7, 8, 9], [7, 8, 9, 10]], distractors: [1, 2, 4] },
-  { level: 5, label: 'LEVEL 05', slotCount: 4, missingCount: 2, sequences: [[2, 4, 6, 8], [1, 3, 5, 7], [4, 6, 8, 10]], distractors: [3, 5, 9] },
-  { level: 6, label: 'LEVEL 06', slotCount: 5, missingCount: 2, sequences: [[1, 2, 3, 4, 5], [4, 5, 6, 7, 8], [6, 7, 8, 9, 10]], distractors: [11, 12, 3] },
-  { level: 7, label: 'LEVEL 07', slotCount: 5, missingCount: 3, sequences: [[8, 9, 10, 11, 12], [10, 11, 12, 13, 14], [11, 12, 13, 14, 15]], distractors: [5, 7, 17] },
-  { level: 8, label: 'LEVEL 08', slotCount: 5, missingCount: 3, sequences: [[12, 14, 16, 18, 20], [15, 16, 17, 18, 19], [16, 17, 18, 19, 20]], distractors: [10, 11, 13] },
-];
+const MISSING_LEVELS: MissingLevelConfig[] = DEFAULT_NUMBER_ORDERING_MISSING_LEVELS;
 
 const NUMBER_WORDS_ID: Record<number, string> = {
   1: 'satu',

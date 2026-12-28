@@ -58,6 +58,45 @@ export interface NumberOrderingContentResult {
   gameTitle?: string;
 }
 
+export interface SaveGameConfigurationItem {
+  level: number;
+  title: string;
+  difficulty?: string;
+  status?: GameActiveStatus;
+  configData: Record<string, unknown>;
+}
+
+export const DEFAULT_NUMBER_ORDERING_SORT_LEVELS: NumberOrderingSortLevelConfig[] = [
+  { level: 1, label: 'LEVEL 01', slotCount: 3, defaultOrder: 'asc', pools: [[1, 2, 3], [2, 3, 4], [3, 4, 5], [1, 3, 5]] },
+  { level: 2, label: 'LEVEL 02', slotCount: 3, defaultOrder: 'desc', pools: [[4, 5, 6], [5, 6, 7], [2, 4, 6], [7, 8, 9]] },
+  { level: 3, label: 'LEVEL 03', slotCount: 4, defaultOrder: 'asc', pools: [[1, 2, 3, 4], [2, 3, 4, 5], [4, 5, 6, 7], [6, 7, 8, 9]] },
+  { level: 4, label: 'LEVEL 04', slotCount: 4, defaultOrder: 'desc', pools: [[2, 4, 6, 8], [1, 3, 5, 7], [3, 5, 7, 9], [5, 6, 7, 8]] },
+  { level: 5, label: 'LEVEL 05', slotCount: 4, defaultOrder: 'asc', pools: [[3, 6, 8, 10], [7, 8, 9, 10], [2, 5, 8, 10], [4, 6, 9, 10]] },
+  { level: 6, label: 'LEVEL 06', slotCount: 5, defaultOrder: 'asc', pools: [[1, 2, 3, 4, 5], [3, 4, 5, 6, 7], [6, 7, 8, 9, 10], [2, 4, 6, 8, 10]] },
+  { level: 7, label: 'LEVEL 07', slotCount: 5, defaultOrder: 'desc', pools: [[1, 3, 5, 7, 9], [4, 5, 6, 7, 8], [8, 9, 10, 11, 12], [10, 11, 12, 13, 14]] },
+  { level: 8, label: 'LEVEL 08', slotCount: 5, defaultOrder: 'asc', pools: [[11, 12, 13, 14, 15], [10, 12, 14, 16, 18], [15, 16, 17, 18, 19], [12, 14, 16, 18, 20]] },
+];
+
+export const DEFAULT_NUMBER_ORDERING_MISSING_LEVELS: NumberOrderingMissingLevelConfig[] = [
+  { level: 1, label: 'LEVEL 01', slotCount: 3, missingCount: 1, sequences: [[1, 2, 3], [2, 3, 4], [3, 4, 5]], distractors: [6, 7, 8] },
+  { level: 2, label: 'LEVEL 02', slotCount: 3, missingCount: 1, sequences: [[4, 5, 6], [5, 6, 7], [7, 8, 9]], distractors: [2, 3, 10] },
+  { level: 3, label: 'LEVEL 03', slotCount: 4, missingCount: 2, sequences: [[1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6]], distractors: [8, 9, 10] },
+  { level: 4, label: 'LEVEL 04', slotCount: 4, missingCount: 2, sequences: [[5, 6, 7, 8], [6, 7, 8, 9], [7, 8, 9, 10]], distractors: [1, 2, 4] },
+  { level: 5, label: 'LEVEL 05', slotCount: 4, missingCount: 2, sequences: [[2, 4, 6, 8], [1, 3, 5, 7], [4, 6, 8, 10]], distractors: [3, 5, 9] },
+  { level: 6, label: 'LEVEL 06', slotCount: 5, missingCount: 2, sequences: [[1, 2, 3, 4, 5], [4, 5, 6, 7, 8], [6, 7, 8, 9, 10]], distractors: [11, 12, 3] },
+  { level: 7, label: 'LEVEL 07', slotCount: 5, missingCount: 3, sequences: [[8, 9, 10, 11, 12], [10, 11, 12, 13, 14], [11, 12, 13, 14, 15]], distractors: [5, 7, 17] },
+  { level: 8, label: 'LEVEL 08', slotCount: 5, missingCount: 3, sequences: [[12, 14, 16, 18, 20], [15, 16, 17, 18, 19], [16, 17, 18, 19, 20]], distractors: [10, 11, 13] },
+];
+
+function clearCachedGame(slug: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(`${GAME_CONTENT_CACHE_PREFIX}${slug}`);
+  } catch {
+    // Abaikan jika localStorage dibatasi
+  }
+}
+
 function readCachedGame(slug: string): GameDetailDto | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -118,6 +157,9 @@ export async function fetchGameBySlug(slug: string): Promise<GameDetailDto | nul
     };
     if (normalized.configurations.length > 0) {
       writeCachedGame(slug, normalized);
+    } else {
+      // Backend aktif tetapi konfigurasi kosong (mis. setelah reset) -> bersihkan cache usang
+      clearCachedGame(slug);
     }
     return normalized;
   } catch {
@@ -134,11 +176,15 @@ export async function fetchGameConfigurations<T>(
   fallback: T,
 ): Promise<{ data: T; source: 'backend' | 'cache' | 'fallback' }> {
   const remote = await fetchGameBySlug(slug);
-  if (remote && remote.configurations.length > 0) {
-    const mapped = mapper(remote.configurations, remote);
-    if (mapped !== null) {
-      return { data: mapped, source: 'backend' };
+  if (remote) {
+    if (remote.configurations.length > 0) {
+      const mapped = mapper(remote.configurations, remote);
+      if (mapped !== null) {
+        return { data: mapped, source: 'backend' };
+      }
     }
+    // Server merespons namun belum ada konfigurasi -> gunakan fallback bawaan
+    return { data: fallback, source: 'fallback' };
   }
 
   const cached = readCachedGame(slug);
@@ -232,37 +278,156 @@ function mergeNumberOrderingConfigs(
 
   if (activeConfigs.length === 0) return null;
 
-  const sortMap = new Map<number, NumberOrderingSortLevelConfig>();
-  fallbackSort.forEach((item) => sortMap.set(item.level, item));
-
-  const missingMap = new Map<number, NumberOrderingMissingLevelConfig>();
-  fallbackMissing.forEach((item) => missingMap.set(item.level, item));
-
-  let hasCustomSort = false;
-  let hasCustomMissing = false;
+  const sortFromRemote: NumberOrderingSortLevelConfig[] = [];
+  const missingFromRemote: NumberOrderingMissingLevelConfig[] = [];
 
   for (const cfg of activeConfigs) {
     const parsedSort = parseSortConfig(cfg);
     if (parsedSort) {
-      sortMap.set(parsedSort.level, parsedSort);
-      hasCustomSort = true;
+      sortFromRemote.push(parsedSort);
     }
 
     const parsedMissing = parseMissingConfig(cfg);
     if (parsedMissing) {
-      missingMap.set(parsedMissing.level, parsedMissing);
-      hasCustomMissing = true;
+      missingFromRemote.push(parsedMissing);
     }
   }
 
-  if (!hasCustomSort && !hasCustomMissing) {
+  if (sortFromRemote.length === 0 && missingFromRemote.length === 0) {
     return null;
   }
 
   return {
-    sortLevels: Array.from(sortMap.values()).sort((a, b) => a.level - b.level),
-    missingLevels: Array.from(missingMap.values()).sort((a, b) => a.level - b.level),
+    sortLevels:
+      sortFromRemote.length > 0
+        ? sortFromRemote.sort((a, b) => a.level - b.level)
+        : fallbackSort,
+    missingLevels:
+      missingFromRemote.length > 0
+        ? missingFromRemote.sort((a, b) => a.level - b.level)
+        : fallbackMissing,
   };
+}
+
+function resolveDifficultyForLevel(level: number): 'EASY' | 'MEDIUM' | 'HARD' {
+  if (level <= 3) return 'EASY';
+  if (level <= 6) return 'MEDIUM';
+  return 'HARD';
+}
+
+/**
+ * Menyusun payload `configurations` kanonis untuk `PUT /api/v1/games/number-ordering/configurations`
+ * agar 100% sinkron dengan parser `fetchNumberOrderingContent` dan tabel `game_configurations`.
+ */
+export function buildNumberOrderingConfigurationPayload(
+  sortLevels: NumberOrderingSortLevelConfig[],
+  missingLevels: NumberOrderingMissingLevelConfig[],
+): SaveGameConfigurationItem[] {
+  const sortByLevel = new Map<number, NumberOrderingSortLevelConfig>();
+  sortLevels.forEach((lvl) => sortByLevel.set(lvl.level, lvl));
+
+  const missingByLevel = new Map<number, NumberOrderingMissingLevelConfig>();
+  missingLevels.forEach((lvl) => missingByLevel.set(lvl.level, lvl));
+
+  const allLevels = Array.from(
+    new Set([...sortByLevel.keys(), ...missingByLevel.keys()]),
+  ).sort((a, b) => a - b);
+
+  return allLevels.map((level) => {
+    const sortCfg = sortByLevel.get(level);
+    const missingCfg = missingByLevel.get(level);
+    const label = formatLevelLabel(level, sortCfg?.label ?? missingCfg?.label);
+    const configData: Record<string, unknown> = { label };
+
+    if (sortCfg) {
+      configData.sort = {
+        slotCount: sortCfg.slotCount,
+        defaultOrder: sortCfg.defaultOrder,
+        pools: sortCfg.pools,
+      };
+    }
+
+    if (missingCfg) {
+      configData.missing = {
+        slotCount: missingCfg.slotCount,
+        missingCount: missingCfg.missingCount,
+        sequences: missingCfg.sequences,
+        distractors: missingCfg.distractors,
+      };
+    }
+
+    return {
+      level,
+      title: label,
+      difficulty: resolveDifficultyForLevel(level),
+      status: 'ACTIVE',
+      configData,
+    };
+  });
+}
+
+/**
+ * Menyimpan konfigurasi level game ke backend (`PUT /api/v1/games/:slug/configurations`).
+ */
+export async function saveGameConfigurations(
+  slug: string,
+  configurations: SaveGameConfigurationItem[],
+  replaceAll = true,
+): Promise<GameDetailDto> {
+  const updated = (await apiClient.put(
+    `/games/${encodeURIComponent(slug)}/configurations`,
+    { configurations, replaceAll },
+  )) as unknown as GameDetailDto;
+
+  if (updated && typeof updated === 'object') {
+    const normalized: GameDetailDto = {
+      ...updated,
+      configurations: Array.isArray(updated.configurations) ? updated.configurations : [],
+    };
+    if (normalized.configurations.length > 0) {
+      writeCachedGame(slug, normalized);
+    } else {
+      clearCachedGame(slug);
+    }
+    return normalized;
+  }
+
+  return updated;
+}
+
+/**
+ * Mereset seluruh konfigurasi kustom game di backend (`DELETE /api/v1/games/:slug/configurations`).
+ */
+export async function resetGameConfigurations(slug: string): Promise<void> {
+  await apiClient.delete(`/games/${encodeURIComponent(slug)}/configurations`);
+  clearCachedGame(slug);
+}
+
+export async function saveNumberOrderingConfigurations(
+  sortLevels: NumberOrderingSortLevelConfig[],
+  missingLevels: NumberOrderingMissingLevelConfig[],
+  slug = 'number-ordering',
+): Promise<NumberOrderingContentResult> {
+  const payload = buildNumberOrderingConfigurationPayload(sortLevels, missingLevels);
+  const updated = await saveGameConfigurations(slug, payload, true);
+  const merged = mergeNumberOrderingConfigs(
+    updated.configurations,
+    DEFAULT_NUMBER_ORDERING_SORT_LEVELS,
+    DEFAULT_NUMBER_ORDERING_MISSING_LEVELS,
+  );
+
+  return {
+    sortLevels: merged?.sortLevels ?? sortLevels,
+    missingLevels: merged?.missingLevels ?? missingLevels,
+    source: 'backend',
+    gameTitle: updated.title,
+  };
+}
+
+export async function resetNumberOrderingConfigurations(
+  slug = 'number-ordering',
+): Promise<void> {
+  await resetGameConfigurations(slug);
 }
 
 /**

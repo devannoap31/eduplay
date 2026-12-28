@@ -8,6 +8,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Star,
   Trash2,
   UserRound,
   X,
@@ -33,6 +34,22 @@ interface IssuedCodeBanner {
   expiresAt: string;
 }
 
+interface StudentGameScoreItem {
+  id: string;
+  score: number;
+  accuracy: number | null;
+  durationSec: number | null;
+  details: {
+    level?: number;
+    stars?: number;
+    gameType?: string;
+  } | null;
+  createdAt: string;
+  session: {
+    game: { slug: string; title: string; category: string };
+  };
+}
+
 export const TeacherStudentsPage: React.FC = () => {
   const { user } = useAuthStore();
   const schoolStage = user?.schoolContext?.schoolStage;
@@ -54,6 +71,32 @@ export const TeacherStudentsPage: React.FC = () => {
 
   // Detail modal
   const [detailStudent, setDetailStudent] = useState<RootStudentItem | null>(null);
+  const [detailScores, setDetailScores] = useState<StudentGameScoreItem[]>([]);
+  const [detailScoresForId, setDetailScoresForId] = useState<string | null>(null);
+  const detailScoresLoading = Boolean(detailStudent && detailScoresForId !== detailStudent.id);
+
+  useEffect(() => {
+    if (!detailStudent) return;
+    const studentId = detailStudent.id;
+    let active = true;
+    (apiClient.get(`/progress/students/${studentId}`) as Promise<{
+      gameScores?: StudentGameScoreItem[];
+    }>)
+      .then((res) => {
+        if (!active) return;
+        setDetailScores(Array.isArray(res.gameScores) ? res.gameScores.slice(0, 5) : []);
+      })
+      .catch(() => {
+        if (!active) return;
+        setDetailScores([]);
+      })
+      .finally(() => {
+        if (active) setDetailScoresForId(studentId);
+      });
+    return () => {
+      active = false;
+    };
+  }, [detailStudent]);
 
   // Add / Edit modal
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
@@ -495,6 +538,59 @@ export const TeacherStudentsPage: React.FC = () => {
                   </dd>
                 </div>
               </dl>
+
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                  Skor Game Center Terbaru
+                </p>
+                {detailScoresLoading ? (
+                  <p className="text-xs text-slate-500">Memuat riwayat skor...</p>
+                ) : detailScores.length === 0 ? (
+                  <p className="text-xs text-slate-500">Belum ada riwayat skor Game Center.</p>
+                ) : (
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
+                    {detailScores.map((item) => {
+                      const modeLabel =
+                        item.details?.gameType === 'sort'
+                          ? 'Urutkan'
+                          : item.details?.gameType === 'missing'
+                            ? 'Angka Hilang'
+                            : null;
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900 truncate">
+                              {item.session.game.title}
+                              {modeLabel ? ` • ${modeLabel}` : ''}
+                            </p>
+                            <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                              {item.details?.level ? <span>Lv. {item.details.level}</span> : null}
+                              {typeof item.details?.stars === 'number' ? (
+                                <span className="inline-flex items-center gap-0.5 text-amber-600 font-bold">
+                                  <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
+                                  {item.details.stars}
+                                </span>
+                              ) : null}
+                              {item.accuracy !== null ? (
+                                <span>{Math.round(item.accuracy)}%</span>
+                              ) : null}
+                              {item.durationSec !== null ? (
+                                <span>{item.durationSec} dtk</span>
+                              ) : null}
+                            </p>
+                          </div>
+                          <span className="font-black text-indigo-700 shrink-0">
+                            {item.score}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <Button
