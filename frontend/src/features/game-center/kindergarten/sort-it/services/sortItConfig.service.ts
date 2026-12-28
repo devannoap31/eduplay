@@ -30,8 +30,10 @@ import type {
   MathOperator,
   ShapeKind,
   SortColor,
+  SortItAssetEntry,
   SortItCustomBankItem,
   SortItCustomShapeBasket,
+  SortItCustomUploadedAsset,
   SortItDashboardConfig,
   TeacherAdditionModeConfig,
   TeacherColorModeConfig,
@@ -93,6 +95,7 @@ const HABITAT_PHRASES: Record<HabitatKind, string> = {
 export function createDefaultSortItConfig(): SortItDashboardConfig {
   return {
     version: 1,
+    customAssets: [],
     color: {
       drawCount4: 8,
       drawCount6: 10,
@@ -151,6 +154,21 @@ function cleanCustomItems(val: unknown): SortItCustomBankItem[] {
   )
 }
 
+function cleanUploadedAssets(val: unknown): SortItCustomUploadedAsset[] {
+  if (!Array.isArray(val)) return []
+  return val
+    .filter(
+      (item): item is SortItCustomUploadedAsset =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof (item as SortItCustomUploadedAsset).id === 'string' &&
+        typeof (item as SortItCustomUploadedAsset).label === 'string' &&
+        typeof (item as SortItCustomUploadedAsset).imageSrc === 'string' &&
+        (item as SortItCustomUploadedAsset).imageSrc.startsWith('data:image/')
+    )
+    .slice(0, 30)
+}
+
 function cleanCustomShapes(val: unknown): SortItCustomShapeBasket[] {
   if (!Array.isArray(val)) return []
   const validSilhouettes: BuiltInShapeKind[] = [
@@ -188,6 +206,7 @@ export function normalizeSortItConfig(raw: unknown): SortItDashboardConfig {
 
   return {
     version: 1,
+    customAssets: cleanUploadedAssets(r.customAssets),
     color: {
       drawCount4: clampCount(r.color?.drawCount4, 4, 16, def.color.drawCount4),
       drawCount6: clampCount(r.color?.drawCount6, 6, 18, def.color.drawCount6),
@@ -222,15 +241,23 @@ export function normalizeSortItConfig(raw: unknown): SortItDashboardConfig {
       questionLimit: clampCount(r.math?.questionLimit, 3, 12, def.math.questionLimit),
       selectedFruitNames: cleanStringArray(r.math?.selectedFruitNames, []),
       customQuestions: Array.isArray(r.math?.customQuestions)
-        ? r.math.customQuestions.filter(
-            (q) =>
-              Boolean(q) &&
-              typeof q === 'object' &&
-              typeof q.leftCount === 'number' &&
-              typeof q.rightCount === 'number' &&
-              q.leftCount >= 1 &&
-              q.rightCount >= 1
-          )
+        ? r.math.customQuestions
+            .filter(
+              (q) =>
+                Boolean(q) &&
+                typeof q === 'object' &&
+                typeof q.leftCount === 'number' &&
+                typeof q.rightCount === 'number' &&
+                q.leftCount >= 1 &&
+                q.rightCount >= 1
+            )
+            .map((q) => ({
+              ...q,
+              slotNumber:
+                typeof q.slotNumber === 'number' && q.slotNumber >= 1
+                  ? Math.round(q.slotNumber)
+                  : null,
+            }))
         : [],
     },
   }
@@ -323,11 +350,12 @@ export async function fetchRuntimeSortItConfig(): Promise<SortItDashboardConfig 
 function buildExtraSortItems(
   extraItems: readonly SortItCustomBankItem[],
   mode: 'color' | 'shape' | 'habitat',
-  customShapeLabelMap?: ReadonlyMap<string, string>
+  customShapeLabelMap?: ReadonlyMap<string, string>,
+  customAssetMap?: ReadonlyMap<string, SortItAssetEntry>
 ): Omit<GameObjectItem, 'sorted'>[] {
   const result: Omit<GameObjectItem, 'sorted'>[] = []
   for (const extra of extraItems) {
-    const entry = SORT_IT_ASSET_MAP[extra.assetId]
+    const entry = SORT_IT_ASSET_MAP[extra.assetId] ?? customAssetMap?.get(extra.assetId)
     if (!entry) continue
 
     if (mode === 'color') {
@@ -411,14 +439,34 @@ export function buildRuntimeSortItOverrides(
 ): ResolvedSortItRuntimeConfig | null {
   if (!config) return null
 
+  const customAssetMap = new Map<string, SortItAssetEntry>(
+    (config.customAssets ?? []).map((ca) => [
+      ca.id,
+      {
+        id: ca.id,
+        label: ca.label,
+        category: 'custom',
+        imageSrc: ca.imageSrc,
+        variant: 'ball',
+        defaultColor: ca.defaultColor ?? 'blue',
+      },
+    ])
+  )
+
   // 1. Tebak Warna (4 Warna & 6 Warna)
   const pool4Ids = new Set(config.color.selectedItemIds4)
   const base4 = COLOR_BASIC_POOL.filter((item) => pool4Ids.has(item.id))
-  const items4 = [...base4, ...buildExtraSortItems(config.color.extraItems4, 'color')]
+  const items4 = [
+    ...base4,
+    ...buildExtraSortItems(config.color.extraItems4, 'color', undefined, customAssetMap),
+  ]
 
   const pool6Ids = new Set(config.color.selectedItemIds6)
   const base6 = COLOR_RAINBOW_POOL.filter((item) => pool6Ids.has(item.id))
-  const items6 = [...base6, ...buildExtraSortItems(config.color.extraItems6, 'color')]
+  const items6 = [
+    ...base6,
+    ...buildExtraSortItems(config.color.extraItems6, 'color', undefined, customAssetMap),
+  ]
 
   const colorModes: TeacherColorModeConfig[] = [
     {
@@ -464,7 +512,8 @@ export function buildRuntimeSortItOverrides(
   const extraShapeItems = buildExtraSortItems(
     config.shape.extraItems,
     'shape',
-    customShapeLabelMap
+    customShapeLabelMap,
+    customAssetMap
   ).filter((item) => resolvedShapeKeySet.has(item.targetKey))
   const combinedShapeItems = [...baseShapes, ...extraShapeItems]
   const finalShapeItems =
@@ -495,7 +544,7 @@ export function buildRuntimeSortItOverrides(
   const baseHabitat = HABITAT_POOL.filter((item) => habitatIds.has(item.id))
   const habitatItems = [
     ...baseHabitat,
-    ...buildExtraSortItems(config.habitat.extraItems, 'habitat'),
+    ...buildExtraSortItems(config.habitat.extraItems, 'habitat', undefined, customAssetMap),
   ]
   const habitatLevel: GameLevel = {
     ...defaultHabitatLevel,

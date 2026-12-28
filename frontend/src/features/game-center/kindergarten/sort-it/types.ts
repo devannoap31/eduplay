@@ -177,6 +177,7 @@ export interface TeacherAdditionQuestionTemplate {
   rightCount: number
   fruitVariant?: ObjectVariant
   fruitName?: string
+  slotNumber?: number | null
   choices?: number[]
 }
 
@@ -191,7 +192,7 @@ export interface TeacherAdditionModeConfig {
   customQuestions?: TeacherAdditionQuestionTemplate[]
 }
 
-export type SortItAssetCategory = 'fruit' | 'object' | 'animal' | 'shape' | 'shadow'
+export type SortItAssetCategory = 'fruit' | 'object' | 'animal' | 'shape' | 'shadow' | 'custom'
 
 /** 1 item dalam Bank Semua Aset Sort It! untuk dipilih dengan mudah oleh guru di Dashboard. */
 export interface SortItAssetEntry {
@@ -214,9 +215,18 @@ export interface SortItCustomBankItem {
   targetKey: string
 }
 
+/** Foto khusus yang diunggah & diproses otomatis menjadi aset .webp oleh guru di Dashboard. */
+export interface SortItCustomUploadedAsset {
+  id: string
+  label: string
+  imageSrc: string
+  defaultColor: SortColor
+}
+
 /** Konfigurasi penuh editor soal Sort It! per akun guru/admin di Dashboard. */
 export interface SortItDashboardConfig {
   version: 1
+  customAssets?: SortItCustomUploadedAsset[]
   color: {
     drawCount4: number
     drawCount6: number

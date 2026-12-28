@@ -39,6 +39,7 @@ import type {
   SortColor,
   SortItAssetEntry,
   SortItCustomShapeBasket,
+  SortItCustomUploadedAsset,
   SortItDashboardConfig,
   TeacherAdditionQuestionTemplate,
 } from '../../game-center/kindergarten/sort-it/types';
@@ -217,6 +218,9 @@ export const SortItEditor: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(() =>
+    JSON.stringify(createDefaultSortItConfig()),
+  );
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null,
   );
@@ -236,6 +240,7 @@ export const SortItEditor: React.FC = () => {
   const [customLeft, setCustomLeft] = useState(2);
   const [customRight, setCustomRight] = useState(3);
   const [customFruitName, setCustomFruitName] = useState(ADDITION_FRUITS[0]?.name ?? 'Apel');
+  const [customSlotChoice, setCustomSlotChoice] = useState<string>('1');
 
   useEffect(() => {
     let active = true;
@@ -243,6 +248,7 @@ export const SortItEditor: React.FC = () => {
       .then((loaded) => {
         if (!active) return;
         setConfig(loaded);
+        setSavedSnapshot(JSON.stringify(loaded));
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -258,6 +264,7 @@ export const SortItEditor: React.FC = () => {
     try {
       const saved = await saveTeacherSortItConfig(config);
       setConfig(saved);
+      setSavedSnapshot(JSON.stringify(saved));
       setStatusMsg({
         type: 'success',
         text: 'Pengaturan soal Sort It! berhasil disimpan dan langsung berlaku untuk kode akses akun ini.',
@@ -282,6 +289,11 @@ export const SortItEditor: React.FC = () => {
       text: 'Dikembalikan ke daftar soal bawaan. Klik "Simpan Perubahan" untuk menerapkan.',
     });
   };
+
+  const hasUnsavedChanges = useMemo(
+    () => !isLoading && JSON.stringify(config) !== savedSnapshot,
+    [config, isLoading, savedSnapshot],
+  );
 
   const handleTabChange = (tab: EditorTab): void => {
     setActiveTab(tab);
@@ -320,57 +332,96 @@ export const SortItEditor: React.FC = () => {
     return new Set<string>();
   }, [config, pickerMode]);
 
-  const handleAddAssetFromPicker = (entry: SortItAssetEntry, targetKey: string): void => {
+  const assetById = useMemo(() => {
+    const map: Record<string, SortItAssetEntry> = { ...SORT_IT_ASSET_MAP };
+    for (const ca of config.customAssets ?? []) {
+      map[ca.id] = {
+        id: ca.id,
+        label: ca.label,
+        category: 'custom',
+        imageSrc: ca.imageSrc,
+        variant: 'ball',
+        defaultColor: ca.defaultColor ?? 'blue',
+      };
+    }
+    return map;
+  }, [config.customAssets]);
+
+  const appendExtraItemForMode = (
+    prev: SortItDashboardConfig,
+    mode: typeof pickerMode,
+    assetId: string,
+    label: string,
+    targetKey: string,
+  ): SortItDashboardConfig => {
     const newItem = {
-      id: `custom-${pickerMode}-${entry.id}-${targetKey}-${Date.now().toString(36)}`,
-      assetId: entry.id,
-      name: entry.label,
+      id: `custom-${mode}-${assetId}-${targetKey}-${Date.now().toString(36)}`,
+      assetId,
+      name: label,
       targetKey,
     };
+    if (mode === 'color4') {
+      if (prev.color.extraItems4.some((i) => i.assetId === assetId && i.targetKey === targetKey)) {
+        return prev;
+      }
+      return { ...prev, color: { ...prev.color, extraItems4: [...prev.color.extraItems4, newItem] } };
+    }
+    if (mode === 'color6') {
+      if (prev.color.extraItems6.some((i) => i.assetId === assetId && i.targetKey === targetKey)) {
+        return prev;
+      }
+      return { ...prev, color: { ...prev.color, extraItems6: [...prev.color.extraItems6, newItem] } };
+    }
+    if (mode === 'shape') {
+      if (prev.shape.extraItems.some((i) => i.assetId === assetId && i.targetKey === targetKey)) {
+        return prev;
+      }
+      return { ...prev, shape: { ...prev.shape, extraItems: [...prev.shape.extraItems, newItem] } };
+    }
+    if (mode === 'habitat') {
+      if (prev.habitat.extraItems.some((i) => i.assetId === assetId && i.targetKey === targetKey)) {
+        return prev;
+      }
+      return { ...prev, habitat: { ...prev.habitat, extraItems: [...prev.habitat.extraItems, newItem] } };
+    }
+    return prev;
+  };
 
+  const handleAddAssetFromPicker = (entry: SortItAssetEntry, targetKey: string): void => {
+    setConfig((prev) =>
+      appendExtraItemForMode(prev, pickerMode, entry.id, entry.label, targetKey),
+    );
+  };
+
+  const handleUploadCustomAsset = (
+    asset: SortItCustomUploadedAsset,
+    targetKey: string,
+  ): void => {
     setConfig((prev) => {
-      if (pickerMode === 'color4') {
-        const exists = prev.color.extraItems4.some(
-          (i) => i.assetId === entry.id && i.targetKey === targetKey,
-        );
-        if (exists) return prev;
-        return {
-          ...prev,
-          color: { ...prev.color, extraItems4: [...prev.color.extraItems4, newItem] },
-        };
-      }
-      if (pickerMode === 'color6') {
-        const exists = prev.color.extraItems6.some(
-          (i) => i.assetId === entry.id && i.targetKey === targetKey,
-        );
-        if (exists) return prev;
-        return {
-          ...prev,
-          color: { ...prev.color, extraItems6: [...prev.color.extraItems6, newItem] },
-        };
-      }
-      if (pickerMode === 'shape') {
-        const exists = prev.shape.extraItems.some(
-          (i) => i.assetId === entry.id && i.targetKey === targetKey,
-        );
-        if (exists) return prev;
-        return {
-          ...prev,
-          shape: { ...prev.shape, extraItems: [...prev.shape.extraItems, newItem] },
-        };
-      }
-      if (pickerMode === 'habitat') {
-        const exists = prev.habitat.extraItems.some(
-          (i) => i.assetId === entry.id && i.targetKey === targetKey,
-        );
-        if (exists) return prev;
-        return {
-          ...prev,
-          habitat: { ...prev.habitat, extraItems: [...prev.habitat.extraItems, newItem] },
-        };
-      }
-      return prev;
+      const nextCustomAssets = [asset, ...(prev.customAssets ?? [])].slice(0, 30);
+      const withAsset = { ...prev, customAssets: nextCustomAssets };
+      return appendExtraItemForMode(withAsset, pickerMode, asset.id, asset.label, targetKey);
     });
+  };
+
+  const handleDeleteCustomAsset = (assetId: string): void => {
+    setConfig((prev) => ({
+      ...prev,
+      customAssets: (prev.customAssets ?? []).filter((a) => a.id !== assetId),
+      color: {
+        ...prev.color,
+        extraItems4: prev.color.extraItems4.filter((i) => i.assetId !== assetId),
+        extraItems6: prev.color.extraItems6.filter((i) => i.assetId !== assetId),
+      },
+      shape: {
+        ...prev.shape,
+        extraItems: prev.shape.extraItems.filter((i) => i.assetId !== assetId),
+      },
+      habitat: {
+        ...prev.habitat,
+        extraItems: prev.habitat.extraItems.filter((i) => i.assetId !== assetId),
+      },
+    }));
   };
 
   const toggleMathOperator = (op: MathOperator): void => {
@@ -408,6 +459,10 @@ export const SortItEditor: React.FC = () => {
     }
     const fruitMeta =
       ADDITION_FRUITS.find((f) => f.name === customFruitName) ?? ADDITION_FRUITS[0];
+    const parsedSlot =
+      customSlotChoice === 'auto'
+        ? null
+        : Math.max(1, Math.min(config.math.questionLimit, Number(customSlotChoice) || 1));
     const tpl: TeacherAdditionQuestionTemplate = {
       id: `tq-${Date.now().toString(36)}`,
       operator: customOp,
@@ -415,14 +470,26 @@ export const SortItEditor: React.FC = () => {
       rightCount: customRight,
       fruitVariant: fruitMeta.variant,
       fruitName: fruitMeta.name,
+      slotNumber: parsedSlot,
     };
-    setConfig((prev) => ({
-      ...prev,
-      math: {
-        ...prev.math,
-        customQuestions: [...prev.math.customQuestions, tpl],
-      },
-    }));
+    setConfig((prev) => {
+      // Jika slot nomor soal yang dipilih sudah dipakai soal khusus lain, ganti posisinya dengan soal baru ini
+      const filteredExisting =
+        parsedSlot !== null
+          ? prev.math.customQuestions.filter((item) => item.slotNumber !== parsedSlot)
+          : prev.math.customQuestions;
+      return {
+        ...prev,
+        math: {
+          ...prev.math,
+          customQuestions: [...filteredExisting, tpl],
+        },
+      };
+    });
+    if (parsedSlot !== null) {
+      const nextNum = parsedSlot < config.math.questionLimit ? parsedSlot + 1 : 1;
+      setCustomSlotChoice(String(nextNum));
+    }
   };
 
   const allShapeTargets = useMemo<
@@ -834,7 +901,7 @@ export const SortItEditor: React.FC = () => {
                       (!q || extra.name.toLowerCase().includes(q)),
                   )
                   .map((extra) => {
-                    const asset = SORT_IT_ASSET_MAP[extra.assetId];
+                    const asset = assetById[extra.assetId];
                     const targetMeta = activeColorTargets.find((t) => t.key === extra.targetKey);
                     if (!asset) return null;
                     return (
@@ -1208,7 +1275,7 @@ export const SortItEditor: React.FC = () => {
                         (!q || extra.name.toLowerCase().includes(q)),
                     )
                     .map((extra) => {
-                      const asset = SORT_IT_ASSET_MAP[extra.assetId];
+                      const asset = assetById[extra.assetId];
                       const targetMeta = allShapeTargets.find((t) => t.key === extra.targetKey);
                       if (!asset) return null;
                       return (
@@ -1457,7 +1524,7 @@ export const SortItEditor: React.FC = () => {
                       (!q || extra.name.toLowerCase().includes(q)),
                   )
                   .map((extra) => {
-                    const asset = SORT_IT_ASSET_MAP[extra.assetId];
+                    const asset = assetById[extra.assetId];
                     const targetMeta = HABITAT_TARGETS.find((t) => t.key === extra.targetKey);
                     if (!asset) return null;
                     return (
@@ -1779,6 +1846,26 @@ export const SortItEditor: React.FC = () => {
                     </select>
                   </div>
 
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Muncul di Soal
+                    </label>
+                    <select
+                      value={customSlotChoice}
+                      onChange={(e) => setCustomSlotChoice(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-indigo-700"
+                    >
+                      {Array.from({ length: config.math.questionLimit }, (_, idx) => idx + 1).map(
+                        (num) => (
+                          <option key={num} value={String(num)}>
+                            Soal No. {num}
+                          </option>
+                        ),
+                      )}
+                      <option value="auto">Otomatis / Acak</option>
+                    </select>
+                  </div>
+
                   <div className="flex items-center gap-2">
                     <span className="rounded-xl bg-white px-3 py-1.5 text-sm font-black border border-slate-200">
                       ={' '}
@@ -1818,12 +1905,49 @@ export const SortItEditor: React.FC = () => {
                       return (
                         <div
                           key={tpl.id}
-                          className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
                         >
-                          <div className="flex items-center gap-2.5">
-                            <img src={fruit.imageSrc} alt={fruit.name} className="h-8 w-8 object-contain" />
-                            <div className="text-xs font-bold text-slate-800">
-                              {tpl.leftCount} {op} {tpl.rightCount} ({fruit.name})
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <img src={fruit.imageSrc} alt={fruit.name} className="h-8 w-8 shrink-0 object-contain" />
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-bold text-slate-800">
+                                {tpl.leftCount} {op} {tpl.rightCount} ({fruit.name})
+                              </div>
+                              <select
+                                value={tpl.slotNumber ? String(tpl.slotNumber) : 'auto'}
+                                onChange={(e) => {
+                                  const nextSlot =
+                                    e.target.value === 'auto' ? null : Number(e.target.value);
+                                  setConfig((prev) => ({
+                                    ...prev,
+                                    math: {
+                                      ...prev.math,
+                                      customQuestions: prev.math.customQuestions.map((item) => {
+                                        if (item.id === tpl.id) {
+                                          return { ...item, slotNumber: nextSlot };
+                                        }
+                                        // Kosongkan slot lama jika nomor target dipindahkan ke soal ini
+                                        if (nextSlot !== null && item.slotNumber === nextSlot) {
+                                          return { ...item, slotNumber: null };
+                                        }
+                                        return item;
+                                      }),
+                                    },
+                                  }));
+                                }}
+                                aria-label="Posisi nomor soal"
+                                className="mt-0.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700 cursor-pointer"
+                              >
+                                {Array.from(
+                                  { length: config.math.questionLimit },
+                                  (_, idx) => idx + 1,
+                                ).map((num) => (
+                                  <option key={num} value={String(num)}>
+                                    Soal No. {num}
+                                  </option>
+                                ))}
+                                <option value="auto">Otomatis / Acak</option>
+                              </select>
                             </div>
                           </div>
                           <button
@@ -1849,10 +1973,35 @@ export const SortItEditor: React.FC = () => {
                     })}
                   </div>
                 )}
+                {config.math.customQuestions.length > 0 && (
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Catatan: Soal custom akan muncul saat operasi hitungnya cocok (mis. soal{' '}
+                    <span className="font-bold text-slate-700">×</span> muncul di Perkalian,{' '}
+                    <span className="font-bold text-slate-700">+</span> di Penjumlahan), dan jangan
+                    lupa klik <span className="font-bold text-indigo-700">Simpan Perubahan</span>.
+                  </p>
+                )}
               </Card>
             </div>
           )}
         </>
+      )}
+
+      {hasUnsavedChanges && (
+        <div className="sticky bottom-4 z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50/95 px-4 py-3 shadow-lg backdrop-blur-sm">
+          <div>
+            <p className="text-sm font-bold text-amber-950">
+              Ada perubahan soal yang belum disimpan
+            </p>
+            <p className="text-xs text-amber-800">
+              Klik Simpan Perubahan agar soal dan posisi nomor baru langsung muncul di game Sort It!.
+            </p>
+          </div>
+          <Button size="sm" onClick={handleSave} disabled={isSaving}>
+            <Save className="mr-1.5 h-4 w-4" />
+            <span>{isSaving ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+          </Button>
+        </div>
       )}
 
       {/* Modal Pilih dari Bank Semua Aset */}
@@ -1885,6 +2034,9 @@ export const SortItEditor: React.FC = () => {
               : 'red'
         }
         addedAssetKeys={addedPickerKeys}
+        customAssets={config.customAssets ?? []}
+        onUploadAsset={handleUploadCustomAsset}
+        onDeleteCustomAsset={handleDeleteCustomAsset}
         onAddAsset={handleAddAssetFromPicker}
         onClose={() => {
           setPickerMode(null);

@@ -313,12 +313,39 @@ export function createNextAdditionQuestion(
       return true
     })
     const qIdx = options?.questionIndex
-    // Soal khusus opsional dimunculkan terlebih dahulu sesuai urutannya; sisa soal ronde dibuat acak
-    const shouldServeCustom =
-      validTemplates.length > 0 && (qIdx === undefined || qIdx < validTemplates.length)
-    if (shouldServeCustom) {
-      let pickedTemplate =
-        qIdx !== undefined ? validTemplates[qIdx] : shuffleArray(validTemplates)[0]
+    let pickedTemplate: TeacherAdditionQuestionTemplate | undefined
+
+    if (validTemplates.length > 0) {
+      if (qIdx !== undefined) {
+        const targetSlot = qIdx + 1
+        // Prioritaskan soal yang ditempatkan guru tepat di nomor soal ini (misal Soal No. 5)
+        const exactSlotMatch = validTemplates.find((q) => q.slotNumber === targetSlot)
+        if (exactSlotMatch) {
+          pickedTemplate = exactSlotMatch
+        } else {
+          // Soal tanpa nomor spesifik ("Acak") menempati urutan slot kosong paling awal
+          const takenSlots = new Set(
+            validTemplates
+              .map((q) => q.slotNumber)
+              .filter((s): s is number => typeof s === 'number' && s >= 1)
+          )
+          const unslotted = validTemplates.filter((q) => !q.slotNumber)
+          if (!takenSlots.has(targetSlot) && unslotted.length > 0) {
+            let openRank = 0
+            for (let slot = 1; slot < targetSlot; slot += 1) {
+              if (!takenSlots.has(slot)) openRank += 1
+            }
+            if (openRank < unslotted.length) {
+              pickedTemplate = unslotted[openRank]
+            }
+          }
+        }
+      } else {
+        pickedTemplate = shuffleArray(validTemplates)[0]
+      }
+    }
+
+    if (pickedTemplate) {
       let pickedFruit =
         resolveFruitEntry(effectiveFruits, pickedTemplate.fruitName, pickedTemplate.fruitVariant) ??
         resolveFruitEntry(ADDITION_FRUITS, pickedTemplate.fruitName, pickedTemplate.fruitVariant) ??

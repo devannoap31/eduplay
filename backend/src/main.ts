@@ -26,6 +26,10 @@ async function bootstrap() {
     credentials: true,
   });
 
+  // Izinkan payload JSON hingga 5MB untuk menyimpan foto aset .webp unggahan guru
+  app.use(express.json({ limit: '5mb' }));
+  app.use(express.urlencoded({ limit: '5mb', extended: true }));
+
   // Global Prefix: /api/v1
   app.use('/uploads', express.static(join(process.cwd(), 'uploads')));
   app.setGlobalPrefix('api/v1');

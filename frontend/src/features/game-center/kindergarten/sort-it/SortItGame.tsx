@@ -303,6 +303,41 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     setSelectedStudents((prev) => prev.filter((s) => s.id !== studentId))
   }, [])
 
+  // Muat ulang konfigurasi soal dari server saat guru kembali ke tab game (di luar babak aktif)
+  useEffect(() => {
+    const canRefreshConfig =
+      gameState === 'welcome' ||
+      gameState === 'colorMode' ||
+      gameState === 'additionMode' ||
+      gameState === 'additionOp' ||
+      gameState === 'playMode' ||
+      gameState === 'students' ||
+      gameState === 'tutorial' ||
+      gameState === 'allDone'
+    if (!canRefreshConfig) return
+
+    let active = true
+    const refreshConfig = () => {
+      fetchRuntimeSortItConfig().then((loadedConfig) => {
+        if (!active || !loadedConfig) return
+        setTeacherConfig(loadedConfig)
+      })
+    }
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshConfig()
+      }
+    }
+
+    window.addEventListener('focus', refreshConfig)
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refreshConfig)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [gameState])
+
   const handleMultiplayerComplete = useCallback(
     (results: [MultiplayerPlayerSummary, MultiplayerPlayerSummary]) => {
       setMultiplayerResults(results)
