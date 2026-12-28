@@ -15,6 +15,7 @@ import { useSortGame } from './hooks/useSortGame'
 import { useTvNavigation } from './hooks/useTvNavigation'
 import { AdditionModeScreen } from './screens/AdditionModeScreen'
 import { AdditionMultiplayerScreen } from './screens/AdditionMultiplayerScreen'
+import { AdditionOperatorScreen } from './screens/AdditionOperatorScreen'
 import { AdditionScreen } from './screens/AdditionScreen'
 import { AllDoneScreen } from './screens/AllDoneScreen'
 import { ColorModeScreen } from './screens/ColorModeScreen'
@@ -28,7 +29,16 @@ import { StudentSelectScreen } from './screens/StudentSelectScreen'
 import { TutorialScreen } from './screens/TutorialScreen'
 import { WelcomeScreen } from './screens/WelcomeScreen'
 import { gameAudio } from './services/audio'
-import type { MultiplayerPlayerSummary, PlayMode, SortStudent } from './types'
+import {
+  buildRuntimeSortItOverrides,
+  fetchRuntimeSortItConfig,
+} from './services/sortItConfig.service'
+import type {
+  MultiplayerPlayerSummary,
+  PlayMode,
+  SortItDashboardConfig,
+  SortStudent,
+} from './types'
 import { fetchKioskStudents, getStoredKioskToken, submitKioskGameResult } from '../../../../services/kiosk.service'
 import './sort-it.css'
 
@@ -132,12 +142,22 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     setCompletedStudentIds((prev) => Array.from(new Set([...prev, ...validIds])))
   }, [selectedStudents])
 
-  // Memuat daftar murid kelas asli dari server Kiosk (fallback ke daftar contoh bila offline)
+  const [teacherConfig, setTeacherConfig] = useState<SortItDashboardConfig | null>(null)
+  const runtimeOverrides = useMemo(
+    () => buildRuntimeSortItOverrides(teacherConfig),
+    [teacherConfig]
+  )
+
+  // Memuat daftar murid kelas asli + konfigurasi soal khusus milik akun guru dari server Kiosk
   useEffect(() => {
     let active = true
     fetchKioskStudents().then((kioskList) => {
       if (!active || !kioskList || kioskList.length === 0) return
       setStudents(mapKioskStudentsToSort(kioskList))
+    })
+    fetchRuntimeSortItConfig().then((loadedConfig) => {
+      if (!active || !loadedConfig) return
+      setTeacherConfig(loadedConfig)
     })
     return () => {
       active = false
@@ -153,6 +173,8 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     colorModes,
     activeColorModeConfig,
     additionRange,
+    selectedMathOperator,
+    effectiveAdditionOperators,
     additionModes,
     activeAdditionModeConfig,
     additionQuestionLimit,
@@ -179,6 +201,7 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     selectLevel,
     selectColorCount,
     selectAdditionRange,
+    selectMathOperator,
     startFromWelcome,
     goToLearning,
     startGame,
@@ -195,12 +218,21 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     goToStudents,
     goToColorMode,
     goToAdditionMode,
+    goToAdditionOperator,
     goToPlayMode,
     goToReady,
     goToAllDone,
     getRoundDurationSeconds,
     setMascotPrompt,
-  } = useSortGame({ onRoundCompleted: markActivePlayersCompleted })
+  } = useSortGame({
+    onRoundCompleted: markActivePlayersCompleted,
+    colorModes: runtimeOverrides?.colorModes,
+    additionModes: runtimeOverrides?.additionModes,
+    shapeLevel: runtimeOverrides?.shapeLevel,
+    habitatLevel: runtimeOverrides?.habitatLevel,
+    shadowPairs: runtimeOverrides?.shadowPairs,
+    shadowDrawCount: runtimeOverrides?.shadowDrawCount,
+  })
 
   const isMultiplayerSupported =
     currentLevel.mode !== 'shadow' && (currentLevel.mode !== 'color' || colorCount === 4)
@@ -217,7 +249,7 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     (playersToStart: readonly SortStudent[]) => {
       setMultiplayerResults(null)
       setSelectedStudents([...playersToStart])
-      startGame()
+      startGame(undefined, { silent: playersToStart.length >= 2 })
     },
     [startGame]
   )
@@ -348,11 +380,17 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
       gameState === 'allDone'
     ) {
       backToWelcome()
+    } else if (gameState === 'additionOp') {
+      goToAdditionMode()
     } else if (gameState === 'playMode') {
       if (currentLevel.mode === 'color') {
         goToColorMode()
       } else if (currentLevel.mode === 'addition') {
-        goToAdditionMode()
+        if ((activeAdditionModeConfig?.operators?.length ?? 1) > 1) {
+          goToAdditionOperator()
+        } else {
+          goToAdditionMode()
+        }
       } else {
         backToWelcome()
       }
@@ -378,7 +416,9 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
     isMultiplayerSupported,
     goToColorMode,
     goToAdditionMode,
+    goToAdditionOperator,
     goToPlayMode,
+    activeAdditionModeConfig?.operators?.length,
     startFromWelcome,
     goToStudents,
   ])
@@ -610,6 +650,35 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
             selectedRange={additionRange}
             onSelectMode={(range) => {
               selectAdditionRange(range)
+              const pickedConfig = additionModes.find((m) => m.range === range)
+              const ops =
+                pickedConfig?.operators && pickedConfig.operators.length > 0
+                  ? pickedConfig.operators
+                  : (['+'] as const)
+              if (ops.length <= 1) {
+                selectMathOperator(ops[0] ?? '+')
+                goToPlayMode()
+              } else {
+                selectMathOperator(null)
+                goToAdditionOperator()
+              }
+            }}
+          />
+        )}
+
+        {gameState === 'additionOp' && (
+          <AdditionOperatorScreen
+            selectedOperator={selectedMathOperator}
+            allowedOperators={activeAdditionModeConfig?.operators}
+            rangeLabel={
+              additionRange === '1-5'
+                ? '1–5'
+                : additionRange === '5-10'
+                  ? '5–10'
+                  : '1–10'
+            }
+            onSelectOperator={(op) => {
+              selectMathOperator(op)
               goToPlayMode()
             }}
           />
@@ -680,6 +749,8 @@ export const SortItGame: React.FC<SortItGameProps> = ({ onExit }) => {
             rightStudent={selectedStudents[1]}
             additionRange={additionRange}
             totalQuestions={additionQuestionLimit}
+            operators={effectiveAdditionOperators}
+            allowedFruitNames={activeAdditionModeConfig?.allowedFruitNames}
             customQuestions={activeAdditionModeConfig?.customQuestions}
             isPaused={isPaused}
             onComplete={handleMultiplayerComplete}

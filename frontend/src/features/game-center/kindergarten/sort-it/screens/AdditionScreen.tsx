@@ -202,17 +202,36 @@ const FruitGroupBox: React.FC<FruitGroupBoxProps> = ({
       }`}
       aria-label={`${count} ${fruitName}`}
     >
-      <div className={`min-h-[78px] gap-1.5 sm:min-h-[98px] sm:gap-2 xl:min-h-[118px] ${gridColsClass} content-center`}>
-        {Array.from({ length: count }, (_, idx) => (
-          <img
-            key={idx}
-            src={fruitImageSrc}
-            alt=""
-            draggable={false}
-            aria-hidden="true"
-            className={`${iconSizeClass} pointer-events-none select-none object-contain drop-shadow-sm`}
-          />
-        ))}
+      <div
+        className={`min-h-[78px] gap-1.5 sm:min-h-[98px] sm:gap-2 xl:min-h-[118px] ${
+          count > 10 ? 'flex items-center justify-center' : gridColsClass
+        } content-center`}
+      >
+        {count > 10 ? (
+          <div className="flex items-center justify-center gap-2.5">
+            <img
+              src={fruitImageSrc}
+              alt=""
+              draggable={false}
+              aria-hidden="true"
+              className="h-16 w-16 pointer-events-none select-none object-contain drop-shadow-sm sm:h-22 sm:w-22 xl:h-26 xl:w-26"
+            />
+            <span className="rounded-2xl bg-sky-100/90 px-3.5 py-1 text-3xl font-black text-sky-900 sm:text-4xl">
+              ×{count}
+            </span>
+          </div>
+        ) : (
+          Array.from({ length: count }, (_, idx) => (
+            <img
+              key={idx}
+              src={fruitImageSrc}
+              alt=""
+              draggable={false}
+              aria-hidden="true"
+              className={`${iconSizeClass} pointer-events-none select-none object-contain drop-shadow-sm`}
+            />
+          ))
+        )}
       </div>
 
       <span
@@ -420,12 +439,12 @@ export const AdditionScreen: React.FC<AdditionScreenProps> = ({
           accentBgClass="bg-sky-500"
         />
 
-        {/* Simbol Tambah (+) */}
+        {/* Simbol Operasi (+, -, ×, ÷) */}
         <div
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-3 border-white bg-amber-400 text-2xl font-black text-white shadow-[0_5px_0_#d97706] sm:h-15 sm:w-15 sm:text-4xl"
-          aria-label="ditambah"
+          aria-label="operasi hitung"
         >
-          +
+          {question.operator}
         </div>
 
         <FruitGroupBox

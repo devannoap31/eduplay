@@ -17,6 +17,7 @@ import {
   generateBalancedRandomizedItems,
   getColorLevelByCount,
 } from '../data/gameLevels'
+import type { ShadowPairItem } from '../data/shadowAssets'
 import { getVoiceClipUrls } from '../data/voiceManifest'
 import { gameAudio } from '../services/audio'
 import type {
@@ -28,6 +29,7 @@ import type {
   GameObjectItem,
   GameState,
   MascotMood,
+  MathOperator,
   MultiplayerPlayerSummary,
   SessionSummary,
   TeacherAdditionModeConfig,
@@ -85,9 +87,20 @@ export function useSortGame(options?: {
   onRoundCompleted?: () => void
   colorModes?: readonly TeacherColorModeConfig[]
   additionModes?: readonly TeacherAdditionModeConfig[]
+  shapeLevel?: GameLevel
+  habitatLevel?: GameLevel
+  shadowPairs?: readonly ShadowPairItem[]
+  shadowDrawCount?: number
 }) {
-  const { onRoundCompleted, colorModes: customColorModes, additionModes: customAdditionModes } =
-    options ?? {}
+  const {
+    onRoundCompleted,
+    colorModes: customColorModes,
+    additionModes: customAdditionModes,
+    shapeLevel: customShapeLevel,
+    habitatLevel: customHabitatLevel,
+    shadowPairs: customShadowPairs,
+    shadowDrawCount: customShadowDrawCount,
+  } = options ?? {}
 
   // Daftar kategori mode Tebak Warna & Tambah Buah (siap disesuaikan dengan bank soal guru dari Dashboard nanti)
   const resolvedColorModes = useMemo(
@@ -110,6 +123,7 @@ export function useSortGame(options?: {
   const [currentLevelId, setCurrentLevelId] = useState<string>(GAME_LEVELS[0].id)
   const [colorCount, setColorCount] = useState<ColorCountOption>(4)
   const [additionRange, setAdditionRange] = useState<AdditionRangeOption>('1-5')
+  const [selectedMathOperator, setSelectedMathOperator] = useState<MathOperator | null>(null)
   const [shadowBaskets, setShadowBaskets] = useState<BasketConfig[]>(() => GAME_LEVELS[2].baskets)
   const [objects, setObjects] = useState<GameObjectItem[]>([])
   const [activeAdditionQuestion, setActiveAdditionQuestion] = useState<AdditionQuestion | null>(null)
@@ -166,11 +180,29 @@ export function useSortGame(options?: {
     if (base.id === 'color-basic') {
       return getColorLevelByCount(colorCount, activeColorModeConfig)
     }
+    if (base.id === 'shape-sort' && customShapeLevel) {
+      return customShapeLevel
+    }
+    if (base.id === 'habitat-sort' && customHabitatLevel) {
+      return customHabitatLevel
+    }
     if (base.id === 'shadow-sort') {
-      return { ...base, baskets: shadowBaskets }
+      return {
+        ...base,
+        drawCount: customShadowDrawCount ?? base.drawCount,
+        baskets: shadowBaskets,
+      }
     }
     return base
-  }, [activeColorModeConfig, colorCount, currentLevelIndex, shadowBaskets])
+  }, [
+    activeColorModeConfig,
+    colorCount,
+    currentLevelIndex,
+    customHabitatLevel,
+    customShadowDrawCount,
+    customShapeLevel,
+    shadowBaskets,
+  ])
 
   const hasNextLevel = currentLevelIndex < GAME_LEVELS.length - 1
   const nextLevel = hasNextLevel ? GAME_LEVELS[currentLevelIndex + 1] : null
@@ -194,11 +226,24 @@ export function useSortGame(options?: {
     [resolvedAdditionModes, additionRange]
   )
 
+  const effectiveAdditionOperators = useMemo<readonly MathOperator[]>(
+    () =>
+      selectedMathOperator
+        ? [selectedMathOperator]
+        : activeAdditionModeConfig?.operators && activeAdditionModeConfig.operators.length > 0
+          ? activeAdditionModeConfig.operators
+          : ['+'],
+    [selectedMathOperator, activeAdditionModeConfig]
+  )
+
   const additionQuestionLimit = useMemo(() => {
-    const customCount = activeAdditionModeConfig?.customQuestions?.length ?? 0
-    if (customCount > 0) return customCount
-    return activeAdditionModeConfig?.questionLimit ?? currentLevel.drawCount
-  }, [activeAdditionModeConfig, currentLevel.drawCount])
+    const opSet = new Set(effectiveAdditionOperators)
+    const matchingCustomCount =
+      activeAdditionModeConfig?.customQuestions?.filter((q) => opSet.has(q.operator ?? '+'))
+        .length ?? 0
+    const baseLimit = activeAdditionModeConfig?.questionLimit ?? currentLevel.drawCount
+    return Math.max(baseLimit, matchingCustomCount)
+  }, [activeAdditionModeConfig, currentLevel.drawCount, effectiveAdditionOperators])
 
   const totalRoundItems = isAdditionMode ? additionQuestionLimit : objects.length
 
@@ -338,14 +383,19 @@ export function useSortGame(options?: {
           range,
           [],
           undefined,
-          targetConfig?.customQuestions
+          targetConfig?.customQuestions,
+          {
+            operators: selectedMathOperator ? [selectedMathOperator] : targetConfig?.operators,
+            allowedFruitNames: targetConfig?.allowedFruitNames,
+            questionIndex: 0,
+          }
         )
         recentAdditionRef.current = [getAdditionSignature(nextQuestion)]
         lastAdditionFruitRef.current = nextQuestion.fruitName
         setActiveAdditionQuestion(nextQuestion)
         setAdditionIndex(0)
         gameAudio.preloadVoiceTexts([
-          `Sekarang hitung buah ${range === '1-5' ? '1 sampai 5' : '1 sampai 10'} ya!`,
+          `Sekarang hitung buah ${range === '1-5' ? '1 sampai 5' : range === '5-10' ? '5 sampai 10' : '1 sampai 10'} ya!`,
           ...getAdditionQuestionVoiceTexts(nextQuestion),
         ])
         setHintAdditionNumber(null)
@@ -366,8 +416,16 @@ export function useSortGame(options?: {
 
       speakMascotClip(range === '1-5' ? '1 sampai 5!' : '1 sampai 10!')
     },
-    [currentLevel.mode, gameState, resolvedAdditionModes, speakMascotClip]
+    [currentLevel.mode, gameState, resolvedAdditionModes, selectedMathOperator, speakMascotClip]
   )
+
+  const selectMathOperator = useCallback((operator: MathOperator | null) => {
+    setSelectedMathOperator(operator)
+    if (operator) {
+      gameAudio.unlock()
+      gameAudio.playPop()
+    }
+  }, [])
 
   // Masuk dari halaman Welcome ke layar Tutorial sesuai mode babak yang dipilih
   const startFromWelcome = useCallback(() => {
@@ -397,12 +455,16 @@ export function useSortGame(options?: {
 
   // Memulai permainan aktif: menyiapkan soal acak sesuai mode, preload klip MP3 suara, lalu reset skor & mulai gameState 'playing'
   const startGame = useCallback(
-    (levelRef?: number | string, gameOptions?: { shadowCount?: number }) => {
+    (levelRef?: number | string, gameOptions?: { shadowCount?: number; silent?: boolean }) => {
       sessionTokenRef.current += 1
       roundStartMsRef.current = Date.now()
       setRoundToken((t) => t + 1)
-      gameAudio.unlock()
-      gameAudio.playPop()
+      if (!gameOptions?.silent) {
+        gameAudio.unlock()
+        gameAudio.playPop()
+      } else {
+        gameAudio.stopSpeech()
+      }
 
       let targetLevel = currentLevel
       if (levelRef !== undefined) {
@@ -412,7 +474,11 @@ export function useSortGame(options?: {
           targetLevel =
             base.id === 'color-basic'
               ? getColorLevelByCount(colorCount, activeColorModeConfig)
-              : base
+              : base.id === 'shape-sort' && customShapeLevel
+                ? customShapeLevel
+                : base.id === 'habitat-sort' && customHabitatLevel
+                  ? customHabitatLevel
+                  : base
           setCurrentLevelId(base.id)
         }
       }
@@ -425,7 +491,12 @@ export function useSortGame(options?: {
           additionRange,
           [],
           undefined,
-          activeAdditionModeConfig?.customQuestions
+          activeAdditionModeConfig?.customQuestions,
+          {
+            operators: effectiveAdditionOperators,
+            allowedFruitNames: activeAdditionModeConfig?.allowedFruitNames,
+            questionIndex: 0,
+          }
         )
         recentAdditionRef.current = [getAdditionSignature(firstQuestion)]
         lastAdditionFruitRef.current = firstQuestion.fruitName
@@ -456,10 +527,15 @@ export function useSortGame(options?: {
         const questionMsg = firstQuestion.spokenQuestion
         setMascotMessage(questionMsg)
         setGameState('playing')
-        gameAudio.speak(questionMsg)
+        if (!gameOptions?.silent) {
+          gameAudio.speak(questionMsg)
+        }
         return
       } else if (targetLevel.mode === 'shadow') {
-        const round = createShadowRound(gameOptions?.shadowCount)
+        const round = createShadowRound(
+          gameOptions?.shadowCount ?? customShadowDrawCount,
+          customShadowPairs ? [...customShadowPairs] : undefined
+        )
         setShadowBaskets(round.baskets)
         roundItems = round.items
         setActiveAdditionQuestion(null)
@@ -493,9 +569,22 @@ export function useSortGame(options?: {
 
       setMascotMessage(intro)
       setGameState('playing')
-      gameAudio.speak(intro)
+      if (!gameOptions?.silent) {
+        gameAudio.speak(intro)
+      }
     },
-    [additionRange, activeAdditionModeConfig, activeColorModeConfig, colorCount, currentLevel]
+    [
+      additionRange,
+      activeAdditionModeConfig,
+      activeColorModeConfig,
+      colorCount,
+      currentLevel,
+      customHabitatLevel,
+      customShadowDrawCount,
+      customShadowPairs,
+      customShapeLevel,
+      effectiveAdditionOperators,
+    ]
   )
 
   const goToNextLevel = useCallback(() => {
@@ -605,7 +694,7 @@ export function useSortGame(options?: {
         setCorrectBannerText('')
 
         let msg: string
-        if (nextWrongCount >= 2) {
+        if (nextWrongCount >= 3) {
           setKeywordHint(targetObject.hint)
           setHintBasketKey(targetObject.targetKey)
           msg = `Kata kunci: ${targetObject.hint}`
@@ -705,6 +794,10 @@ export function useSortGame(options?: {
   const repeatInstruction = useCallback(() => {
     gameAudio.unlock()
     gameAudio.playPop()
+    if (gameState === 'ready' && mascotMessage.trim()) {
+      gameAudio.speak(mascotMessage)
+      return
+    }
     if (mascotMessage.trim() && getVoiceClipUrls(mascotMessage)) {
       gameAudio.speak(mascotMessage)
       return
@@ -739,6 +832,7 @@ export function useSortGame(options?: {
     setMascotMood('wave')
     mascotVoiceRef.current = WELCOME_MASCOT_MESSAGE
     setMascotMessage(WELCOME_MASCOT_MESSAGE)
+    setSelectedMathOperator(null)
     setGameState('welcome')
   }, [])
 
@@ -809,6 +903,28 @@ export function useSortGame(options?: {
     speakMascotClip(clip)
   }, [speakMascotClip])
 
+  // Membuka layar pemilihan jenis operasi hitung (+, -, ×, ÷) sebelum memilih mode Individual/Multiplayer
+  const goToAdditionOperator = useCallback(() => {
+    sessionTokenRef.current += 1
+    gameAudio.unlock()
+    gameAudio.playPop()
+    gameAudio.stopSpeech()
+    setIsPaused(false)
+    setSelectedObjectId(null)
+    activeAnimationRef.current = null
+    setLastCorrectBasket(null)
+    setLastRetryObjectId(null)
+    setLastRetryBasket(null)
+    setHintBasketKey(null)
+    setHintAdditionNumber(null)
+    setKeywordHint(null)
+    setCorrectBannerText('')
+    setMascotMood('point')
+    const clip = 'Yuk hitung buahnya dan pilih atau geser angka yang tepat!'
+    setMascotMessage(clip)
+    setGameState('additionOp')
+  }, [])
+
   // Membuka layar pemilihan jumlah pemain (Individual vs Multiplayer) untuk babak yang mendukung Multiplayer
   const goToPlayMode = useCallback(() => {
     sessionTokenRef.current += 1
@@ -832,9 +948,9 @@ export function useSortGame(options?: {
     speakMascotClip(clip)
   }, [currentLevel.mode, speakMascotClip])
 
-  // Menampilkan kartu "Giliran Sekarang" untuk 1 atau 2 murid berikutnya yang terpilih acak; teks & suara Bimo memakai klip MP3 resmi agar selaras
+  // Menampilkan kartu "Giliran Sekarang" untuk 1 atau 2 murid berikutnya yang terpilih acak dengan suara "Sekarang giliran <nama>!"
   const goToReady = useCallback(
-    (_studentLabel?: string, _isPair = false) => {
+    (studentLabel?: string, _isPair = false) => {
       sessionTokenRef.current += 1
       gameAudio.playPop()
       gameAudio.stopSpeech()
@@ -849,9 +965,12 @@ export function useSortGame(options?: {
       setKeywordHint(null)
       setCorrectBannerText('')
       setMascotMood('point')
-      setMascotMessage(WELCOME_MASCOT_MESSAGE)
+      const turnMsg = studentLabel?.trim()
+        ? `Sekarang giliran ${studentLabel.trim()}!`
+        : 'Sekarang giliran kamu!'
+      setMascotMessage(turnMsg)
       setGameState('ready')
-      speakMascotClip(WELCOME_MASCOT_MESSAGE)
+      speakMascotClip(turnMsg)
     },
     [speakMascotClip]
   )
@@ -876,10 +995,9 @@ export function useSortGame(options?: {
           : `Hore, hebat! Kamu berhasil menyelesaikan ${currentLevel.title}!`
       setMascotMessage(voiceClip)
       setGameState((prev) => (prev === 'welcome' ? prev : 'completed'))
-      gameAudio.playCelebrate()
-      speakMascotClip(voiceClip)
+      gameAudio.stopSpeech()
     },
-    [currentLevel.mode, currentLevel.title, speakMascotClip]
+    [currentLevel.mode, currentLevel.title]
   )
 
   // Menampilkan layar apresiasi ketika seluruh murid di kelas sudah mendapat giliran
@@ -942,7 +1060,7 @@ export function useSortGame(options?: {
       setCurrentStreak(0)
       setCorrectBannerText('')
 
-      if (nextWrongCount >= 2) {
+      if (nextWrongCount >= 3) {
         setHintAdditionNumber(activeAdditionQuestion.answer)
         setKeywordHint(activeAdditionQuestion.hint)
         const msg = `Kata kunci: ${activeAdditionQuestion.hint}`
@@ -987,7 +1105,12 @@ export function useSortGame(options?: {
           additionRange,
           recentAdditionRef.current,
           lastAdditionFruitRef.current,
-          activeAdditionModeConfig?.customQuestions
+          activeAdditionModeConfig?.customQuestions,
+          {
+            operators: effectiveAdditionOperators,
+            allowedFruitNames: activeAdditionModeConfig?.allowedFruitNames,
+            questionIndex: answeredCount,
+          }
         )
         recentAdditionRef.current = [
           ...recentAdditionRef.current.slice(-13),
@@ -1007,7 +1130,13 @@ export function useSortGame(options?: {
         setMascotMood('encourage')
       }
     },
-    [additionRange, additionIndex, additionQuestionLimit, activeAdditionModeConfig]
+    [
+      additionRange,
+      additionIndex,
+      additionQuestionLimit,
+      activeAdditionModeConfig,
+      effectiveAdditionOperators,
+    ]
   )
 
   const finishAdditionSession = useCallback(() => {
@@ -1081,6 +1210,8 @@ export function useSortGame(options?: {
     colorModes: resolvedColorModes,
     activeColorModeConfig,
     additionRange,
+    selectedMathOperator,
+    effectiveAdditionOperators,
     additionModes: resolvedAdditionModes,
     activeAdditionModeConfig,
     additionQuestionLimit,
@@ -1114,6 +1245,7 @@ export function useSortGame(options?: {
     selectLevel,
     selectColorCount,
     selectAdditionRange,
+    selectMathOperator,
     startFromWelcome,
     goToLearning,
     startGame,
@@ -1133,6 +1265,7 @@ export function useSortGame(options?: {
     goToStudents,
     goToColorMode,
     goToAdditionMode,
+    goToAdditionOperator,
     goToPlayMode,
     goToReady,
     goToAllDone,

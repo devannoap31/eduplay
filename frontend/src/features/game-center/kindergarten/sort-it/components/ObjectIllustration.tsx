@@ -8,19 +8,62 @@ import appleGreenImg from '../assets/fruits/apple-green.webp'
 import appleRedImg from '../assets/fruits/apple-red.webp'
 import avocadoImg from '../assets/fruits/avocado.webp'
 import bananaImg from '../assets/fruits/banana.webp'
+import blackberryImg from '../assets/fruits/blackberry.webp'
 import blueberryImg from '../assets/fruits/blueberry.webp'
 import cherryImg from '../assets/fruits/cherry.webp'
+import coconutImg from '../assets/fruits/coconut.webp'
+import dragonFruitImg from '../assets/fruits/dragon-fruit.webp'
+import durianImg from '../assets/fruits/durian.webp'
 import grapeBlueImg from '../assets/fruits/grape-blue.webp'
 import grapeGreenImg from '../assets/fruits/grape-green.webp'
 import grapePurpleImg from '../assets/fruits/grape-purple.webp'
+import grapeRedImg from '../assets/fruits/grape-red.webp'
+import guavaImg from '../assets/fruits/guava.webp'
+import kiwiImg from '../assets/fruits/kiwi.webp'
 import lemonImg from '../assets/fruits/lemon.webp'
 import mangoImg from '../assets/fruits/mango.webp'
 import mangosteenImg from '../assets/fruits/mangosteen.webp'
+import melonImg from '../assets/fruits/melon.webp'
 import orangeImg from '../assets/fruits/orange.webp'
+import papayaImg from '../assets/fruits/papaya.webp'
+import passionFruitImg from '../assets/fruits/passion-fruit.webp'
+import peachImg from '../assets/fruits/peach.webp'
+import pearImg from '../assets/fruits/pear.webp'
+import persimmonImg from '../assets/fruits/persimmon.webp'
 import pineappleImg from '../assets/fruits/pineapple.webp'
 import plumBlueImg from '../assets/fruits/plum-blue.webp'
 import plumPurpleImg from '../assets/fruits/plum-purple.webp'
+import pomegranateImg from '../assets/fruits/pomegranate.webp'
+import raspberryImg from '../assets/fruits/raspberry.webp'
+import redCurrantImg from '../assets/fruits/red-currant.webp'
 import strawberryImg from '../assets/fruits/strawberry.webp'
+import watermelonSliceImg from '../assets/fruits/watermelon-slice.webp'
+import watermelonImg from '../assets/fruits/watermelon.webp'
+import bagObjImg from '../assets/objects/bag.webp'
+import ballObjImg from '../assets/objects/ball.webp'
+import carrotObjImg from '../assets/objects/carrot.webp'
+import cupObjImg from '../assets/objects/cup.webp'
+import eggplantObjImg from '../assets/objects/eggplant.webp'
+import frogObjImg from '../assets/objects/frog.webp'
+import leafObjImg from '../assets/objects/leaf.webp'
+import balloonObjImg from '../assets/objects/balloon.webp'
+import bearObjImg from '../assets/objects/bear.webp'
+import birdObjImg from '../assets/objects/bird.webp'
+import butterflyObjImg from '../assets/objects/butterfly.webp'
+import candyObjImg from '../assets/objects/candy.webp'
+import carObjImg from '../assets/objects/car.webp'
+import cookieObjImg from '../assets/objects/cookie.webp'
+import fishObjImg from '../assets/objects/fish.webp'
+import flowerObjImg from '../assets/objects/flower.webp'
+import octopusObjImg from '../assets/objects/octopus.webp'
+import pencilObjImg from '../assets/objects/pencil.webp'
+import planeObjImg from '../assets/objects/plane.webp'
+import shipObjImg from '../assets/objects/ship.webp'
+import shoesObjImg from '../assets/objects/shoes.webp'
+import starObjImg from '../assets/objects/star.webp'
+import umbrellaObjImg from '../assets/objects/umbrella.webp'
+import whaleObjImg from '../assets/objects/whale.webp'
+import catShadowColorImg from '../assets/shadows/cat.webp'
 import type { ObjectVariant, SortColor } from '../types'
 
 interface ObjectIllustrationProps {
@@ -53,6 +96,7 @@ function getFruitAssetSrc(variant: ObjectVariant, color: SortColor): string | nu
     case 'mango':
       return mangoImg
     case 'grape':
+      if (color === 'red') return grapeRedImg
       if (color === 'blue') return grapeBlueImg
       if (color === 'green') return grapeGreenImg
       return grapePurpleImg
@@ -60,6 +104,90 @@ function getFruitAssetSrc(variant: ObjectVariant, color: SortColor): string | nu
       return mangosteenImg
     case 'plum':
       return color === 'blue' ? plumBlueImg : plumPurpleImg
+    case 'watermelon':
+      return watermelonImg
+    case 'watermelon-slice':
+      return watermelonSliceImg
+    case 'pear':
+      return pearImg
+    case 'peach':
+      return peachImg
+    case 'dragon-fruit':
+      return dragonFruitImg
+    case 'coconut':
+      return coconutImg
+    case 'durian':
+      return durianImg
+    case 'pomegranate':
+      return pomegranateImg
+    case 'kiwi':
+      return kiwiImg
+    case 'passion-fruit':
+      return passionFruitImg
+    case 'guava':
+      return guavaImg
+    case 'persimmon':
+      return persimmonImg
+    case 'papaya':
+      return papayaImg
+    case 'melon':
+      return melonImg
+    case 'blackberry':
+      return blackberryImg
+    case 'raspberry':
+      return raspberryImg
+    case 'red-currant':
+      return redCurrantImg
+    case 'ball':
+      return color === 'red' ? ballObjImg : null
+    case 'cup':
+      return color === 'yellow' ? cupObjImg : null
+    case 'star':
+      return color === 'yellow' ? starObjImg : null
+    case 'bag':
+      return color === 'blue' ? bagObjImg : null
+    case 'whale':
+      return color === 'blue' ? whaleObjImg : null
+    case 'umbrella':
+      return color === 'blue' ? umbrellaObjImg : null
+    case 'shoes':
+      return color === 'green' ? shoesObjImg : null
+    case 'frog':
+      return color === 'green' ? frogObjImg : null
+    case 'leaf':
+      return color === 'green' ? leafObjImg : null
+    case 'carrot':
+      return color === 'orange' ? carrotObjImg : null
+    case 'eggplant':
+      return color === 'purple' ? eggplantObjImg : null
+    case 'pencil':
+      return pencilObjImg
+    case 'flower':
+      return flowerObjImg
+    case 'candy':
+      return candyObjImg
+    case 'cookie':
+      return cookieObjImg
+    case 'fish':
+      return fishObjImg
+    case 'octopus':
+      return octopusObjImg
+    case 'ship':
+      return shipObjImg
+    case 'car':
+      return carObjImg
+    case 'cat':
+      return catShadowColorImg
+    case 'bear':
+      return bearObjImg
+    case 'plane':
+      return planeObjImg
+    case 'bird':
+      return birdObjImg
+    case 'butterfly':
+      return butterflyObjImg
+    case 'balloon':
+      return balloonObjImg
     default:
       return null
   }

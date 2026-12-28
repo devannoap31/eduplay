@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ActiveStatus, RoleType } from '@prisma/client';
+import { ActiveStatus, Prisma, RoleType } from '@prisma/client';
 import { CurrentUserData } from '../../common/decorators/current-user.decorator.js';
 import { KioskContextData } from '../../common/decorators/kiosk-context.decorator.js';
 import { evaluateSchoolSubscription } from '../../common/utils/subscription.util.js';
@@ -290,5 +290,54 @@ export class KioskService {
     if (record && !record.isEnabled) {
       throw new ForbiddenException(`Game "${gameSlug}" sedang dinonaktifkan untuk sekolah ini`);
     }
+  }
+
+  async getGameConfigForUser(userId: string, gameSlug: string) {
+    const record = await this.prisma.teacherGameConfig.findUnique({
+      where: { userId_gameSlug: { userId, gameSlug } },
+      select: { configData: true, updatedAt: true },
+    });
+    return record ?? null;
+  }
+
+  async getGameConfigForKiosk(kiosk: KioskContextData, gameSlug: string) {
+    const ownerRecord = await this.getGameConfigForUser(kiosk.ownerUserId, gameSlug);
+    if (ownerRecord) return ownerRecord;
+
+    // Fallback ke konfigurasi Admin Sekolah jika guru belum membuat penyesuaian sendiri
+    const adminMembership = await this.prisma.schoolMembership.findFirst({
+      where: {
+        schoolId: kiosk.schoolId,
+        status: ActiveStatus.ACTIVE,
+        user: {
+          status: ActiveStatus.ACTIVE,
+          deletedAt: null,
+          userRoles: { some: { role: { name: RoleType.SCHOOL_ADMIN } } },
+          gameConfigs: { some: { gameSlug } },
+        },
+      },
+      select: { userId: true },
+    });
+    if (!adminMembership) return null;
+
+    return this.getGameConfigForUser(adminMembership.userId, gameSlug);
+  }
+
+  async upsertGameConfigForUser(
+    userId: string,
+    gameSlug: string,
+    configData: Record<string, unknown>,
+  ) {
+    const jsonPayload = configData as Prisma.InputJsonValue;
+    return this.prisma.teacherGameConfig.upsert({
+      where: { userId_gameSlug: { userId, gameSlug } },
+      update: { configData: jsonPayload },
+      create: {
+        userId,
+        gameSlug,
+        configData: jsonPayload,
+      },
+      select: { configData: true, updatedAt: true },
+    });
   }
 }

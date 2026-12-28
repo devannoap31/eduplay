@@ -90,6 +90,7 @@ model User {
   createdSessions  GameSession[]      @relation("TeacherSessions")
   auditLogs        AuditLog[]
   accessCode       AccountAccessCode?
+  gameConfigs      TeacherGameConfig[]
 
   @@index([status])
   @@map("users")
@@ -588,6 +589,21 @@ model AccountAccessCode {
   @@index([schoolId])
   @@index([classId])
   @@map("account_access_codes")
+}
+
+model TeacherGameConfig {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  gameSlug   String   @map("game_slug")
+  configData Json     @map("config_data")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, gameSlug])
+  @@index([gameSlug])
+  @@map("teacher_game_configs")
 }
 
 model SchoolGameAccess {

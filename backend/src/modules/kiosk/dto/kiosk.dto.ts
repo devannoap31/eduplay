@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
+import { IsNotEmpty, IsObject, IsOptional, IsString, Matches } from 'class-validator';
 
 export class UpsertMyAccessCodeDto {
   @IsString()
@@ -24,4 +24,9 @@ export class VerifyAccessCodeDto {
     message: 'Kode unik harus terdiri dari tepat 6 karakter huruf atau angka',
   })
   code!: string;
+}
+
+export class UpsertSortItConfigDto {
+  @IsObject({ message: 'Format konfigurasi soal Sort It tidak valid' })
+  configData!: Record<string, unknown>;
 }

@@ -17,7 +17,7 @@ import { KioskGuard } from '../../common/guards/kiosk.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { CreateGameSessionDto, RecordScoreDto } from '../game-sessions/dto/game-sessions.dto.js';
 import { GameSessionsService } from '../game-sessions/game-sessions.service.js';
-import { UpsertMyAccessCodeDto, VerifyAccessCodeDto } from './dto/kiosk.dto.js';
+import { UpsertMyAccessCodeDto, UpsertSortItConfigDto, VerifyAccessCodeDto } from './dto/kiosk.dto.js';
 import { KioskService } from './kiosk.service.js';
 
 @Controller('game-access')
@@ -53,6 +53,29 @@ export class GameAccessController {
   @UseGuards(KioskGuard)
   getStudents(@KioskContext() kiosk: KioskContextData) {
     return this.kioskService.getScopedStudents(kiosk);
+  }
+
+  @Get('sort-it-config')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
+  getMySortItConfig(@CurrentUser() user: CurrentUserData) {
+    return this.kioskService.getGameConfigForUser(user.id, 'sort-it');
+  }
+
+  @Put('sort-it-config')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
+  upsertMySortItConfig(
+    @Body() dto: UpsertSortItConfigDto,
+    @CurrentUser() user: CurrentUserData,
+  ) {
+    return this.kioskService.upsertGameConfigForUser(user.id, 'sort-it', dto.configData);
+  }
+
+  @Get('sort-it-config/kiosk')
+  @UseGuards(KioskGuard)
+  getKioskSortItConfig(@KioskContext() kiosk: KioskContextData) {
+    return this.kioskService.getGameConfigForKiosk(kiosk, 'sort-it');
   }
 
   @Post('sessions')

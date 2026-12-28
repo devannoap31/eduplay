@@ -4,12 +4,13 @@
  * sehingga dua anak TK dapat mengetuk atau menyeret jawaban secara bersamaan di papan IFP tanpa bertabrakan.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { CheckCircle2, Lightbulb, Sparkles, Volume2 } from 'lucide-react'
+import { CheckCircle2, Lightbulb, Sparkles } from 'lucide-react'
 import { createNextAdditionQuestion, getAdditionSignature } from '../data/additionQuestions'
 import { gameAudio } from '../services/audio'
 import type {
   AdditionQuestion,
   AdditionRangeOption,
+  MathOperator,
   MultiplayerPlayerSummary,
   SortStudent,
   TeacherAdditionQuestionTemplate,
@@ -20,6 +21,8 @@ interface AdditionMultiplayerScreenProps {
   rightStudent: SortStudent
   additionRange: AdditionRangeOption
   totalQuestions: number
+  operators?: readonly MathOperator[]
+  allowedFruitNames?: readonly string[]
   customQuestions?: readonly TeacherAdditionQuestionTemplate[]
   isPaused: boolean
   onComplete: (results: [MultiplayerPlayerSummary, MultiplayerPlayerSummary]) => void
@@ -37,14 +40,20 @@ const PRAISE_SHORT = ['Hebat!', 'Pintar!', 'Keren!', 'Mantap!']
 function buildQuestionQueue(
   range: AdditionRangeOption,
   count: number,
-  customQuestions?: readonly TeacherAdditionQuestionTemplate[]
+  customQuestions?: readonly TeacherAdditionQuestionTemplate[],
+  operators?: readonly MathOperator[],
+  allowedFruitNames?: readonly string[]
 ): AdditionQuestion[] {
   const queue: AdditionQuestion[] = []
   let recent: string[] = []
   let lastFruit: string | undefined
 
   for (let i = 0; i < count; i += 1) {
-    const q = createNextAdditionQuestion(range, recent, lastFruit, customQuestions)
+    const q = createNextAdditionQuestion(range, recent, lastFruit, customQuestions, {
+      operators,
+      allowedFruitNames,
+      questionIndex: i,
+    })
     queue.push(q)
     recent = [...recent.slice(-13), getAdditionSignature(q)]
     lastFruit = q.fruitName
@@ -183,17 +192,33 @@ const CompactFruitCard: React.FC<CompactFruitCardProps> = ({
   return (
     <div className="flex min-w-0 flex-1 flex-col items-center justify-between rounded-[24px] border-3 border-white/90 bg-white/85 px-2.5 py-2.5 shadow-lg sm:px-3.5 sm:py-3">
       <div
-        className={`grid min-h-[84px] w-full place-items-center gap-1.5 sm:min-h-[112px] lg:min-h-[132px] ${colsClass}`}
+        className={`grid min-h-[84px] w-full place-items-center gap-1.5 sm:min-h-[112px] lg:min-h-[132px] ${
+          count > 10 ? 'grid-cols-1' : colsClass
+        }`}
       >
-        {Array.from({ length: count }).map((_, idx) => (
-          <img
-            key={idx}
-            src={imageSrc}
-            alt={idx === 0 ? fruitName : ''}
-            draggable={false}
-            className={`object-contain drop-shadow-[0_4px_6px_rgba(15,23,42,0.22)] ${imgSizeClass}`}
-          />
-        ))}
+        {count > 10 ? (
+          <div className="flex items-center justify-center gap-2">
+            <img
+              src={imageSrc}
+              alt={fruitName}
+              draggable={false}
+              className="h-14 w-14 object-contain drop-shadow-[0_4px_6px_rgba(15,23,42,0.22)] sm:h-18 sm:w-18 lg:h-22 lg:w-22"
+            />
+            <span className="rounded-2xl bg-sky-100/90 px-3 py-1 text-2xl font-black text-sky-900 sm:text-3xl">
+              ×{count}
+            </span>
+          </div>
+        ) : (
+          Array.from({ length: count }).map((_, idx) => (
+            <img
+              key={idx}
+              src={imageSrc}
+              alt={idx === 0 ? fruitName : ''}
+              draggable={false}
+              className={`object-contain drop-shadow-[0_4px_6px_rgba(15,23,42,0.22)] ${imgSizeClass}`}
+            />
+          ))
+        )}
       </div>
       <span
         className={`mt-2 rounded-full px-3 py-0.5 text-xs font-black whitespace-nowrap text-white shadow-sm sm:text-sm ${badgeClass}`}
@@ -304,12 +329,9 @@ const AdditionPlayerPanel: React.FC<AdditionPlayerPanelProps> = ({
       setStreak(0)
       setWrongChoice(chosen)
       setStatus('retry')
-      if (nextWrong >= 2) {
+      if (nextWrong >= 3) {
         setHintNumber(currentQuestion.answer)
         setKeywordHint(currentQuestion.hint)
-        gameAudio.playHint()
-      } else {
-        gameAudio.playRetry()
       }
 
       if (timerRef.current) clearTimeout(timerRef.current)
@@ -365,8 +387,6 @@ const AdditionPlayerPanel: React.FC<AdditionPlayerPanelProps> = ({
 
   const handleHintClick = (): void => {
     if (isLocked || !currentQuestion) return
-    gameAudio.unlock()
-    gameAudio.playHint()
     setHintNumber(currentQuestion.answer)
     setKeywordHint(currentQuestion.hint)
   }
@@ -464,22 +484,14 @@ const AdditionPlayerPanel: React.FC<AdditionPlayerPanelProps> = ({
         </div>
       ) : currentQuestion ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-evenly gap-2 py-1">
-          {/* Kalimat Soal Besar & Petunjuk Saat Salah 2x */}
+          {/* Kalimat Soal Besar & Petunjuk Saat Salah 2x (tanpa suara di mode multiplayer) */}
           <div className="flex flex-col items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                gameAudio.unlock()
-                gameAudio.speak(currentQuestion.spokenQuestion)
-              }}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 border-white/95 bg-white/95 px-4 py-1.5 text-sm font-black text-sky-950 shadow-md transition hover:bg-white active:scale-95 sm:text-base lg:text-lg"
-            >
+            <div className="inline-flex items-center gap-2 rounded-full border-2 border-white/95 bg-white/95 px-4 py-1.5 text-sm font-black text-sky-950 shadow-md sm:text-base lg:text-lg">
               <span>
-                Berapa {currentQuestion.leftCount} + {currentQuestion.rightCount}{' '}
-                {currentQuestion.fruitName}?
+                Berapa {currentQuestion.leftCount} {currentQuestion.operator}{' '}
+                {currentQuestion.rightCount} {currentQuestion.fruitName}?
               </span>
-              <Volume2 className="h-4 w-4 shrink-0 text-sky-600 sm:h-5 sm:w-5" aria-hidden="true" />
-            </button>
+            </div>
 
             {keywordHint && (
               <div className="animate-speech-pop inline-flex items-center gap-1.5 rounded-full border-2 border-amber-300 bg-amber-50/95 px-3.5 py-1 text-xs font-extrabold text-amber-900 shadow-sm sm:text-sm">
@@ -500,7 +512,7 @@ const AdditionPlayerPanel: React.FC<AdditionPlayerPanelProps> = ({
 
             <div className="flex shrink-0 items-center justify-center">
               <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-amber-400 text-xl font-black text-white shadow-md sm:h-11 sm:w-11 sm:text-2xl">
-                +
+                {currentQuestion.operator}
               </span>
             </div>
 
@@ -576,6 +588,8 @@ export const AdditionMultiplayerScreen: React.FC<AdditionMultiplayerScreenProps>
   rightStudent,
   additionRange,
   totalQuestions,
+  operators,
+  allowedFruitNames,
   customQuestions,
   isPaused,
   onComplete,
@@ -584,8 +598,20 @@ export const AdditionMultiplayerScreen: React.FC<AdditionMultiplayerScreenProps>
     left: AdditionQuestion[]
     right: AdditionQuestion[]
   }>(() => ({
-    left: buildQuestionQueue(additionRange, totalQuestions, customQuestions),
-    right: buildQuestionQueue(additionRange, totalQuestions, customQuestions),
+    left: buildQuestionQueue(
+      additionRange,
+      totalQuestions,
+      customQuestions,
+      operators,
+      allowedFruitNames
+    ),
+    right: buildQuestionQueue(
+      additionRange,
+      totalQuestions,
+      customQuestions,
+      operators,
+      allowedFruitNames
+    ),
   }))
 
   const [leftResult, setLeftResult] = useState<MultiplayerPlayerSummary | null>(null)
@@ -594,7 +620,6 @@ export const AdditionMultiplayerScreen: React.FC<AdditionMultiplayerScreenProps>
 
   useEffect(() => {
     gameAudio.stopSpeech()
-    gameAudio.speak('Yuk hitung buahnya dan pilih atau geser angka yang tepat!')
   }, [])
 
   useEffect(() => {
