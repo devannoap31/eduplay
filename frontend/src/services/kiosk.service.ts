@@ -82,19 +82,27 @@ export async function fetchKioskStudents(): Promise<KioskStudentDto[] | null> {
   }
 }
 
-export async function submitKioskGameResult(params: {
+export interface KioskGameResultPlayer {
+  studentId: string;
+  score: number;
+  correctCount: number;
+  missCount: number;
+  details?: Record<string, unknown>;
+}
+
+export interface KioskGameResultParams {
   gameSlug: string;
   mode: 'INDIVIDUAL' | 'COOPERATIVE' | 'TEAM_BATTLE';
   durationSeconds: number;
-  players: Array<{
-    studentId: string;
-    score: number;
-    correctCount: number;
-    missCount: number;
-  }>;
-}): Promise<void> {
+  settings?: Record<string, unknown>;
+  players: KioskGameResultPlayer[];
+}
+
+export async function submitKioskGameResult(params: KioskGameResultParams): Promise<boolean> {
   const code = getStoredGameCode();
-  if (!code || params.players.length === 0) return;
+  if (!code || params.players.length === 0) return false;
+
+  const durationSec = Math.max(0, Math.round(params.durationSeconds));
 
   try {
     const headers = { 'x-game-code': code };
@@ -104,6 +112,7 @@ export async function submitKioskGameResult(params: {
         gameSlug: params.gameSlug,
         mode: params.mode,
         studentIds: params.players.map((p) => p.studentId),
+        ...(params.settings ? { settings: params.settings } : {}),
       },
       { headers },
     )) as unknown as { id: string };
@@ -112,13 +121,15 @@ export async function submitKioskGameResult(params: {
       params.players.map((p) => {
         const total = p.correctCount + p.missCount;
         const accuracy = total > 0 ? Math.round((p.correctCount / total) * 100) : 0;
+        const safeScore = Math.max(0, Math.round(p.score));
         return apiClient.post(
           `/game-access/sessions/${session.id}/scores`,
           {
             studentId: p.studentId,
-            score: p.score,
+            score: safeScore,
             accuracy,
-            durationSec: params.durationSeconds,
+            durationSec,
+            ...(p.details ? { details: p.details } : {}),
           },
           { headers },
         );
@@ -126,7 +137,9 @@ export async function submitKioskGameResult(params: {
     );
 
     await apiClient.patch(`/game-access/sessions/${session.id}/complete`, {}, { headers });
+    return true;
   } catch {
     // Non-blocking: offline or expired code should not crash the game completion screen
+    return false;
   }
 }
