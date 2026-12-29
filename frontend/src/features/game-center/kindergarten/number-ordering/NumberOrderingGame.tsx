@@ -14,6 +14,7 @@ import {
   type NumberOrderingMissingLevelConfig,
   type NumberOrderingSortLevelConfig,
 } from '../../../../services/gameContent.service';
+import { getAssetUrl } from '../../../../utils/asset.util';
 
 /* =========================================================================
    KONFIGURASI ASET SERAGAM (SELARAS DENGAN assets.ts & AudioManager.ts)
@@ -42,22 +43,23 @@ export interface SharedGameAssetsConfig {
 }
 
 const ASSET_PATHS = {
-  numberCard: (num: number) => `/src/assets/games/kindergarten/number-ordering/angka/card-${num}.svg`,
-  logoSusunAngka: '/src/assets/games/kindergarten/number-ordering/logo-susun-angka.png',
-  logoAngkaHilang: '/src/assets/games/kindergarten/number-ordering/logo-angka-hilang.png',
-  iconHome: '/src/assets/icons/btn-home.svg',
-  iconBack: '/src/assets/icons/btn-back.svg',
-  iconSoundOn: '/src/assets/icons/btn-sound-on.svg',
-  iconSoundOff: '/src/assets/icons/btn-sound-off.svg',
-  iconSettings: '/src/assets/icons/btn-settings.svg',
-  iconPerson: '/src/assets/icons/daftar-murid.svg',
-  iconClose: '/src/assets/icons/btn-close.svg',
-  iconMusic: '/src/assets/icons/btn-music.svg',
-  iconPlay: '/src/assets/icons/btn-play.svg',
-  avatarJilbab: '/src/assets/characters/people/anak-jilbab.svg',
-  avatarRambutPanjang: '/src/assets/characters/people/anak-rambut-panjang.svg',
-  avatarRambutPendek: '/src/assets/characters/people/anak-rambut-pendek.svg',
-  bgOcean: '/src/assets/backgrounds/games/bg-1.webp',
+  numberCard: (num: number) =>
+    getAssetUrl(`games/kindergarten/number-ordering/angka/card-${num}.svg`),
+  logoSusunAngka: getAssetUrl('games/kindergarten/number-ordering/logo-susun-angka.png'),
+  logoAngkaHilang: getAssetUrl('games/kindergarten/number-ordering/logo-angka-hilang.png'),
+  iconHome: getAssetUrl('icons/btn-home.svg'),
+  iconBack: getAssetUrl('icons/btn-back.svg'),
+  iconSoundOn: getAssetUrl('icons/btn-sound-on.svg'),
+  iconSoundOff: getAssetUrl('icons/btn-sound-off.svg'),
+  iconSettings: getAssetUrl('icons/btn-settings.svg'),
+  iconPerson: getAssetUrl('icons/daftar-murid.svg'),
+  iconClose: getAssetUrl('icons/btn-close.svg'),
+  iconMusic: getAssetUrl('icons/btn-music.svg'),
+  iconPlay: getAssetUrl('icons/btn-play.svg'),
+  avatarJilbab: getAssetUrl('characters/people/anak-jilbab.svg'),
+  avatarRambutPanjang: getAssetUrl('characters/people/anak-rambut-panjang.svg'),
+  avatarRambutPendek: getAssetUrl('characters/people/anak-rambut-pendek.svg'),
+  bgOcean: getAssetUrl('backgrounds/games/bg-1.webp'),
 };
 
 export const UNIFIED_GAME_ASSETS: SharedGameAssetsConfig = {
