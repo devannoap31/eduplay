@@ -9,6 +9,7 @@ import { ActiveStatus, Prisma, RoleType } from '@prisma/client';
 import { CurrentUserData } from '../../common/decorators/current-user.decorator.js';
 import { KioskContextData } from '../../common/decorators/kiosk-context.decorator.js';
 import { evaluateSchoolSubscription } from '../../common/utils/subscription.util.js';
+import { extractActiveTeacherClassIds } from '../../common/utils/tenant.util.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { UpsertMyAccessCodeDto } from './dto/kiosk.dto.js';
 
@@ -174,6 +175,9 @@ export class KioskService {
                   where: { status: ActiveStatus.ACTIVE },
                   select: { id: true, name: true },
                 },
+                teacherClasses: {
+                  select: { class: { select: { id: true, status: true } } },
+                },
               },
             },
           },
@@ -229,7 +233,7 @@ export class KioskService {
     if (primaryRole === RoleType.ROOT) {
       classIds = record.classId ? [record.classId] : null;
     } else if (primaryRole === RoleType.TEACHER) {
-      const teacherClassIds = record.user.teacherProfile?.classes.map((c) => c.id) ?? [];
+      const teacherClassIds = extractActiveTeacherClassIds(record.user.teacherProfile);
       if (teacherClassIds.length > 0) {
         classIds = teacherClassIds;
       }

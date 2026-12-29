@@ -1,5 +1,13 @@
 import { hasAsset, getAssetUrl } from '@/utils/asset.util';
-import { AnimalCategory, BackgroundId, QuizQuestion, WordMatchItem } from './types';
+import { ENV } from '@/config/env.config';
+import type { KioskPictureWordMatchQuestionDto } from '../../../../services/kiosk.service';
+import {
+  AnimalCategory,
+  BackgroundId,
+  QuizQuestion,
+  SpecificAnimalCategoryId,
+  WordMatchItem,
+} from './types';
 
 /**
  * 30 verified animal assets in `frontend/src/assets/animals/`.
@@ -403,9 +411,109 @@ export function resolveStudentAvatarAssetKey(studentName: string, studentId: str
   return hash % 2 === 0 ? STUDENT_AVATAR_ASSETS.girlHijab : STUDENT_AVATAR_ASSETS.girlLongHair;
 }
 
-export function findAnimalByWord(word: string): WordMatchItem | undefined {
+export function findAnimalByWord(
+  word: string,
+  pool: readonly WordMatchItem[] = ANIMALS_DATA,
+): WordMatchItem | undefined {
   const normalized = word.trim().toLowerCase();
-  return ANIMALS_DATA.find((animal) => animal.word.toLowerCase() === normalized);
+  return pool.find((animal) => animal.word.trim().toLowerCase() === normalized);
+}
+
+const VALID_SPECIFIC_CATEGORIES = new Set<SpecificAnimalCategoryId>([
+  'pets',
+  'farm',
+  'wild',
+  'sea',
+  'birds',
+  'insects',
+]);
+
+function isSpecificCategory(category: string): category is SpecificAnimalCategoryId {
+  return VALID_SPECIFIC_CATEGORIES.has(category as SpecificAnimalCategoryId);
+}
+
+export function resolveBackendQuestionImageUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('blob:')
+  ) {
+    return trimmed;
+  }
+  if (trimmed.startsWith('/uploads/')) {
+    const apiOrigin = ENV.API_BASE_URL.replace(/\/api\/v1\/?$/, '');
+    return `${apiOrigin}${trimmed}`;
+  }
+  return trimmed;
+}
+
+/**
+ * Merges built-in ANIMALS_DATA with custom questions from backend deterministically:
+ * 1. Built-in ANIMALS_DATA (30 items) are always kept intact.
+ * 2. Custom questions whose normalized word matches any built-in item are ignored.
+ * 3. Duplicate custom questions with the same normalized word keep only the first
+ *    deterministic entry (ordered by sortOrder ASC, then id ASC).
+ */
+export function mergeAnimalBankWithCustomQuestions(
+  customQuestions: readonly KioskPictureWordMatchQuestionDto[],
+  builtInItems: readonly WordMatchItem[] = ANIMALS_DATA,
+): WordMatchItem[] {
+  const seenWords = new Set<string>(
+    builtInItems.map((item) => item.word.trim().toLowerCase()),
+  );
+
+  const orderedCustom = [...customQuestions].sort((a, b) => {
+    const orderDiff = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+    if (orderDiff !== 0) return orderDiff;
+    return a.id.localeCompare(b.id);
+  });
+
+  const mergedCustom: WordMatchItem[] = [];
+
+  for (const q of orderedCustom) {
+    const word = (q.word ?? '').trim();
+    const translation = (q.translation ?? '').trim();
+    const imageUrl = resolveBackendQuestionImageUrl(q.imageUrl ?? '');
+    if (!word || !translation || !imageUrl || !isSpecificCategory(q.category)) {
+      continue;
+    }
+    const normalizedWord = word.toLowerCase();
+    if (seenWords.has(normalizedWord)) {
+      continue;
+    }
+    seenWords.add(normalizedWord);
+    mergedCustom.push({
+      id: `custom-${q.id}`,
+      word,
+      translation,
+      assetKey: '',
+      imageUrl,
+      isCustom: true,
+      category: q.category,
+    });
+  }
+
+  return [...builtInItems, ...mergedCustom];
+}
+
+export function buildDynamicAnimalCategories(
+  pool: readonly WordMatchItem[],
+  pointsPerCorrect = 10,
+): AnimalCategory[] {
+  return ANIMAL_CATEGORIES.map((category) => {
+    const count =
+      category.id === 'all'
+        ? pool.length
+        : pool.filter((item) => item.category === category.id).length;
+    return {
+      ...category,
+      questionCount: count,
+      maxScore: count * pointsPerCorrect,
+    };
+  });
 }
 
 const AUDIO_EXTENSIONS = ['wav', 'mp3', 'ogg', 'webm', 'm4a'] as const;
@@ -501,19 +609,22 @@ export function shuffleArray<T>(items: readonly T[]): T[] {
  * Builds randomized, non-repeating questions for the selected category.
  * Each question has 3 unique English options in randomized order.
  */
-export function buildQuestionsForCategory(categoryId: AnimalCategory['id']): QuizQuestion[] {
+export function buildQuestionsForCategory(
+  categoryId: AnimalCategory['id'],
+  animalPool: readonly WordMatchItem[] = ANIMALS_DATA,
+): QuizQuestion[] {
   const pool =
     categoryId === 'all'
-      ? ANIMALS_DATA
-      : ANIMALS_DATA.filter((animal) => animal.category === categoryId);
+      ? [...animalPool]
+      : animalPool.filter((animal) => animal.category === categoryId);
 
   const orderedAnimals = shuffleArray(pool);
 
   return orderedAnimals.map((animal) => {
-    const sameCategoryDistractors = ANIMALS_DATA.filter(
+    const sameCategoryDistractors = animalPool.filter(
       (candidate) => candidate.category === animal.category && candidate.id !== animal.id,
     );
-    const fallbackDistractors = ANIMALS_DATA.filter((candidate) => candidate.id !== animal.id);
+    const fallbackDistractors = animalPool.filter((candidate) => candidate.id !== animal.id);
     const distractorSource =
       sameCategoryDistractors.length >= 2 ? sameCategoryDistractors : fallbackDistractors;
 
