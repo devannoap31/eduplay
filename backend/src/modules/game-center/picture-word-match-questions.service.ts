@@ -23,12 +23,8 @@ export class PictureWordMatchQuestionsService {
     return Boolean(user.roles?.includes(RoleType.ROOT));
   }
 
-  private isTeacherOnly(user: CurrentUserData): boolean {
-    return (
-      Boolean(user.roles?.includes(RoleType.TEACHER)) &&
-      !user.roles?.includes(RoleType.ROOT) &&
-      !user.roles?.includes(RoleType.SCHOOL_ADMIN)
-    );
+  private isSelfScoped(user: CurrentUserData): boolean {
+    return !this.isRoot(user);
   }
 
   private assertSafeImageUrl(rawUrl: string): string {
@@ -82,8 +78,8 @@ export class PictureWordMatchQuestionsService {
       throw new NotFoundException('Soal Picture Word Match tidak ditemukan');
     }
 
-    if (this.isTeacherOnly(user) && existing.ownerUserId !== user.id) {
-      throw new ForbiddenException('Anda tidak memiliki izin mengakses soal milik guru lain');
+    if (this.isSelfScoped(user) && existing.ownerUserId !== user.id) {
+      throw new ForbiddenException('Anda tidak memiliki izin mengakses soal milik akun lain');
     }
   }
 
@@ -92,10 +88,10 @@ export class PictureWordMatchQuestionsService {
     query: ListPictureWordMatchQuestionsQueryDto,
   ) {
     const isRoot = this.isRoot(user);
-    const isTeacherOnly = this.isTeacherOnly(user);
+    const isSelfScoped = this.isSelfScoped(user);
 
-    if (isTeacherOnly && query.ownerUserId && query.ownerUserId !== user.id) {
-      throw new ForbiddenException('Guru hanya dapat melihat soal miliknya sendiri');
+    if (isSelfScoped && query.ownerUserId && query.ownerUserId !== user.id) {
+      throw new ForbiddenException('Anda hanya dapat melihat soal milik akun Anda sendiri');
     }
 
     const schoolFilter = isRoot
@@ -104,7 +100,7 @@ export class PictureWordMatchQuestionsService {
         : {}
       : buildSchoolWhereFilter(user);
 
-    const ownerFilter = isTeacherOnly
+    const ownerFilter = isSelfScoped
       ? { ownerUserId: user.id }
       : query.ownerUserId
         ? { ownerUserId: query.ownerUserId }
@@ -126,10 +122,10 @@ export class PictureWordMatchQuestionsService {
   }
 
   async create(dto: CreatePictureWordMatchQuestionDto, user: CurrentUserData) {
-    const isTeacherOnly = this.isTeacherOnly(user);
+    const isSelfScoped = this.isSelfScoped(user);
 
-    if (isTeacherOnly && dto.ownerUserId && dto.ownerUserId !== user.id) {
-      throw new ForbiddenException('Guru tidak dapat menetapkan pemilik soal ke akun lain');
+    if (isSelfScoped && dto.ownerUserId && dto.ownerUserId !== user.id) {
+      throw new ForbiddenException('Anda tidak dapat menetapkan pemilik soal ke akun lain');
     }
 
     const schoolId = resolveScopedSchoolId(user, dto.schoolId);
@@ -142,7 +138,7 @@ export class PictureWordMatchQuestionsService {
       throw new NotFoundException('Sekolah tidak ditemukan');
     }
 
-    const targetOwnerId = isTeacherOnly
+    const targetOwnerId = isSelfScoped
       ? user.id
       : dto.ownerUserId?.trim() || user.id;
 

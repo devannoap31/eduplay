@@ -122,8 +122,6 @@ function validateClientImageFile(file: File): string | null {
 export const PictureWordMatchEditor: React.FC = () => {
   const { user } = useAuthStore();
   const isRoot = Boolean(user?.roles.includes('ROOT'));
-  const isSchoolAdmin = Boolean(!isRoot && user?.roles.includes('SCHOOL_ADMIN'));
-  const isTeacherOnly = Boolean(!isRoot && !isSchoolAdmin && user?.roles.includes('TEACHER'));
   const isDisabledForSchool = Boolean(
     user?.schoolContext?.disabledGameSlugs?.includes('picture-word-match'),
   );
@@ -179,21 +177,19 @@ export const PictureWordMatchEditor: React.FC = () => {
     };
   }, [localPreviewUrl, revokeLocalPreview]);
 
-  // Load schools (ROOT) & teachers (SCHOOL_ADMIN / ROOT)
+  // Load schools & teachers (ROOT only)
   useEffect(() => {
-    if (isTeacherOnly) return;
+    if (!isRoot) return;
     let active = true;
     async function loadReferenceData() {
       try {
         const [teacherList, schoolList] = await Promise.all([
           apiClient.get('/teachers') as Promise<TeacherOption[]>,
-          isRoot ? (apiClient.get('/schools') as Promise<SchoolSummary[]>) : Promise.resolve([]),
+          apiClient.get('/schools') as Promise<SchoolSummary[]>,
         ]);
         if (!active) return;
         setTeachers(teacherList);
-        if (isRoot) {
-          setSchools(schoolList);
-        }
+        setSchools(schoolList);
       } catch {
         // Non-fatal: editor list still loads using backend permissions
       }
@@ -202,19 +198,19 @@ export const PictureWordMatchEditor: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [isRoot, isTeacherOnly]);
+  }, [isRoot]);
 
   const fetchQuestions = useCallback(async () => {
     const params: Record<string, string> = {};
     if (filterCategory) params.category = filterCategory;
     if (filterStatus) params.status = filterStatus;
     if (isRoot && filterSchoolId) params.schoolId = filterSchoolId;
-    if (!isTeacherOnly && filterOwnerId) params.ownerUserId = filterOwnerId;
+    if (isRoot && filterOwnerId) params.ownerUserId = filterOwnerId;
 
     return (await apiClient.get('/game-questions/picture-word-match', {
       params,
     })) as unknown as PwmQuestionItem[];
-  }, [filterCategory, filterOwnerId, filterSchoolId, filterStatus, isRoot, isTeacherOnly]);
+  }, [filterCategory, filterOwnerId, filterSchoolId, filterStatus, isRoot]);
 
   const loadQuestions = useCallback(async () => {
     setLoading(true);
@@ -316,7 +312,7 @@ export const PictureWordMatchEditor: React.FC = () => {
     setFormStatus('ACTIVE');
     const defaultSchool = isRoot ? filterSchoolId || schools[0]?.id || '' : user?.schoolId || '';
     setFormSchoolId(defaultSchool);
-    setFormOwnerUserId(!isTeacherOnly && filterOwnerId ? filterOwnerId : '');
+    setFormOwnerUserId(isRoot && filterOwnerId ? filterOwnerId : '');
     setFormImageUrl('');
     setPendingFile(null);
     setLocalPreviewUrl((prev) => {
@@ -454,7 +450,7 @@ export const PictureWordMatchEditor: React.FC = () => {
         if (isRoot) {
           payload.schoolId = formSchoolId;
         }
-        if ((isRoot || isSchoolAdmin) && formOwnerUserId) {
+        if (isRoot && formOwnerUserId) {
           payload.ownerUserId = formOwnerUserId;
         }
         await apiClient.post('/game-questions/picture-word-match', payload);
@@ -535,11 +531,9 @@ export const PictureWordMatchEditor: React.FC = () => {
             )}
           </div>
           <p className="text-sm text-slate-500 mt-1">
-            {isTeacherOnly
-              ? 'Kelola kosakata dan gambar khusus untuk kode akses Game Center akun Anda tanpa mengubah 30 soal hewan bawaan.'
-              : isSchoolAdmin
-                ? `Kelola soal Picture Word Match milik Anda atau guru di ${user?.schoolContext?.schoolName ?? 'sekolah Anda'}.`
-                : 'Kelola soal Picture Word Match berdasarkan sekolah dan guru pemilik.'}
+            {isRoot
+              ? 'Kelola soal Picture Word Match berdasarkan sekolah dan guru pemilik.'
+              : 'Kelola kosakata dan gambar khusus untuk kode akses Game Center akun Anda tanpa mengubah 30 soal hewan bawaan.'}
           </p>
         </div>
 
@@ -590,7 +584,7 @@ export const PictureWordMatchEditor: React.FC = () => {
       <Card className="p-4 space-y-3">
         <div
           className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${
-            isRoot ? 'lg:grid-cols-4' : isSchoolAdmin ? 'lg:grid-cols-3' : 'lg:grid-cols-2'
+            isRoot ? 'lg:grid-cols-4' : 'lg:grid-cols-2'
           }`}
         >
           {isRoot && (
@@ -626,7 +620,7 @@ export const PictureWordMatchEditor: React.FC = () => {
             </div>
           )}
 
-          {!isTeacherOnly && (
+          {isRoot && (
             <div className="space-y-1">
               <label className="block text-xs font-bold text-slate-600">Filter Pemilik Soal</label>
               <select
@@ -755,10 +749,10 @@ export const PictureWordMatchEditor: React.FC = () => {
                     <p className="text-sm font-semibold text-slate-600 break-words">
                       Arti: {item.translation}
                     </p>
-                    {!isTeacherOnly && (
+                    {isRoot && (
                       <p className="text-xs text-slate-500 truncate">
                         Pemilik: {item.owner?.fullName ?? item.ownerUserId}
-                        {isRoot && item.school ? ` • ${item.school.name}` : ''}
+                        {item.school ? ` • ${item.school.name}` : ''}
                       </p>
                     )}
                   </div>
@@ -873,8 +867,8 @@ export const PictureWordMatchEditor: React.FC = () => {
                 </div>
               )}
 
-              {/* SCHOOL_ADMIN / ROOT: Owner teacher selection on create */}
-              {!isTeacherOnly && !editingQuestion && (
+              {/* ROOT: Owner teacher selection on create */}
+              {isRoot && !editingQuestion && (
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Pemilik Soal (Kode Akses IFP)

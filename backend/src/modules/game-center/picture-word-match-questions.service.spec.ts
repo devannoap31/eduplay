@@ -202,16 +202,13 @@ describe('PictureWordMatchQuestionsService', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('requires SCHOOL_ADMIN and ROOT assigning another ownerUserId to pick an active teacher in target schoolId', async () => {
-    const userFindFirst = vi
-      .fn()
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ id: 'user-teacher-a' })
-      .mockResolvedValueOnce(null);
+  it('scopes SCHOOL_ADMIN strictly to own questions and requires ROOT assigning another ownerUserId to pick an active teacher in target schoolId', async () => {
+    const userFindFirst = vi.fn().mockResolvedValueOnce(null);
+    const findManyMock = vi.fn().mockResolvedValue([]);
     const createMock = vi.fn().mockResolvedValue({
       id: 'q-admin-1',
       schoolId: 'school-1',
-      ownerUserId: 'user-teacher-a',
+      ownerUserId: schoolAdmin1.id,
       category: 'farm',
       word: 'Cow',
       translation: 'Sapi',
@@ -222,7 +219,15 @@ describe('PictureWordMatchQuestionsService', () => {
     const prismaMock = {
       school: { findFirst: vi.fn().mockResolvedValue({ id: 'school-1' }) },
       user: { findFirst: userFindFirst },
-      pictureWordMatchQuestion: { create: createMock },
+      pictureWordMatchQuestion: {
+        create: createMock,
+        findMany: findManyMock,
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'q-teacher-owned',
+          schoolId: 'school-1',
+          ownerUserId: teacherA.id,
+        }),
+      },
     } as unknown as PrismaService;
 
     const service = new PictureWordMatchQuestionsService(prismaMock);
@@ -235,30 +240,29 @@ describe('PictureWordMatchQuestionsService', () => {
           word: 'Cow',
           translation: 'Sapi',
           imageUrl: '/uploads/cow.webp',
-          ownerUserId: 'user-non-teacher-or-foreign',
+          ownerUserId: teacherA.id,
         },
         schoolAdmin1,
       ),
-    ).rejects.toThrow(BadRequestException);
+    ).rejects.toThrow(ForbiddenException);
 
-    expect(userFindFirst).toHaveBeenNthCalledWith(
-      1,
+    await expect(
+      service.listForEditor(schoolAdmin1, { ownerUserId: teacherA.id }),
+    ).rejects.toThrow(ForbiddenException);
+
+    await service.listForEditor(schoolAdmin1, {});
+    expect(findManyMock).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          id: 'user-non-teacher-or-foreign',
-          deletedAt: null,
-          status: ActiveStatus.ACTIVE,
-          teacherProfile: { is: { schoolId: 'school-1', status: ActiveStatus.ACTIVE } },
-          memberships: {
-            some: {
-              schoolId: 'school-1',
-              roleType: RoleType.TEACHER,
-              status: ActiveStatus.ACTIVE,
-            },
-          },
+          schoolId: 'school-1',
+          ownerUserId: schoolAdmin1.id,
         }),
       }),
     );
+
+    await expect(
+      service.update('q-teacher-owned', { word: 'Ox' }, schoolAdmin1),
+    ).rejects.toThrow(ForbiddenException);
 
     await service.create(
       {
@@ -266,11 +270,17 @@ describe('PictureWordMatchQuestionsService', () => {
         word: 'Cow',
         translation: 'Sapi',
         imageUrl: '/uploads/cow.webp',
-        ownerUserId: 'user-teacher-a',
       },
       schoolAdmin1,
     );
-    expect(createMock).toHaveBeenCalledTimes(1);
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          schoolId: 'school-1',
+          ownerUserId: schoolAdmin1.id,
+        }),
+      }),
+    );
 
     await expect(
       service.create(
@@ -287,7 +297,7 @@ describe('PictureWordMatchQuestionsService', () => {
     ).rejects.toThrow(BadRequestException);
 
     expect(userFindFirst).toHaveBeenNthCalledWith(
-      3,
+      1,
       expect.objectContaining({
         where: expect.objectContaining({
           id: 'user-teacher-school-2',
