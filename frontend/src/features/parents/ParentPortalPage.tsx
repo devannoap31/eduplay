@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Award, KeyRound, LogOut, UserCheck } from 'lucide-react';
-import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
-import { Input } from '../../components/ui/Input';
+import { KeyRound, LogOut, Users } from 'lucide-react';
 import { apiClient, getApiErrorMessage } from '../../services/api.client';
 import { useAuthStore } from '../authentication/auth.store';
+import {
+  getWibTodayKey,
+  shiftDateKey,
+  StudentReportData,
+} from '../reports/report-helpers';
+import { StudentCalendarMode, StudentReportView } from '../reports/StudentReportView';
 
 interface LinkedChild {
   relationship: string;
@@ -19,24 +21,8 @@ interface LinkedChild {
   };
 }
 
-interface ChildProgress {
-  student: { id: string; fullName: string; nickname: string | null };
-  recentGameScores: Array<{
-    id: string;
-    score: number;
-    accuracy: number | null;
-    createdAt: string;
-    session?: {
-      mode: string;
-      game?: { title: string; category: string };
-    };
-  }>;
-  observations?: Array<{
-    id: string;
-    category: string;
-    note: string;
-    createdAt: string;
-  }>;
+interface ParentProgressApiResponse extends StudentReportData {
+  recentGameScores?: StudentReportData['gameScores'];
 }
 
 export const ParentPortalPage: React.FC = () => {
@@ -45,7 +31,16 @@ export const ParentPortalPage: React.FC = () => {
 
   const [children, setChildren] = useState<LinkedChild[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
-  const [progress, setProgress] = useState<ChildProgress | null>(null);
+
+  const [calendarMode, setCalendarMode] = useState<StudentCalendarMode>('7d');
+  const [singleDate, setSingleDate] = useState<string>(() => getWibTodayKey());
+  const [startDate, setStartDate] = useState<string>(() => shiftDateKey(getWibTodayKey(), -6));
+  const [endDate, setEndDate] = useState<string>(() => getWibTodayKey());
+
+  const [report, setReport] = useState<StudentReportData | null>(null);
+  const [loadingReport, setLoadingReport] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+
   const [linkCode, setLinkCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -55,52 +50,99 @@ export const ParentPortalPage: React.FC = () => {
       setError(null);
       const list = (await apiClient.get('/parent/children')) as LinkedChild[];
       setChildren(list);
-      if (list.length > 0 && !selectedStudentId) {
-        setSelectedStudentId(list[0].student.id);
+      if (list.length > 0) {
+        setSelectedStudentId((prev) => prev ?? list[0].student.id);
       }
     } catch (err) {
       setError(getApiErrorMessage(err, 'Gagal memuat daftar anak'));
     }
-  }, [selectedStudentId]);
+  }, []);
 
   useEffect(() => {
-    loadChildren();
+    void loadChildren();
   }, [loadChildren]);
 
   useEffect(() => {
     if (!selectedStudentId) {
-      setProgress(null);
+      setReport(null);
       return;
     }
+
     let active = true;
     async function loadProgress() {
+      setLoadingReport(true);
+      setReportError(null);
       try {
-        const res = (await apiClient.get(
-          `/parent/children/${selectedStudentId}/progress`,
-        )) as ChildProgress;
-        if (active) setProgress(res);
+        const params: Record<string, string> = {};
+        if (calendarMode === 'single' && singleDate) {
+          params.date = singleDate;
+        } else if ((calendarMode === 'range' || calendarMode === '7d') && (startDate || endDate)) {
+          if (startDate) params.startDate = startDate;
+          if (endDate) params.endDate = endDate;
+        } else {
+          params.period = 'all';
+        }
+
+        const res = (await apiClient.get(`/parent/children/${selectedStudentId}/progress`, {
+          params,
+        })) as ParentProgressApiResponse;
+        if (!active) return;
+
+        setReport({
+          ...res,
+          gameScores: res.gameScores ?? res.recentGameScores ?? [],
+        });
       } catch (err) {
-        if (active) setError(getApiErrorMessage(err, 'Gagal memuat perkembangan anak'));
+        if (active) {
+          setReport(null);
+          setReportError(getApiErrorMessage(err, 'Gagal memuat perkembangan anak'));
+        }
+      } finally {
+        if (active) setLoadingReport(false);
       }
     }
-    loadProgress();
+
+    void loadProgress();
     return () => {
       active = false;
     };
-  }, [selectedStudentId]);
+  }, [calendarMode, endDate, selectedStudentId, singleDate, startDate]);
 
   const handleLinkChild = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!linkCode.trim()) return;
     try {
       setError(null);
       setSuccessMsg(null);
       await apiClient.post('/parent/link-child', { code: linkCode.trim().toUpperCase() });
       setLinkCode('');
-      setSuccessMsg('Anak berhasil ditautkan ke akun Anda!');
+      setSuccessMsg('Anak berhasil ditautkan!');
       await loadChildren();
     } catch (err) {
       setError(getApiErrorMessage(err, 'Gagal menautkan kode anak'));
     }
+  };
+
+  const handleSelectPreset = (mode: 'all' | '7d') => {
+    if (mode === '7d') {
+      const today = getWibTodayKey();
+      setStartDate(shiftDateKey(today, -6));
+      setEndDate(today);
+      setCalendarMode('7d');
+    } else {
+      setCalendarMode('all');
+    }
+  };
+
+  const handleChangeSingleDate = (date: string) => {
+    setSingleDate(date);
+    setCalendarMode(date ? 'single' : 'all');
+  };
+
+  const handleChangeRange = (start: string, end: string) => {
+    setStartDate(start);
+    setEndDate(end);
+    setCalendarMode(start || end ? 'range' : 'all');
   };
 
   const handleLogout = async () => {
@@ -109,157 +151,118 @@ export const ParentPortalPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-12 overflow-x-hidden">
-      <header className="bg-white border-b border-slate-200 px-3 sm:px-6 py-3.5 sm:py-4">
-        <div className="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-bold uppercase text-emerald-600">TIRTANUSA Parent Portal</p>
-            <h1 className="text-lg sm:text-xl font-black text-slate-900 break-words">
-              {user?.fullName || 'Wali Murid'}
-            </h1>
+    <div className="min-h-screen bg-[#eef5f9] pb-12 overflow-x-hidden print:bg-white print:pb-0">
+      {/* Floating Pill Navigation — Mengikuti Bentuk Referensi dengan Warna & Konten TIRTANUSA */}
+      <header className="max-w-[1360px] mx-auto px-4 sm:px-8 pt-5 sm:pt-6 print:hidden">
+        <nav className="relative rounded-[28px] lg:rounded-full bg-white border border-[#cfe0ec] px-4 sm:px-6 py-3 lg:py-2.5 shadow-[0_14px_34px_-14px_rgba(14,70,90,0.2)] flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+          {/* Kiri: Lingkaran Favicon TIRTANUSA Menonjol + Judul Portal Wali Murid */}
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white ring-4 ring-white shadow-md overflow-hidden flex items-center justify-center lg:-my-4 shrink-0">
+              <img
+                src="/tirtanusa-favicon.webp"
+                alt="TIRTANUSA"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#0284c7]">
+                Portal Wali Murid TIRTANUSA
+              </p>
+              <h1 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                {user?.fullName || 'Wali Murid'}
+              </h1>
+            </div>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleLogout}
-            className="gap-1.5 shrink-0"
-          >
-            <LogOut className="w-4 h-4 shrink-0" />
-            <span>Keluar</span>
-          </Button>
-        </div>
+
+          {/* Kanan: Pemilih Anak (jika > 1), Input Pill Tautkan Anak, & Tombol Keluar */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {children.length > 1 && (
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#eef5f9] border border-[#cfe0ec] px-3 py-1.5">
+                <Users className="w-3.5 h-3.5 text-[#0e465a] shrink-0" />
+                <select
+                  value={selectedStudentId ?? ''}
+                  onChange={(e) => setSelectedStudentId(e.target.value)}
+                  aria-label="Pilih anak"
+                  className="bg-transparent text-xs font-extrabold text-[#0e465a] focus:outline-none cursor-pointer pr-1"
+                >
+                  {children.map((item) => (
+                    <option key={item.student.id} value={item.student.id}>
+                      {item.student.fullName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <form
+              onSubmit={handleLinkChild}
+              className="flex items-center gap-1.5 rounded-full bg-[#f3f7fa] border border-[#dce8f2] pl-3 pr-1 py-1"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-[#0e6b8a] shrink-0" />
+              <input
+                type="text"
+                value={linkCode}
+                onChange={(e) => setLinkCode(e.target.value.toUpperCase())}
+                placeholder="Kode dari guru"
+                aria-label="Kode penghubung dari guru"
+                className="w-32 sm:w-36 bg-transparent text-xs font-bold uppercase tracking-wider text-slate-800 placeholder:text-slate-400 placeholder:normal-case placeholder:tracking-normal focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="rounded-full bg-[#e0eff8] hover:bg-[#cde4f4] text-[#0e465a] text-xs font-extrabold px-3 py-1.5 transition cursor-pointer shrink-0"
+              >
+                Tautkan
+              </button>
+            </form>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#164a5d] hover:bg-[#0e3948] px-4 py-2 text-xs font-bold text-white transition cursor-pointer shrink-0 shadow-xs"
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span>Keluar</span>
+            </button>
+          </div>
+        </nav>
       </header>
 
-      <main className="max-w-3xl mx-auto px-3 sm:px-6 mt-5 sm:mt-6 space-y-5">
+      <main className="max-w-[1360px] mx-auto px-4 sm:px-8 mt-6 space-y-5 print:max-w-none print:px-0 print:mt-0 print:space-y-0">
         {error && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-sm font-semibold text-rose-700 break-words">
+          <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 print:hidden">
             {error}
           </div>
         )}
         {successMsg && (
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-semibold text-emerald-700 break-words">
+          <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-700 print:hidden">
             {successMsg}
           </div>
         )}
 
-        <Card className="p-4 sm:p-5 space-y-3">
-          <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <KeyRound className="w-5 h-5 text-indigo-600 shrink-0" />
-            <span>Tautkan Anak dengan Kode Sekolah</span>
-          </h2>
-          <form onSubmit={handleLinkChild} className="flex flex-col sm:flex-row gap-2.5">
-            <Input
-              required
-              placeholder="Masukkan kode dari guru (mis. A1B2C3D4)"
-              value={linkCode}
-              onChange={(e) => setLinkCode(e.target.value.toUpperCase())}
-              className="uppercase tracking-widest font-bold"
-            />
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              className="w-full sm:w-auto shrink-0 whitespace-nowrap"
-            >
-              Tautkan Anak
-            </Button>
-          </form>
-        </Card>
-
-        <Card className="p-4 sm:p-5 space-y-3">
-          <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <UserCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span>Anak Terhubung ({children.length})</span>
-          </h2>
-          {children.length === 0 ? (
-            <p className="text-sm text-slate-500">
-              Belum ada anak terhubung. Minta kode penghubung kepada guru kelas.
+        {children.length === 0 && !error && (
+          <div className="rounded-[24px] bg-white border border-[#d6e4ee] p-8 text-center space-y-2 print:hidden">
+            <p className="text-sm font-extrabold text-slate-800">Belum ada anak yang terhubung</p>
+            <p className="text-xs text-slate-500">
+              Masukkan kode penghubung dari guru pada kolom di bilah atas untuk mulai memantau
+              perkembangan anak.
             </p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {children.map((item) => (
-                <button
-                  key={item.student.id}
-                  type="button"
-                  onClick={() => setSelectedStudentId(item.student.id)}
-                  className={`w-full sm:w-auto min-w-0 max-w-full px-4 py-2.5 rounded-2xl border text-left transition-colors cursor-pointer ${
-                    selectedStudentId === item.student.id
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100'
-                  }`}
-                >
-                  <p className="font-bold text-sm break-words">{item.student.fullName}</p>
-                  <p className="text-xs opacity-80 break-words">
-                    {item.student.class?.name || 'TK'} &bull; {item.student.school?.name || ''}
-                  </p>
-                </button>
-              ))}
-            </div>
-          )}
-        </Card>
-
-        {progress && (
-          <Card className="p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-bold text-slate-900 flex items-center gap-2 min-w-0">
-                <Award className="w-5 h-5 text-amber-500 shrink-0" />
-                <span className="break-words">
-                  Riwayat Permainan {progress.student.nickname || progress.student.fullName}
-                </span>
-              </h2>
-              <Badge variant="primary" className="shrink-0">
-                {progress.recentGameScores.length} sesi
-              </Badge>
-            </div>
-
-            {progress.recentGameScores.length === 0 ? (
-              <div className="p-4 rounded-2xl bg-slate-50 text-sm text-slate-500">
-                <span>Belum ada catatan permainan yang tersimpan.</span>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {progress.recentGameScores.map((item) => (
-                  <div
-                    key={item.id}
-                    className="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-bold text-slate-900 text-sm break-words">
-                        {item.session?.game?.title || 'Permainan TIRTANUSA'}
-                      </p>
-                      <p className="text-xs text-slate-500 break-words">
-                        {new Date(item.createdAt).toLocaleString('id-ID')} &bull;{' '}
-                        {item.session?.mode || 'INDIVIDUAL'}
-                      </p>
-                    </div>
-                    <div className="text-left sm:text-right shrink-0">
-                      <p className="font-black text-indigo-700 text-base">{item.score} pts</p>
-                      {item.accuracy !== null && (
-                        <p className="text-xs text-slate-500">Akurasi {item.accuracy}%</p>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
+          </div>
         )}
 
-        {progress?.observations && progress.observations.length > 0 && (
-          <Card className="p-4 sm:p-5 space-y-3">
-            <h2 className="font-bold text-slate-900">Catatan Observasi Guru</h2>
-            <div className="space-y-2">
-              {progress.observations.map((obs) => (
-                <div key={obs.id} className="p-3 rounded-2xl bg-amber-50 border border-amber-100">
-                  <p className="text-xs font-bold text-amber-700 break-words">
-                    {obs.category} &bull; {new Date(obs.createdAt).toLocaleDateString('id-ID')}
-                  </p>
-                  <p className="text-sm text-slate-800 mt-0.5 break-words">{obs.note}</p>
-                </div>
-              ))}
-            </div>
-          </Card>
+        {selectedStudentId && (
+          <StudentReportView
+            viewerRole="parent"
+            report={report}
+            loading={loadingReport}
+            error={reportError}
+            calendarMode={calendarMode}
+            singleDate={singleDate}
+            startDate={startDate}
+            endDate={endDate}
+            onSelectPreset={handleSelectPreset}
+            onChangeSingleDate={handleChangeSingleDate}
+            onChangeRange={handleChangeRange}
+          />
         )}
       </main>
     </div>

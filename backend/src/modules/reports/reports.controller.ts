@@ -17,8 +17,19 @@ export class ReportsController {
 
   @Get('reports/summary')
   @Roles(RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
-  getSummary(@CurrentUser() user: CurrentUserData) {
-    return this.reportsService.getSummary(user);
+  getSummary(
+    @CurrentUser() user: CurrentUserData,
+    @Query('period') period?: string,
+    @Query('date') date?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.reportsService.getSummary(user, {
+      period: period?.trim() || undefined,
+      date: date?.trim() || undefined,
+      startDate: startDate?.trim() || undefined,
+      endDate: endDate?.trim() || undefined,
+    });
   }
 
   @Get('reports/game-scores')
@@ -27,13 +38,39 @@ export class ReportsController {
     @CurrentUser() user: CurrentUserData,
     @Query('gameSlug') gameSlug?: string,
     @Query('studentId') studentId?: string,
+    @Query('period') period?: string,
+    @Query('date') date?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
     @Query('limit') limit?: string,
   ) {
-    const parsedLimit = limit ? Number.parseInt(limit, 10) : 50;
+    const parsedLimit = limit ? Number.parseInt(limit, 10) : 200;
     return this.reportsService.getGameScores(user, {
       gameSlug: gameSlug?.trim() || undefined,
       studentId: studentId?.trim() || undefined,
-      limit: Number.isNaN(parsedLimit) ? 50 : Math.min(200, Math.max(1, parsedLimit)),
+      period: period?.trim() || undefined,
+      date: date?.trim() || undefined,
+      startDate: startDate?.trim() || undefined,
+      endDate: endDate?.trim() || undefined,
+      limit: Number.isNaN(parsedLimit) ? 200 : Math.min(500, Math.max(1, parsedLimit)),
+    });
+  }
+
+  @Get('reports/students/:studentId')
+  @Roles(RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
+  getStudentReport(
+    @Param('studentId') studentId: string,
+    @CurrentUser() user: CurrentUserData,
+    @Query('period') period?: string,
+    @Query('date') date?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.reportsService.getStudentReport(studentId, user, {
+      period: period?.trim() || undefined,
+      date: date?.trim() || undefined,
+      startDate: startDate?.trim() || undefined,
+      endDate: endDate?.trim() || undefined,
     });
   }
 

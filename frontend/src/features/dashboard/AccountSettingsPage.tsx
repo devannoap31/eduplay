@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Building2, CheckCircle2, KeyRound, Lock, UserCog } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { apiClient, getApiErrorMessage } from '../../services/api.client';
 import { AuthUser, useAuthStore } from '../authentication/auth.store';
@@ -191,168 +190,177 @@ export const AccountSettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
-        <h1 className="text-xl sm:text-2xl font-black text-slate-900">
-          {isRootUser ? 'Profil' : 'Kode Unik & Pengaturan Akun'}
+        <h1 className="text-2xl sm:text-[30px] font-extrabold tracking-tight text-slate-900 leading-tight">
+          {isRootUser ? (
+            'Profil'
+          ) : (
+            <>
+              Kode Unik &amp; <span className="text-[#0369a1]">Pengaturan Akun</span>
+            </>
+          )}
         </h1>
-        <p className="text-sm text-slate-500 font-medium">
-          {isRootUser
-            ? 'Ubah nama, email, dan password akun Anda.'
-            : 'Kelola kode unik 6 digit untuk akses Game Center IFP serta ubah nama, email, dan password Anda.'}
-        </p>
       </div>
 
-      <div className={`grid grid-cols-1 gap-4 sm:gap-6 ${isRootUser ? 'max-w-2xl' : 'lg:grid-cols-2'}`}>
+      <div className={`grid grid-cols-1 gap-5 ${isRootUser ? 'max-w-2xl' : 'lg:grid-cols-2'}`}>
         {/* Card 1: Kode Unik Game Center (disembunyikan untuk ROOT) */}
         {!isRootUser && (
-          <Card className="p-4 sm:p-6 space-y-4">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-sky-100 text-sky-700 shrink-0">
-              <KeyRound className="w-5 h-5" />
+          <div className="rounded-[26px] bg-white border border-[#cde0ee] shadow-[0_14px_30px_-14px_rgba(14,70,90,0.16)] overflow-hidden flex flex-col">
+            <div className="px-5 py-4 bg-gradient-to-r from-[#0e465a] via-[#13607d] to-[#0284c7] text-white flex items-center gap-3">
+              <div className="p-2.5 rounded-2xl bg-white/15 border border-white/20 text-white shrink-0">
+                <KeyRound className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-extrabold text-sm sm:text-base text-white">
+                  Kode Unik Game Center (6 Digit)
+                </h2>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h2 className="font-bold text-slate-900">Kode Unik Game Center (6 Digit)</h2>
-              <p className="text-xs text-slate-500">
-                1 akun hanya memiliki 1 kode aktif (huruf &amp; angka, tidak membedakan huruf besar/kecil).
-              </p>
+
+            <div className="p-5 space-y-4 flex-1 flex flex-col justify-between">
+              <div className="space-y-4">
+                {currentCode && (
+                  <div className="rounded-2xl bg-gradient-to-r from-[#e3f1fa] to-[#eef7fc] border border-[#bddbef] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold text-[#0e465a] uppercase tracking-wider">
+                      Kode Aktif Saat Ini
+                    </span>
+                    <span className="font-mono text-lg sm:text-xl font-black tracking-[0.2em] text-[#093545] bg-white px-3 py-1 rounded-xl border border-[#cde0ee] break-all">
+                      {currentCode}
+                    </span>
+                  </div>
+                )}
+
+                <form onSubmit={handleSaveCode} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold text-[#0e465a] mb-1.5">
+                      Kode Unik Baru (6 Digit Alfanumerik)
+                    </label>
+                    <Input
+                      value={code}
+                      maxLength={6}
+                      disabled={codeLoading}
+                      onChange={(e) =>
+                        setCode(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())
+                      }
+                      placeholder="Misal: SINTA1"
+                      className="font-mono text-lg font-bold tracking-[0.2em] uppercase bg-[#f6fafd] border-[#cfe0ec] rounded-xl"
+                      required
+                    />
+                  </div>
+
+                  {isRoot && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-bold text-[#0e465a] mb-1.5">
+                          Pilih Sekolah Tujuan (Khusus Root)
+                        </label>
+                        <select
+                          value={selectedSchoolId}
+                          onChange={(e) => {
+                            setSelectedSchoolId(e.target.value);
+                            setSelectedClassId('');
+                          }}
+                          required
+                          className="w-full min-w-0 px-3 py-2.5 rounded-xl border border-[#cfe0ec] text-sm font-semibold bg-[#f6fafd]"
+                        >
+                          <option value="">-- Pilih Sekolah --</option>
+                          {schools.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name} ({s.code})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-[#0e465a] mb-1.5">
+                          Filter Kelas (Opsional)
+                        </label>
+                        <select
+                          value={selectedClassId}
+                          onChange={(e) => setSelectedClassId(e.target.value)}
+                          className="w-full min-w-0 px-3 py-2.5 rounded-xl border border-[#cfe0ec] text-sm font-semibold bg-[#f6fafd]"
+                        >
+                          <option value="">Semua Kelas di Sekolah Ini</option>
+                          {(selectedSchool?.classes ?? []).map((cls) => (
+                            <option key={cls.id} value={cls.id}>
+                              {cls.name} ({cls.level})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </>
+                  )}
+
+                  {codeError && (
+                    <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 break-words">
+                      {codeError}
+                    </div>
+                  )}
+
+                  {codeSuccess && (
+                    <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-700 flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span className="min-w-0 break-words">{codeSuccess}</span>
+                    </div>
+                  )}
+
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="md"
+                    disabled={codeSaving || codeLoading}
+                    className="w-full sm:w-auto rounded-full bg-[#0e465a] hover:bg-[#093545] px-5 shadow-xs"
+                  >
+                    {codeSaving ? 'Menyimpan...' : 'Simpan Kode Unik'}
+                  </Button>
+                </form>
+              </div>
             </div>
           </div>
-
-          {currentCode && (
-            <div className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-sky-800 uppercase">Kode Aktif Saat Ini</span>
-              <span className="font-mono text-lg sm:text-xl font-black tracking-[0.18em] sm:tracking-[0.25em] text-sky-900 break-all">
-                {currentCode}
-              </span>
-            </div>
-          )}
-
-          <form onSubmit={handleSaveCode} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Kode Unik Baru (6 Digit Alfanumerik)
-              </label>
-              <Input
-                value={code}
-                maxLength={6}
-                disabled={codeLoading}
-                onChange={(e) => setCode(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())}
-                placeholder="Misal: SINTA1"
-                className="font-mono text-lg font-bold tracking-[0.2em] uppercase"
-                required
-              />
-            </div>
-
-            {isRoot && (
-              <>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Pilih Sekolah Tujuan (Khusus Root)
-                  </label>
-                  <select
-                    value={selectedSchoolId}
-                    onChange={(e) => {
-                      setSelectedSchoolId(e.target.value);
-                      setSelectedClassId('');
-                    }}
-                    required
-                    className="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
-                  >
-                    <option value="">-- Pilih Sekolah --</option>
-                    {schools.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({s.code})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Filter Kelas (Opsional)
-                  </label>
-                  <select
-                    value={selectedClassId}
-                    onChange={(e) => setSelectedClassId(e.target.value)}
-                    className="w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white"
-                  >
-                    <option value="">Semua Kelas di Sekolah Ini</option>
-                    {(selectedSchool?.classes ?? []).map((cls) => (
-                      <option key={cls.id} value={cls.id}>
-                        {cls.name} ({cls.level})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </>
-            )}
-
-            {codeError && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 break-words">
-                {codeError}
-              </div>
-            )}
-
-            {codeSuccess && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-700 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span className="min-w-0 break-words">{codeSuccess}</span>
-              </div>
-            )}
-
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              disabled={codeSaving || codeLoading}
-              className="w-full sm:w-auto"
-            >
-              {codeSaving ? 'Menyimpan...' : 'Simpan Kode Unik'}
-            </Button>
-          </form>
-          </Card>
         )}
 
         {/* Card 2: Ubah Nama, Email & Password */}
-        <Card className="p-4 sm:p-6 space-y-4">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-indigo-100 text-indigo-700 shrink-0">
+        <div className="rounded-[26px] bg-white border border-[#cde0ee] shadow-[0_14px_30px_-14px_rgba(14,70,90,0.16)] overflow-hidden flex flex-col">
+          <div className="px-5 py-4 bg-gradient-to-r from-[#0369a1] to-[#0284c7] text-white flex items-center gap-3">
+            <div className="p-2.5 rounded-2xl bg-white/15 border border-white/20 text-white shrink-0">
               <UserCog className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-bold text-slate-900">Ubah Nama, Email &amp; Password</h2>
-              <p className="text-xs text-slate-500">
-                Kosongkan kolom password baru jika hanya ingin mengubah nama atau email.
-              </p>
+              <h2 className="font-extrabold text-sm sm:text-base text-white">
+                Ubah Nama, Email &amp; Password
+              </h2>
             </div>
           </div>
 
-          <form onSubmit={handleSaveProfile} className="space-y-4">
+          <form onSubmit={handleSaveProfile} className="p-5 space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Nama Lengkap</label>
+              <label className="block text-xs font-bold text-[#0e465a] mb-1.5">Nama Lengkap</label>
               <Input
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Nama lengkap"
+                className="bg-[#f6fafd] border-[#cfe0ec] rounded-xl"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Email</label>
+              <label className="block text-xs font-bold text-[#0e465a] mb-1.5">Email</label>
               <Input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="email@tirtanusa.id"
+                className="bg-[#f6fafd] border-[#cfe0ec] rounded-xl"
                 required
               />
             </div>
 
-            <div className="pt-2 border-t border-slate-100 space-y-3">
-              <p className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 shrink-0" />
+            <div className="pt-3 border-t border-[#e6f0f7] space-y-3">
+              <p className="text-xs font-bold text-[#0e465a] flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 shrink-0 text-[#0284c7]" />
                 <span>Ganti Password (Opsional)</span>
               </p>
               <Input
@@ -360,6 +368,7 @@ export const AccountSettingsPage: React.FC = () => {
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="Password saat ini"
+                className="bg-[#f6fafd] border-[#cfe0ec] rounded-xl"
               />
               <Input
                 type="password"
@@ -367,6 +376,7 @@ export const AccountSettingsPage: React.FC = () => {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Password baru (min. 6 karakter)"
+                className="bg-[#f6fafd] border-[#cfe0ec] rounded-xl"
               />
             </div>
 
@@ -388,81 +398,80 @@ export const AccountSettingsPage: React.FC = () => {
               variant="primary"
               size="md"
               disabled={profileSaving}
-              className="w-full sm:w-auto"
+              className="w-full sm:w-auto rounded-full bg-[#0e465a] hover:bg-[#093545] px-5 shadow-xs"
             >
               {profileSaving ? 'Menyimpan...' : 'Simpan Perubahan Akun'}
             </Button>
           </form>
-        </Card>
+        </div>
       </div>
 
       {/* Card 3: Ubah Kode Sekolah (Khusus Admin Sekolah semua jenjang) */}
       {isSchoolAdmin && (
-        <Card className="p-4 sm:p-6 space-y-4 max-w-2xl">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-amber-100 text-amber-700 shrink-0">
+        <div className="rounded-[26px] bg-white border border-[#e6d7c3] shadow-[0_14px_30px_-14px_rgba(180,120,60,0.16)] overflow-hidden max-w-2xl">
+          <div className="px-5 py-4 bg-gradient-to-r from-[#b45309] to-[#d97706] text-white flex items-center gap-3">
+            <div className="p-2.5 rounded-2xl bg-white/15 border border-white/20 text-white shrink-0">
               <Building2 className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-bold text-slate-900">Kode Sekolah</h2>
-              <p className="text-xs text-slate-500">
-                4–8 karakter (huruf, angka, atau tanda hubung &ldquo;-&rdquo;), otomatis kapital dan harus unik.
-              </p>
+              <h2 className="font-extrabold text-sm sm:text-base text-white">Kode Sekolah</h2>
             </div>
           </div>
 
-          {user?.schoolContext?.schoolCode && (
-            <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-amber-800 uppercase">
-                Kode Sekolah Aktif Saat Ini
-              </span>
-              <span className="font-mono text-lg sm:text-xl font-black tracking-[0.15em] text-amber-950 break-all">
-                {user.schoolContext.schoolCode}
-              </span>
-            </div>
-          )}
-
-          <form onSubmit={handleSaveSchoolCode} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Kode Sekolah Baru (4–8 Karakter)
-              </label>
-              <Input
-                value={schoolCode}
-                maxLength={8}
-                onChange={(e) =>
-                  setSchoolCode(e.target.value.replace(/[^a-zA-Z0-9-]/g, '').toUpperCase())
-                }
-                placeholder="Misal: SDPJG3"
-                className="font-mono text-lg font-bold tracking-[0.15em] uppercase"
-                required
-              />
-            </div>
-
-            {schoolCodeError && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 break-words">
-                {schoolCodeError}
+          <div className="p-5 space-y-4">
+            {user?.schoolContext?.schoolCode && (
+              <div className="rounded-2xl bg-[#fdf7f0] border border-[#ead9c6] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-amber-900 uppercase tracking-wider">
+                  Kode Sekolah Aktif Saat Ini
+                </span>
+                <span className="font-mono text-lg sm:text-xl font-black tracking-[0.15em] text-amber-950 bg-white px-3 py-1 rounded-xl border border-[#ead9c6] break-all">
+                  {user.schoolContext.schoolCode}
+                </span>
               </div>
             )}
 
-            {schoolCodeSuccess && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-700 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span className="min-w-0 break-words">{schoolCodeSuccess}</span>
+            <form onSubmit={handleSaveSchoolCode} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Kode Sekolah Baru (4–8 Karakter)
+                </label>
+                <Input
+                  value={schoolCode}
+                  maxLength={8}
+                  onChange={(e) =>
+                    setSchoolCode(e.target.value.replace(/[^a-zA-Z0-9-]/g, '').toUpperCase())
+                  }
+                  placeholder="Misal: SDPJG3"
+                  className="font-mono text-lg font-bold tracking-[0.15em] uppercase bg-[#fdfaf7] border-[#ead9c6] rounded-xl"
+                  required
+                />
               </div>
-            )}
 
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              disabled={schoolCodeSaving}
-              className="w-full sm:w-auto"
-            >
-              {schoolCodeSaving ? 'Menyimpan...' : 'Simpan Kode Sekolah'}
-            </Button>
-          </form>
-        </Card>
+              {schoolCodeError && (
+                <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 break-words">
+                  {schoolCodeError}
+                </div>
+              )}
+
+              {schoolCodeSuccess && (
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-700 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span className="min-w-0 break-words">{schoolCodeSuccess}</span>
+                </div>
+              )}
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                disabled={schoolCodeSaving}
+                className="w-full sm:w-auto rounded-full bg-[#0e465a] hover:bg-[#093545] px-5 shadow-xs"
+              >
+                {schoolCodeSaving ? 'Menyimpan...' : 'Simpan Kode Sekolah'}
+              </Button>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

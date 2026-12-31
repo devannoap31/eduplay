@@ -5,11 +5,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ActiveStatus, RoleType } from '@prisma/client';
+import { ActiveStatus, Prisma, RoleType } from '@prisma/client';
 import { hashPassword, hashToken } from '../../common/utils/crypto.util.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { AuthService } from '../auth/auth.service.js';
 import { buildGuidedWritingProgressSummary } from '../guided-writing/guided-writing.catalog.js';
+import {
+  buildStudentGameBreakdown,
+  getWibDateKey,
+  resolveReportDateRange,
+} from '../reports/report-period.util.js';
 import { LinkChildDto, RegisterParentDto } from './dto/parents.dto.js';
 
 @Injectable()
@@ -175,7 +180,16 @@ export class ParentsService {
     }));
   }
 
-  async getChildProgress(userId: string, studentId: string) {
+  async getChildProgress(
+    userId: string,
+    studentId: string,
+    filters: {
+      period?: string;
+      date?: string;
+      startDate?: string;
+      endDate?: string;
+    } = {},
+  ) {
     const parent = await this.prisma.parent.findUnique({
       where: { userId },
     });
@@ -194,7 +208,7 @@ export class ParentsService {
       include: {
         student: {
           include: {
-            school: { select: { id: true, name: true } },
+            school: { select: { id: true, name: true, stage: true } },
             class: { select: { id: true, name: true, level: true } },
           },
         },
@@ -205,58 +219,133 @@ export class ParentsService {
       throw new ForbiddenException('Anda tidak memiliki akses ke data anak ini');
     }
 
-    const [scores, learningProgress, observations, guidedWritingScores] = await Promise.all([
-      this.prisma.gameScore.findMany({
-        where: { studentId },
-        include: {
-          session: {
-            select: {
-              id: true,
-              mode: true,
-              startedAt: true,
-              endedAt: true,
-              game: { select: { slug: true, title: true, category: true } },
+    const resolvedRange = resolveReportDateRange({
+      period: filters.period ?? 'all',
+      date: filters.date,
+      startDate: filters.startDate,
+      endDate: filters.endDate,
+    });
+
+    const dateFilter: Prisma.DateTimeFilter | undefined =
+      resolvedRange.start && resolvedRange.end
+        ? { gte: resolvedRange.start, lte: resolvedRange.end }
+        : undefined;
+
+    const [scores, learningProgress, observations, allObservations, recentDateRows] =
+      await Promise.all([
+        this.prisma.gameScore.findMany({
+          where: {
+            studentId,
+            ...(dateFilter ? { createdAt: dateFilter } : {}),
+          },
+          include: {
+            session: {
+              select: {
+                id: true,
+                mode: true,
+                startedAt: true,
+                endedAt: true,
+                game: { select: { slug: true, title: true, category: true } },
+              },
             },
           },
-        },
-        orderBy: { createdAt: 'desc' },
-        take: 30,
-      }),
-      this.prisma.learningProgress.findMany({
-        where: { studentId },
-        include: {
-          material: { select: { id: true, title: true, type: true } },
-        },
-        orderBy: { lastStudied: 'desc' },
-      }),
-      this.prisma.studentObservation.findMany({
-        where: { studentId, isShared: true },
-        orderBy: { createdAt: 'desc' },
-        take: 20,
-      }),
-      this.prisma.gameScore.findMany({
-        where: {
-          studentId,
-          session: { game: { slug: 'guided-writing' } },
-        },
-        include: {
-          session: { select: { id: true, mode: true } },
-        },
-        orderBy: { createdAt: 'desc' },
-      }),
-    ]);
+          orderBy: { createdAt: 'desc' },
+          take: 300,
+        }),
+        this.prisma.learningProgress.findMany({
+          where: { studentId },
+          include: {
+            material: { select: { id: true, title: true, type: true } },
+          },
+          orderBy: { lastStudied: 'desc' },
+        }),
+        this.prisma.studentObservation.findMany({
+          where: {
+            studentId,
+            isShared: true,
+            ...(dateFilter ? { createdAt: dateFilter } : {}),
+          },
+          include: {
+            teacher: {
+              include: { user: { select: { id: true, fullName: true } } },
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+        }),
+        this.prisma.studentObservation.findMany({
+          where: { studentId, isShared: true },
+          include: {
+            teacher: {
+              include: { user: { select: { id: true, fullName: true } } },
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 50,
+        }),
+        this.prisma.gameScore.findMany({
+          where: { studentId },
+          select: { createdAt: true },
+          orderBy: { createdAt: 'desc' },
+          take: 300,
+        }),
+      ]);
+
+    const activeDateKeys = Array.from(
+      new Set(recentDateRows.map((row) => getWibDateKey(row.createdAt))),
+    );
+
+    const guidedWritingScores = scores.filter(
+      (row) => row.session?.game?.slug === 'guided-writing',
+    );
+    const gameBreakdown = buildStudentGameBreakdown(scores);
+
+    const uniqueSessions = new Set(scores.map((row) => row.sessionId));
+    let scoreSum = 0;
+    let accuracySum = 0;
+    let accuracyCount = 0;
+    let totalDurationSec = 0;
+
+    for (const row of scores) {
+      scoreSum += row.score;
+      if (typeof row.accuracy === 'number' && Number.isFinite(row.accuracy)) {
+        accuracySum += row.accuracy;
+        accuracyCount += 1;
+      }
+      if (typeof row.durationSec === 'number' && Number.isFinite(row.durationSec)) {
+        totalDurationSec += row.durationSec;
+      }
+    }
 
     return {
       student: {
         id: link.student.id,
         fullName: link.student.fullName,
         nickname: link.student.nickname,
+        studentNumber: link.student.studentNumber,
         school: link.student.school,
         class: link.student.class,
       },
+      period: {
+        startDate: resolvedRange.startDate,
+        endDate: resolvedRange.endDate,
+        label: resolvedRange.label,
+      },
+      summary: {
+        totalSessions: uniqueSessions.size,
+        totalScores: scores.length,
+        averageScore: scores.length > 0 ? Math.round(scoreSum / scores.length) : 0,
+        averageAccuracy:
+          accuracyCount > 0
+            ? Math.round((accuracySum / accuracyCount) * 10) / 10
+            : null,
+        totalDurationSec,
+      },
+      gameBreakdown,
       recentGameScores: scores,
       learningProgress,
       observations,
+      allObservations,
+      activeDateKeys,
       guidedWritingProgress: buildGuidedWritingProgressSummary(guidedWritingScores),
     };
   }

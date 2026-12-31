@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { RoleType } from '@prisma/client';
 import { CurrentUser, type CurrentUserData } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -36,7 +36,16 @@ export class ParentsController {
   getChildProgress(
     @CurrentUser() user: CurrentUserData,
     @Param('studentId') studentId: string,
+    @Query('period') period?: string,
+    @Query('date') date?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
   ) {
-    return this.parentsService.getChildProgress(user.id, studentId);
+    return this.parentsService.getChildProgress(user.id, studentId, {
+      period: period?.trim() || undefined,
+      date: date?.trim() || undefined,
+      startDate: startDate?.trim() || undefined,
+      endDate: endDate?.trim() || undefined,
+    });
   }
 }

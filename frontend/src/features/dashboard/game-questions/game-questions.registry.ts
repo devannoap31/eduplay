@@ -1,5 +1,4 @@
 import React from 'react';
-import { GuidedWritingEditor } from './GuidedWritingEditor';
 import { MathQuestEditor } from './MathQuestEditor';
 import { MonsterTavernEditor } from './MonsterTavernEditor';
 import { NumberOrderingEditor } from './NumberOrderingEditor';
@@ -20,7 +19,6 @@ export const GAME_QUESTION_EDITORS: GameQuestionEditorEntry[] = [
     title: 'Pasangkan Gambar & Kata',
     component: PictureWordMatchEditor,
   },
-  { slug: 'guided-writing', title: 'Belajar Menulis', component: GuidedWritingEditor },
   { slug: 'sort-it', title: 'Kelompokkan Benda', component: SortItEditor },
   { slug: 'number-rush', title: 'Number Rush', component: NumberRushEditor },
   { slug: 'mathquest', title: 'MathQuest 3D', component: MathQuestEditor },

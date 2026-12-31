@@ -75,6 +75,16 @@ const ReportsPage = lazy(() =>
     default: m.ReportsPage,
   })),
 );
+const ReportStudentsListPage = lazy(() =>
+  import('../../features/dashboard/ReportStudentsListPage').then((m) => ({
+    default: m.ReportStudentsListPage,
+  })),
+);
+const StudentReportDetailPage = lazy(() =>
+  import('../../features/dashboard/StudentReportDetailPage').then((m) => ({
+    default: m.StudentReportDetailPage,
+  })),
+);
 const GameQuestionEditorPage = lazy(() =>
   import('../../features/dashboard/game-questions/GameQuestionEditorPage').then((m) => ({
     default: m.GameQuestionEditorPage,
@@ -250,6 +260,22 @@ export const router = createBrowserRouter([
             element: (
               <Suspense fallback={<LoadingFallback />}>
                 <ReportsPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'reports/students',
+            element: (
+              <Suspense fallback={<LoadingFallback />}>
+                <ReportStudentsListPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'reports/students/:studentId',
+            element: (
+              <Suspense fallback={<LoadingFallback />}>
+                <StudentReportDetailPage />
               </Suspense>
             ),
           },

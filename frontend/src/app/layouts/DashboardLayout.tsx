@@ -153,7 +153,9 @@ export const DashboardLayout: React.FC = () => {
     : null;
   const activeNavItem = activeGameTitle
     ? { label: activeGameTitle }
-    : (navItems.find((item) => item.path === location.pathname) ?? navItems[0]);
+    : location.pathname.startsWith('/dashboard/reports')
+      ? { label: 'Laporan' }
+      : (navItems.find((item) => item.path === location.pathname) ?? navItems[0]);
 
   const handleLogout = async () => {
     setDrawerOpenedPath(null);
@@ -174,11 +176,18 @@ export const DashboardLayout: React.FC = () => {
       </div>
     );
 
-  const renderNavLinks = (collapsed: boolean, onNavigate?: () => void) => (
-    <nav aria-label="Navigasi Dashboard" className="flex flex-col gap-1">
+  const renderNavLinks = (
+    collapsed: boolean,
+    onNavigate?: () => void,
+    withCurvedActive = false,
+  ) => (
+    <nav aria-label="Navigasi Dashboard" className="flex flex-col gap-1 py-2">
       {navItems.map((item) => {
         const Icon = item.icon;
-        const active = location.pathname === item.path;
+        const active =
+          item.path === '/dashboard/reports'
+            ? location.pathname.startsWith('/dashboard/reports')
+            : location.pathname === item.path;
         return (
           <React.Fragment key={item.path}>
             <Link
@@ -187,12 +196,22 @@ export const DashboardLayout: React.FC = () => {
               title={collapsed ? item.label : undefined}
               aria-label={item.label}
               aria-current={active ? 'page' : undefined}
-              className={`group relative flex items-center rounded-xl text-sm font-medium transition-colors ${
-                collapsed ? 'justify-center px-2 py-2.5' : 'gap-2.5 px-3 py-2.5'
-              } ${
-                active
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+              className={`group relative flex items-center text-sm transition-colors ${
+                collapsed
+                  ? active && withCurvedActive
+                    ? 'justify-center py-3 pl-2 pr-2 tn-sidebar-active'
+                    : active
+                      ? 'justify-center rounded-xl px-2 py-3 bg-[#eef5f9] text-[#0e465a] font-bold shadow-sm'
+                      : `justify-center rounded-l-full py-3 pl-2 pr-2 text-sky-100/90 hover:bg-white/10 hover:text-white font-medium ${
+                          withCurvedActive ? 'mr-2' : 'rounded-xl'
+                        }`
+                  : active && withCurvedActive
+                    ? 'gap-3 pl-4 pr-4 py-2.5 tn-sidebar-active'
+                    : active
+                      ? 'gap-3 px-4 py-2.5 rounded-xl bg-[#eef5f9] text-[#0e465a] font-bold shadow-sm'
+                      : `gap-3 px-4 py-2.5 rounded-l-full font-medium text-sky-100/90 hover:bg-white/10 hover:text-white ${
+                          withCurvedActive ? 'mr-3 lg:mr-4' : 'rounded-xl'
+                        }`
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
@@ -217,15 +236,17 @@ export const DashboardLayout: React.FC = () => {
                   title={collapsed ? 'Edit Soal Game Center' : undefined}
                   aria-label="Edit Soal Game Center"
                   aria-expanded={!collapsed && isGameMenuOpen}
-                  className={`group relative flex items-center rounded-xl text-sm font-medium transition-colors cursor-pointer w-full text-left ${
-                    collapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2.5'
+                  className={`group relative flex items-center rounded-xl text-sm font-medium transition-colors cursor-pointer text-left ${
+                    collapsed
+                      ? `justify-center py-3 pl-2 pr-2 ${withCurvedActive ? 'mr-2' : ''}`
+                      : `justify-between gap-2 px-4 py-2.5 ${withCurvedActive ? 'mr-3 lg:mr-4' : ''}`
                   } ${
                     isOnGameQuestionRoute
-                      ? 'bg-indigo-600/20 text-indigo-200 border border-indigo-500/40'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? 'bg-white/15 text-white border border-white/20'
+                      : 'text-sky-100/90 hover:bg-white/10 hover:text-white'
                   }`}
                 >
-                  <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="flex items-center gap-3 min-w-0">
                     <Gamepad2 className="w-4 h-4 shrink-0" />
                     {collapsed ? (
                       <span className="sr-only">Edit Soal Game Center</span>
@@ -242,7 +263,7 @@ export const DashboardLayout: React.FC = () => {
                   )}
                 </button>
                 {!collapsed && isGameMenuOpen && (
-                  <div className="ml-4 pl-2.5 border-l border-slate-700/80 flex flex-col gap-0.5 py-1">
+                  <div className="ml-4 pl-2.5 border-l border-white/20 flex flex-col gap-1 py-1.5">
                     {GAME_QUESTION_EDITORS.map((game) => {
                       const gamePath = `/dashboard/game-questions/${game.slug}`;
                       const gameActive = location.pathname === gamePath;
@@ -253,12 +274,18 @@ export const DashboardLayout: React.FC = () => {
                           to={gamePath}
                           onClick={onNavigate}
                           aria-current={gameActive ? 'page' : undefined}
-                          className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                            gameActive
-                              ? 'bg-indigo-600 text-white shadow-sm'
-                              : isDisabled
-                                ? 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-                                : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                          className={`flex items-center justify-between gap-2 px-3 py-2 text-xs transition-colors ${
+                            gameActive && withCurvedActive
+                              ? 'tn-sidebar-active pr-4'
+                              : gameActive
+                                ? 'rounded-xl bg-[#eef5f9] text-[#0e465a] font-bold shadow-sm'
+                                : isDisabled
+                                  ? `rounded-l-full text-sky-200/70 hover:bg-white/10 hover:text-white font-medium ${
+                                      withCurvedActive ? 'mr-3 lg:mr-4' : 'rounded-lg'
+                                    }`
+                                  : `rounded-l-full text-sky-100/90 hover:bg-white/10 hover:text-white font-medium ${
+                                      withCurvedActive ? 'mr-3 lg:mr-4' : 'rounded-lg'
+                                    }`
                           }`}
                         >
                           <span className="truncate">{game.title}</span>
@@ -266,8 +293,8 @@ export const DashboardLayout: React.FC = () => {
                             <span
                               className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded ${
                                 gameActive
-                                  ? 'bg-white/20 text-white'
-                                  : 'bg-rose-500/20 text-rose-300'
+                                  ? 'bg-[#0e465a]/15 text-[#0e465a]'
+                                  : 'bg-rose-500/25 text-rose-200'
                               }`}
                             >
                               Nonaktif
@@ -287,9 +314,9 @@ export const DashboardLayout: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen md:h-screen md:overflow-hidden flex flex-col md:flex-row bg-slate-100 overflow-x-hidden">
+    <div className="min-h-screen md:h-screen md:overflow-hidden flex flex-col md:flex-row bg-[#eef5f9] overflow-x-hidden print:block print:h-auto print:overflow-visible print:bg-white">
       {/* Mobile Top Bar (< 768px) */}
-      <header className="md:hidden sticky top-0 z-30 bg-slate-900 text-white border-b border-slate-800 px-3 py-2.5 flex items-center justify-between gap-2">
+      <header className="md:hidden sticky top-0 z-30 bg-[#164a5d] text-white border-b border-white/15 px-3 py-2.5 flex items-center justify-between gap-2 print:hidden">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -333,7 +360,7 @@ export const DashboardLayout: React.FC = () => {
         role="dialog"
         aria-modal="true"
         aria-label="Menu Navigasi Dashboard"
-        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-slate-900 text-white flex flex-col justify-between p-4 shadow-2xl transition-transform duration-200 ease-out md:hidden ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-[#164a5d] text-white flex flex-col justify-between p-4 shadow-2xl transition-transform duration-200 ease-out md:hidden ${
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'
         }`}
       >
@@ -394,28 +421,16 @@ export const DashboardLayout: React.FC = () => {
       {/* Tablet & Desktop Collapsible Sticky Sidebar (>= 768px) */}
       <aside
         data-testid="dashboard-desktop-sidebar"
-        className={`hidden md:flex md:sticky md:top-0 md:h-screen bg-slate-900 text-white shrink-0 flex-col justify-between p-3 lg:p-4 transition-[width] duration-200 ease-out border-r border-slate-800 ${
-          isSidebarCollapsed ? 'md:w-20' : 'md:w-64'
+        className={`hidden md:flex md:sticky md:top-0 md:h-screen bg-[#164a5d] text-white shrink-0 flex-col justify-between py-4 transition-[width] duration-200 ease-out print:hidden ${
+          isSidebarCollapsed ? 'md:w-20 pl-2 pr-0' : 'md:w-64 pl-3 lg:pl-4 pr-0'
         }`}
       >
         <div className="flex flex-col min-h-0 flex-1">
           <div
-            className={`flex items-center border-b border-slate-800 pb-3 ${
-              isSidebarCollapsed ? 'flex-col gap-2 justify-center' : 'justify-between gap-2 px-1'
+            className={`relative flex flex-col items-center border-b border-white/15 ${
+              isSidebarCollapsed ? 'pr-2 pb-5 pt-1 gap-4' : 'pr-3 lg:pr-4 pb-4'
             }`}
           >
-            <div className="flex items-center gap-2.5 min-w-0">
-              {renderBrandLogo('w-9 h-9')}
-              {!isSidebarCollapsed && (
-                <div className="min-w-0">
-                  <h2 className="font-bold text-sm leading-tight truncate">TIRTANUSA Portal</h2>
-                  <p className="text-xs text-slate-400 truncate" title={userName}>
-                    {userName}
-                  </p>
-                </div>
-              )}
-            </div>
-
             <button
               type="button"
               data-testid="dashboard-sidebar-collapse-btn"
@@ -423,7 +438,9 @@ export const DashboardLayout: React.FC = () => {
               aria-label={isSidebarCollapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
               aria-expanded={!isSidebarCollapsed}
               title={isSidebarCollapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}
-              className="p-1.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white focus:outline-none focus:ring-2 focus:ring-indigo-400 shrink-0 cursor-pointer"
+              className={`${
+                isSidebarCollapsed ? '' : 'absolute top-0 right-3 lg:right-4'
+              } p-2 rounded-xl text-sky-100/85 hover:bg-white/12 hover:text-white focus:outline-none focus:ring-2 focus:ring-sky-300 shrink-0 cursor-pointer transition-colors`}
             >
               {isSidebarCollapsed ? (
                 <PanelLeftOpen className="w-4 h-4" />
@@ -431,33 +448,40 @@ export const DashboardLayout: React.FC = () => {
                 <PanelLeftClose className="w-4 h-4" />
               )}
             </button>
+
+            <div className="rounded-full p-1 bg-white/10 ring-2 ring-white/25">
+              {renderBrandLogo(isSidebarCollapsed ? 'w-10 h-10 rounded-full' : 'w-13 h-13 rounded-full')}
+            </div>
+
+            {!isSidebarCollapsed && (
+              <div className="mt-2.5 text-center min-w-0 w-full px-1">
+                <h2 className="font-bold text-sm text-white leading-tight truncate" title={userName}>
+                  {userName}
+                </h2>
+                <p className="text-[11px] text-sky-100/80 truncate mt-0.5" title={schoolLabel || roleLabel}>
+                  {roleLabel}
+                  {schoolLabel ? ` • ${schoolLabel}` : ''}
+                </p>
+              </div>
+            )}
           </div>
 
-          {!isSidebarCollapsed && (
-            <div className="mt-3 px-2.5 py-2 rounded-xl bg-slate-800/75 border border-slate-700/80 space-y-0.5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-300 truncate">
-                {roleLabel}
-              </p>
-              {schoolLabel && (
-                <p className="text-xs font-medium text-slate-200 truncate" title={schoolLabel}>
-                  {schoolLabel}
-                </p>
-              )}
-            </div>
-          )}
-
-          <div className="mt-4 overflow-y-auto flex-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-            {renderNavLinks(isSidebarCollapsed)}
+          <div className="mt-3 overflow-y-auto overflow-x-hidden flex-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            {renderNavLinks(isSidebarCollapsed, undefined, true)}
           </div>
         </div>
 
-        <div className="pt-3 border-t border-slate-800 mt-3 flex flex-col gap-1.5">
+        <div
+          className={`pt-3 border-t border-white/15 mt-3 flex flex-col gap-1 ${
+            isSidebarCollapsed ? 'pr-2' : 'pr-3 lg:pr-4'
+          }`}
+        >
           <Link
             to="/"
             title={isSidebarCollapsed ? 'Beranda' : undefined}
             aria-label="Beranda"
-            className={`flex items-center rounded-xl py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors ${
-              isSidebarCollapsed ? 'justify-center px-2' : 'gap-2 px-3'
+            className={`flex items-center rounded-xl py-2 text-xs font-semibold text-sky-100/85 hover:text-white hover:bg-white/10 transition-colors ${
+              isSidebarCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3.5'
             }`}
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
@@ -468,8 +492,8 @@ export const DashboardLayout: React.FC = () => {
             onClick={handleLogout}
             title={isSidebarCollapsed ? 'Keluar' : undefined}
             aria-label="Keluar"
-            className={`flex items-center rounded-xl py-2 text-xs font-semibold text-rose-300 hover:text-rose-200 hover:bg-slate-800 transition-colors cursor-pointer ${
-              isSidebarCollapsed ? 'justify-center px-2' : 'gap-2 px-3'
+            className={`flex items-center rounded-xl py-2 text-xs font-semibold text-rose-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer ${
+              isSidebarCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3.5'
             }`}
           >
             <LogOut className="w-4 h-4 shrink-0" />
@@ -479,7 +503,7 @@ export const DashboardLayout: React.FC = () => {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 min-w-0 min-h-0 p-3 sm:p-5 lg:p-8 overflow-y-scroll overflow-x-hidden">
+      <main className="flex-1 min-w-0 min-h-0 p-3 sm:p-5 lg:p-8 overflow-y-scroll overflow-x-hidden print:p-0 print:overflow-visible">
         <div className="max-w-6xl mx-auto space-y-6">
           {isGracePeriod && (
             <div className="rounded-2xl border-2 border-rose-300 bg-rose-50 px-4 py-3.5 sm:px-5 sm:py-4 flex items-start gap-3 text-rose-900 shadow-sm">
