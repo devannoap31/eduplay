@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { CurrentUserData } from '../../common/decorators/current-user.decorator.js';
 import { buildSchoolWhereFilter } from '../../common/utils/tenant.util.js';
 import { PrismaService } from '../../database/prisma.service.js';
+import { buildGuidedWritingProgressSummary } from '../guided-writing/guided-writing.catalog.js';
 
 @Injectable()
 export class ProgressService {
@@ -22,7 +23,7 @@ export class ProgressService {
       throw new NotFoundException('Siswa tidak ditemukan');
     }
 
-    const [gameScores, learningProgress] = await Promise.all([
+    const [gameScores, learningProgress, guidedWritingScores] = await Promise.all([
       this.prisma.gameScore.findMany({
         where: { studentId },
         include: {
@@ -46,6 +47,16 @@ export class ProgressService {
         },
         orderBy: { lastStudied: 'desc' },
       }),
+      this.prisma.gameScore.findMany({
+        where: {
+          studentId,
+          session: { game: { slug: 'guided-writing' } },
+        },
+        include: {
+          session: { select: { id: true, mode: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
     ]);
 
     return {
@@ -57,6 +68,7 @@ export class ProgressService {
       },
       gameScores,
       learningProgress,
+      guidedWritingProgress: buildGuidedWritingProgressSummary(guidedWritingScores),
     };
   }
 }

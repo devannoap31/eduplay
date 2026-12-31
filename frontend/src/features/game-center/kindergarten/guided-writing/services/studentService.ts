@@ -1,11 +1,18 @@
+import { apiClient } from '../../../../../services/api.client';
+import { getStoredGameCode } from '../../../../../services/kiosk.service';
 import { ClassRoom, Student } from '../types';
-import { fetchKioskStudents } from '../../../../../services/kiosk.service';
 
 const MOCK_CLASSES: ClassRoom[] = [
-  { id: 'tk-a', name: 'Kelas A', description: 'Kelompok A' },
-  { id: 'tk-b', name: 'Kelas B', description: 'Kelompok B' },
-  { id: 'paud', name: 'PAUD', description: 'Kelompok Bermain' },
-  { id: 'gabungan', name: 'Kelas Gabungan', description: 'Acak Semua Kelas', isCombined: true },
+  { id: 'tk-a', name: 'Kelas A', description: 'Kelompok A', styleKey: 'tk-a' },
+  { id: 'tk-b', name: 'Kelas B', description: 'Kelompok B', styleKey: 'tk-b' },
+  { id: 'paud', name: 'PAUD', description: 'Kelompok Bermain', styleKey: 'paud' },
+  {
+    id: 'gabungan',
+    name: 'Kelas Gabungan',
+    description: 'Acak Semua Kelas',
+    isCombined: true,
+    styleKey: 'gabungan',
+  },
 ];
 
 const MOCK_STUDENTS_BY_CLASS: Record<string, Student[]> = {
@@ -48,31 +55,100 @@ const MOCK_STUDENTS_BY_CLASS: Record<string, Student[]> = {
   ],
 };
 
+interface BackendGuidedClassDto {
+  id: string;
+  name: string;
+  level: string;
+  studentCount?: number;
+}
+
+interface BackendGuidedStudentDto {
+  id: string;
+  nickname: string | null;
+  fullName?: string;
+  gender?: string | null;
+  class?: { id: string; name: string; level: string } | null;
+}
+
+function resolveClassStyleKey(level: string, name: string): ClassRoom['styleKey'] {
+  const combined = `${level} ${name}`.toLowerCase();
+  if (combined.includes('paud')) return 'paud';
+  if (combined.includes('tk b') || combined.includes('kelas b')) return 'tk-b';
+  return 'tk-a';
+}
+
 export const studentService = {
   /**
-   * Mengambil daftar kelas yang tersedia (Kelas A, B, dan PAUD untuk mock frontend).
-   * TODO: Ganti implementasi mock ini dengan pemanggilan API backend, misalnya:
-   * const res = await apiClient.get<ClassRoom[]>('/classes');
+   * Mengambil daftar kelas aktif dari backend sesuai kode Game Center (x-game-code).
+   * Jika sedang mode offline/mock tanpa kode akses, fallback ke data contoh lokal.
    */
   async getClasses(): Promise<ClassRoom[]> {
+    const code = getStoredGameCode();
+    if (code) {
+      try {
+        const list = (await apiClient.get('/games/guided-writing/classes', {
+          headers: { 'x-game-code': code },
+        })) as unknown as BackendGuidedClassDto[];
+
+        if (Array.isArray(list) && list.length > 0) {
+          const mapped: ClassRoom[] = list.map((cls) => ({
+            id: cls.id,
+            name: cls.name,
+            level: cls.level,
+            description: cls.level,
+            styleKey: resolveClassStyleKey(cls.level, cls.name),
+          }));
+
+          if (mapped.length > 1) {
+            mapped.push({
+              id: 'gabungan',
+              name: 'Kelas Gabungan',
+              description: 'Acak Semua Kelas',
+              isCombined: true,
+              styleKey: 'gabungan',
+            });
+          }
+
+          return mapped;
+        }
+      } catch {
+        // Fallback ke mock jika backend tidak terjangkau
+      }
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 60));
     return MOCK_CLASSES.map((cls) => ({ ...cls }));
   },
 
   /**
-   * Mengambil daftar murid berdasarkan classId.
-   * TODO: Ganti implementasi mock ini dengan pemanggilan API backend, misalnya:
-   * const res = await apiClient.get<Student[]>(`/classes/${classId}/students`);
+   * Mengambil daftar murid berdasarkan classId dari backend (/games/guided-writing/students).
+   * Fallback ke mock lokal jika tidak ada kode akses Game Center.
    */
   async getStudents(classId = 'tk-a'): Promise<Student[]> {
-    const kioskList = await fetchKioskStudents();
-    if (kioskList && kioskList.length > 0) {
-      return kioskList.map((item, idx) => ({
-        id: item.id,
-        name: item.nickname || `Siswa ${idx + 1}`,
-        gender: idx % 2 === 0 ? 'P' : 'L',
-        classId,
-      }));
+    const code = getStoredGameCode();
+    if (code) {
+      try {
+        const list = (await apiClient.get('/games/guided-writing/students', {
+          headers: { 'x-game-code': code },
+          params: classId && classId !== 'gabungan' ? { classId } : undefined,
+        })) as unknown as BackendGuidedStudentDto[];
+
+        if (Array.isArray(list) && list.length > 0) {
+          return list.map((item, idx) => ({
+            id: item.id,
+            name: item.nickname || item.fullName?.split(' ')[0] || `Siswa ${idx + 1}`,
+            gender:
+              item.gender === 'L' || item.gender === 'P'
+                ? item.gender
+                : idx % 2 === 0
+                  ? 'P'
+                  : 'L',
+            classId: item.class?.id ?? classId,
+          }));
+        }
+      } catch {
+        // Fallback ke mock jika backend tidak terjangkau
+      }
     }
 
     await new Promise((resolve) => setTimeout(resolve, 90));

@@ -10,6 +10,8 @@ export interface ClassRoom {
   id: string;
   name: string;
   description?: string;
+  level?: string;
+  styleKey?: 'tk-a' | 'tk-b' | 'paud' | 'gabungan';
   isCombined?: boolean;
 }
 
@@ -38,6 +40,8 @@ export type GuidedWritingMode = 'angka' | 'hijaiyah';
 export interface GuidedWritingResult {
   studentId: string;
   classId?: string;
+  sessionId?: string;
+  clientRoundId?: string;
   playMode?: GuidedWritingPlayMode;
   mode: GuidedWritingMode;
   itemKey: string;

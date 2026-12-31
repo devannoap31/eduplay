@@ -20,7 +20,6 @@ import {
 import { SCREEN_TITLES, STORAGE_KEYS } from './constants';
 import { audioManager } from './audio/AudioManager';
 import { studentService } from './services/studentService';
-import { submitKioskGameResult } from '../../../../services/kiosk.service';
 import { guidedWritingService } from './services/guidedWritingService';
 import {
   createNumberBag,
@@ -90,6 +89,9 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
   const [students, setStudents] = useState<Student[]>([]);
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [studentsError, setStudentsError] = useState<string | null>(null);
+  const [allStudents, setAllStudents] = useState<Student[]>([]);
+  const [allStudentsLoading, setAllStudentsLoading] = useState(true);
+  const [allStudentsError, setAllStudentsError] = useState<string | null>(null);
 
   const [completedMapByMode, setCompletedMapByMode] = useState<
     Record<GuidedWritingMode, Record<string, string[]>>
@@ -124,6 +126,7 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
   const [roundKey, setRoundKey] = useState<number>(0);
   const [startedDirectFromPick, setStartedDirectFromPick] = useState(false);
   const soloTurnStartRef = useRef<number>(0);
+  const roundSessionIdRef = useRef<string>('');
 
   const [settings, setSettings] = useState<GuidedWritingSettings>(() => {
     const saved = loadFromStorage<GuidedWritingSettings>(STORAGE_KEYS.SETTINGS);
@@ -135,9 +138,30 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
   const completedByClass = completedMapByMode[writingMode];
   const activeClassId = selectedClass?.id ?? '';
   const completedStudentIds = activeClassId ? (completedByClass[activeClassId] ?? []) : [];
-  const completedStudentSet = new Set(completedStudentIds);
+  const allCompletedIds = Array.from(new Set(Object.values(completedByClass).flat()));
+  const activeStudentsList = selectedClass ? students : allStudents;
+  const activeCompletedIds = selectedClass ? completedStudentIds : allCompletedIds;
+  const activeCompletedSet = new Set(activeCompletedIds);
   const doneStudentCount =
-    students.length - students.filter((s) => !completedStudentSet.has(s.id)).length;
+    activeStudentsList.length -
+    activeStudentsList.filter((s) => !activeCompletedSet.has(s.id)).length;
+
+  const loadAllStudents = useCallback(() => {
+    setAllStudentsLoading(true);
+    setAllStudentsError(null);
+    studentService
+      .getStudents('gabungan')
+      .then((data) => {
+        setAllStudents(data);
+        setAllStudentsError(null);
+      })
+      .catch(() => {
+        setAllStudentsError('Gagal memuat daftar murid. Silakan coba lagi.');
+      })
+      .finally(() => {
+        setAllStudentsLoading(false);
+      });
+  }, []);
 
   const loadClasses = useCallback(() => {
     setClassesLoading(true);
@@ -189,6 +213,22 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
       .finally(() => {
         if (!active) return;
         setClassesLoading(false);
+      });
+
+    studentService
+      .getStudents('gabungan')
+      .then((data) => {
+        if (!active) return;
+        setAllStudents(data);
+        setAllStudentsError(null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setAllStudentsError('Gagal memuat daftar murid. Silakan coba lagi.');
+      })
+      .finally(() => {
+        if (!active) return;
+        setAllStudentsLoading(false);
       });
 
     return () => {
@@ -274,6 +314,7 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
       setLastLetter(nextLastLet);
       setStartedDirectFromPick(skipReadyScreen);
       setRoundKey((k) => k + 1);
+      roundSessionIdRef.current = `gw-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
       persistSession(nextMapByMode, nextNumBag, nextLastNum, nextLetBag, nextLastLet);
 
@@ -289,14 +330,15 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
   );
 
   const handleResetStudents = useCallback(() => {
-    if (!activeClassId) return;
     const isHijaiyah = writingMode === 'hijaiyah';
     const nextMapByMode: Record<GuidedWritingMode, Record<string, string[]>> = {
       ...completedMapByMode,
-      [writingMode]: {
-        ...completedMapByMode[writingMode],
-        [activeClassId]: [],
-      },
+      [writingMode]: activeClassId
+        ? {
+            ...completedMapByMode[writingMode],
+            [activeClassId]: [],
+          }
+        : {},
     };
     const freshBag = createNumberBag(1, isHijaiyah ? 30 : 10);
     const nextNumBag = isHijaiyah ? numberBag : freshBag;
@@ -313,6 +355,10 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
     setLetterBag(nextLetBag);
     setLastLetter(nextLastLet);
     persistSession(nextMapByMode, nextNumBag, nextLastNum, nextLetBag, nextLastLet);
+
+    if (!activeClassId) {
+      return;
+    }
 
     if (selectedClass?.isCombined || selectedClass?.id === 'gabungan') {
       const maxPick = playMode === 'multiplayer' ? 2 : 1;
@@ -477,6 +523,7 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
     const allItems = playerQuestionLists.flat();
     await preloadImages(allItems.flatMap((n) => getTracingAssetUrls(writingMode, n)));
     soloTurnStartRef.current = performance.now();
+    roundSessionIdRef.current = `gw-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     setSoloQuestionIdx(0);
     setRoundKey((k) => k + 1);
     setScreen('question');
@@ -506,6 +553,7 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
       void guidedWritingService.submitResult({
         studentId: student.id,
         classId: selectedClass?.id,
+        clientRoundId: roundSessionIdRef.current || undefined,
         playMode,
         mode: writingMode,
         itemKey: `${writingMode}-${num}`,
@@ -547,6 +595,7 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
       void guidedWritingService.submitResult({
         studentId: student.id,
         classId: selectedClass?.id,
+        clientRoundId: roundSessionIdRef.current || undefined,
         playMode: 'multiplayer',
         mode: writingMode,
         itemKey: `${writingMode}-${numberValue}`,
@@ -573,18 +622,6 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
   const handleAdvanceNextStudents = useCallback(() => {
     if (!activeClassId || activePlayers.length === 0) return;
     audioManager.playSfx('next');
-
-    void submitKioskGameResult({
-      gameSlug: 'guided-writing',
-      mode: playMode === 'multiplayer' ? 'COOPERATIVE' : 'INDIVIDUAL',
-      durationSeconds: 45,
-      players: activePlayers.map((player) => ({
-        studentId: player.id,
-        score: 100,
-        correctCount: 1,
-        missCount: 0,
-      })),
-    });
 
     const prevCompleted = completedMapByMode[writingMode][activeClassId] ?? [];
     const nextCompletedForClass = Array.from(
@@ -628,18 +665,13 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
 
   const handleOpenStudentListPage = useCallback(() => {
     audioManager.playSfx('tap');
-    if (screen === 'studentList' || (screen === 'classPick' && classPickPurpose === 'browse')) {
+    if (screen === 'studentList') {
       setScreen(screenBeforeStudentList);
       return;
     }
     setScreenBeforeStudentList(screen);
-    if (selectedClass) {
-      setScreen('studentList');
-    } else {
-      setClassPickPurpose('browse');
-      setScreen('classPick');
-    }
-  }, [classPickPurpose, screen, screenBeforeStudentList, selectedClass]);
+    setScreen('studentList');
+  }, [screen, screenBeforeStudentList]);
 
   const handleChangeClass = useCallback(() => {
     audioManager.playSfx('tap');
@@ -764,7 +796,7 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
       <HudBar
         title={SCREEN_TITLES[screen]}
         musicEnabled={settings.musicEnabled && settings.sfxEnabled}
-        studentProgressBadge={`${doneStudentCount}/${students.length}`}
+        studentProgressBadge={`${doneStudentCount}/${activeStudentsList.length}`}
         onHomeClick={() => {
           audioManager.playSfx('tap');
           handleExitToGameCenter();
@@ -800,11 +832,16 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
 
         {(screen === 'studentPick' || screen === 'studentList') && (
           <StudentPickScreen
-            key={`${activeClassId}-${playMode}-${completedStudentIds.length}-${screen}`}
-            classRoom={selectedClass}
+            key={`${activeClassId || 'all'}-${playMode}-${activeCompletedIds.length}-${screen}`}
+            classRoom={
+              selectedClass ??
+              (classes.length === 1
+                ? classes[0]
+                : { id: 'all', name: 'Semua Kelas', isCombined: true })
+            }
             playMode={playMode}
-            students={students}
-            completedStudentIds={completedStudentIds}
+            students={activeStudentsList}
+            completedStudentIds={activeCompletedIds}
             currentStudentIds={activePlayers.map((s) => s.id)}
             isInfoOnly={
               screen === 'studentList' &&
@@ -820,10 +857,14 @@ export const GuidedWritingGame: React.FC<{ onExit?: () => void }> = ({ onExit })
                 screenBeforeStudentList === 'ready' ||
                 screenBeforeStudentList === 'reward')
             }
-            loading={studentsLoading}
-            error={studentsError}
+            loading={selectedClass ? studentsLoading : allStudentsLoading}
+            error={selectedClass ? studentsError : allStudentsError}
             onRetryLoad={() => {
-              if (activeClassId) void fetchStudentsForClass(activeClassId);
+              if (activeClassId) {
+                void fetchStudentsForClass(activeClassId);
+              } else {
+                loadAllStudents();
+              }
             }}
             onChangeClass={handleChangeClass}
             onSelectIndividual={handleSelectIndividualStudent}

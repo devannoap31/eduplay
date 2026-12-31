@@ -9,6 +9,7 @@ import { ActiveStatus, RoleType } from '@prisma/client';
 import { hashPassword, hashToken } from '../../common/utils/crypto.util.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { AuthService } from '../auth/auth.service.js';
+import { buildGuidedWritingProgressSummary } from '../guided-writing/guided-writing.catalog.js';
 import { LinkChildDto, RegisterParentDto } from './dto/parents.dto.js';
 
 @Injectable()
@@ -204,7 +205,7 @@ export class ParentsService {
       throw new ForbiddenException('Anda tidak memiliki akses ke data anak ini');
     }
 
-    const [scores, learningProgress, observations] = await Promise.all([
+    const [scores, learningProgress, observations, guidedWritingScores] = await Promise.all([
       this.prisma.gameScore.findMany({
         where: { studentId },
         include: {
@@ -233,6 +234,16 @@ export class ParentsService {
         orderBy: { createdAt: 'desc' },
         take: 20,
       }),
+      this.prisma.gameScore.findMany({
+        where: {
+          studentId,
+          session: { game: { slug: 'guided-writing' } },
+        },
+        include: {
+          session: { select: { id: true, mode: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
     ]);
 
     return {
@@ -246,6 +257,7 @@ export class ParentsService {
       recentGameScores: scores,
       learningProgress,
       observations,
+      guidedWritingProgress: buildGuidedWritingProgressSummary(guidedWritingScores),
     };
   }
 }

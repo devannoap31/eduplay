@@ -64,7 +64,7 @@ export class GameAccessController {
     await this.kioskService.assertGameEnabled(kiosk.schoolId, dto.gameSlug);
     return this.gameSessionsService.createSession(kiosk.schoolId, {
       ...dto,
-      classId: kiosk.classIds?.[0],
+      classId: dto.classId ?? kiosk.classIds?.[0],
     });
   }
 

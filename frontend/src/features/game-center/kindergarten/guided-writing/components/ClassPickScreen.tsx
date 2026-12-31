@@ -89,9 +89,10 @@ export const ClassPickScreen: React.FC<ClassPickScreenProps> = ({
       )}
 
       {!loading && !error && classes.length > 0 && (
-        <div className="grid w-full grid-cols-2 place-items-center gap-5 sm:grid-cols-4 lg:gap-7">
+        <div className="flex w-full flex-wrap items-center justify-center gap-5 sm:gap-6 lg:gap-7">
           {classes.map((cls, idx) => {
-            const styleMeta = CLASS_BUBBLE_STYLES[cls.id] ?? CLASS_BUBBLE_STYLES['tk-a'];
+            const styleMeta =
+              CLASS_BUBBLE_STYLES[cls.styleKey ?? cls.id] ?? CLASS_BUBBLE_STYLES['tk-a'];
             const displayName = cls.isCombined || cls.id === 'gabungan' ? 'Gabungan' : cls.name;
 
             return (
@@ -111,9 +112,8 @@ export const ClassPickScreen: React.FC<ClassPickScreenProps> = ({
                     disabled={lockedClassId !== null}
                     onClick={trigger}
                     aria-label={`Pilih ${displayName}`}
-                    className={`group relative flex h-[196px] w-[196px] cursor-pointer flex-col items-center justify-center rounded-full border-3 border-white/85 bg-gradient-to-br ${styleMeta.orbTint} px-4 text-center backdrop-blur-md transition-transform duration-150 focus:outline-none sm:h-[214px] sm:w-[214px] lg:h-[248px] lg:w-[248px] ${
-                      bodyAnimClass || 'gw-bubble-float hover:scale-[1.05] active:scale-95'
-                    }`}
+                    className={`group relative flex h-[196px] w-[196px] cursor-pointer flex-col items-center justify-center rounded-full border-3 border-white/85 bg-gradient-to-br ${styleMeta.orbTint} px-4 text-center backdrop-blur-md transition-transform duration-150 focus:outline-none sm:h-[214px] sm:w-[214px] lg:h-[248px] lg:w-[248px] ${bodyAnimClass || 'gw-bubble-float hover:scale-[1.05] active:scale-95'
+                      }`}
                     style={{
                       animationDelay: bodyAnimClass ? undefined : `${idx * 0.35}s`,
                       boxShadow: `inset 0 8px 20px rgba(255,255,255,0.85), inset 0 -10px 22px ${styleMeta.insetGlow}, 0 16px 32px rgba(8,47,73,0.32)`,

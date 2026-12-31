@@ -398,7 +398,7 @@ async function main() {
       title: 'Belajar Menulis',
       description: 'Latihan menulis huruf dan angka terbimbing.',
       category: 'Menulis',
-      supportedModes: ['INDIVIDUAL'],
+      supportedModes: ['INDIVIDUAL', 'COOPERATIVE'],
     },
     {
       slug: 'sort-it',

@@ -25,6 +25,7 @@ import { ReportsModule } from './modules/reports/reports.module.js';
 import { PlatformAdminModule } from './modules/platform-admin/platform-admin.module.js';
 import { KioskModule } from './modules/kiosk/kiosk.module.js';
 import { MediaModule } from './modules/media/media.module.js';
+import { GuidedWritingModule } from './modules/guided-writing/guided-writing.module.js';
 
 @Module({
   imports: [
@@ -54,6 +55,7 @@ import { MediaModule } from './modules/media/media.module.js';
     PlatformAdminModule,
     KioskModule,
     MediaModule,
+    GuidedWritingModule,
   ],
 })
 export class AppModule {}

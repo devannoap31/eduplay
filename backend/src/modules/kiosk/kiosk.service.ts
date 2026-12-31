@@ -174,6 +174,9 @@ export class KioskService {
                   where: { status: ActiveStatus.ACTIVE },
                   select: { id: true, name: true },
                 },
+                teacherClasses: {
+                  select: { class: { select: { id: true, status: true } } },
+                },
               },
             },
           },
@@ -229,7 +232,15 @@ export class KioskService {
     if (primaryRole === RoleType.ROOT) {
       classIds = record.classId ? [record.classId] : null;
     } else if (primaryRole === RoleType.TEACHER) {
-      const teacherClassIds = record.user.teacherProfile?.classes.map((c) => c.id) ?? [];
+      const classIdSet = new Set<string>(
+        record.user.teacherProfile?.classes.map((c) => c.id) ?? [],
+      );
+      for (const tc of record.user.teacherProfile?.teacherClasses ?? []) {
+        if (tc.class.status === ActiveStatus.ACTIVE) {
+          classIdSet.add(tc.class.id);
+        }
+      }
+      const teacherClassIds = Array.from(classIdSet);
       if (teacherClassIds.length > 0) {
         classIds = teacherClassIds;
       }
@@ -246,6 +257,7 @@ export class KioskService {
         nickname: true,
         fullName: true,
         studentNumber: true,
+        gender: true,
         avatarAsset: true,
         class: { select: { id: true, name: true, level: true } },
       },
@@ -276,6 +288,7 @@ export class KioskService {
         nickname: true,
         fullName: true,
         studentNumber: true,
+        gender: true,
         avatarAsset: true,
         class: { select: { id: true, name: true, level: true } },
       },
