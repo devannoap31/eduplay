@@ -17,7 +17,8 @@ import { KioskGuard } from '../../common/guards/kiosk.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { CreateGameSessionDto, RecordScoreDto } from '../game-sessions/dto/game-sessions.dto.js';
 import { GameSessionsService } from '../game-sessions/game-sessions.service.js';
-import { UpsertMyAccessCodeDto, VerifyAccessCodeDto } from './dto/kiosk.dto.js';
+import { PictureWordMatchQuestionsService } from '../game-center/picture-word-match-questions.service.js';
+import { UpsertMyAccessCodeDto, UpsertSortItConfigDto, VerifyAccessCodeDto } from './dto/kiosk.dto.js';
 import { KioskService } from './kiosk.service.js';
 
 @Controller('game-access')
@@ -25,6 +26,7 @@ export class GameAccessController {
   constructor(
     private readonly kioskService: KioskService,
     private readonly gameSessionsService: GameSessionsService,
+    private readonly pwmQuestionsService: PictureWordMatchQuestionsService,
   ) {}
 
   @Get('my-code')
@@ -53,6 +55,36 @@ export class GameAccessController {
   @UseGuards(KioskGuard)
   getStudents(@KioskContext() kiosk: KioskContextData) {
     return this.kioskService.getScopedStudents(kiosk);
+  }
+
+  @Get('sort-it-config')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
+  getMySortItConfig(@CurrentUser() user: CurrentUserData) {
+    return this.kioskService.getGameConfigForUser(user.id, 'sort-it');
+  }
+
+  @Put('sort-it-config')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleType.ROOT, RoleType.SCHOOL_ADMIN, RoleType.TEACHER)
+  upsertMySortItConfig(
+    @Body() dto: UpsertSortItConfigDto,
+    @CurrentUser() user: CurrentUserData,
+  ) {
+    return this.kioskService.upsertGameConfigForUser(user.id, 'sort-it', dto.configData);
+  }
+
+  @Get('sort-it-config/kiosk')
+  @UseGuards(KioskGuard)
+  getKioskSortItConfig(@KioskContext() kiosk: KioskContextData) {
+    return this.kioskService.getGameConfigForKiosk(kiosk, 'sort-it');
+  }
+
+  @Get('games/picture-word-match/questions')
+  @UseGuards(KioskGuard)
+  async getPictureWordMatchQuestions(@KioskContext() kiosk: KioskContextData) {
+    await this.kioskService.assertGameEnabled(kiosk.schoolId, 'picture-word-match');
+    return this.pwmQuestionsService.findActiveForKiosk(kiosk);
   }
 
   @Post('sessions')

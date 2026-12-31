@@ -9,6 +9,7 @@ import { ActiveStatus, RoleType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service.js';
 import { KioskContextData } from '../decorators/kiosk-context.decorator.js';
 import { evaluateSchoolSubscription } from '../utils/subscription.util.js';
+import { extractActiveTeacherClassIds } from '../utils/tenant.util.js';
 
 @Injectable()
 export class KioskGuard implements CanActivate {
@@ -88,15 +89,7 @@ export class KioskGuard implements CanActivate {
     if (primaryRole === RoleType.ROOT) {
       classIds = record.classId ? [record.classId] : null;
     } else if (primaryRole === RoleType.TEACHER) {
-      const classIdSet = new Set<string>(
-        record.user.teacherProfile?.classes.map((c) => c.id) ?? [],
-      );
-      for (const tc of record.user.teacherProfile?.teacherClasses ?? []) {
-        if (tc.class.status === ActiveStatus.ACTIVE) {
-          classIdSet.add(tc.class.id);
-        }
-      }
-      const teacherClassIds = Array.from(classIdSet);
+      const teacherClassIds = extractActiveTeacherClassIds(record.user.teacherProfile);
       if (teacherClassIds.length > 0) {
         classIds = teacherClassIds;
       }

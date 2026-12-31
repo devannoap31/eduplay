@@ -9,6 +9,7 @@ export type GameState =
   | 'students'
   | 'colorMode'
   | 'additionMode'
+  | 'additionOp'
   | 'playMode'
   | 'ready'
   | 'allDone'
@@ -27,8 +28,11 @@ export type GameMode = 'color' | 'shape' | 'shadow' | 'habitat' | 'addition'
 /** Pilihan jumlah warna di babak Tebak Warna (ngaruh ke jumlah keranjang & item soal). */
 export type ColorCountOption = 4 | 6
 
-/** Pilihan rentang angka di babak Tambah Buah (ngaruh ke batas penjumlahan soal). */
-export type AdditionRangeOption = '1-5' | '1-10'
+/** Pilihan operasi hitung di Babak 5 (Penjumlahan, Pengurangan, Perkalian, Pembagian). */
+export type MathOperator = '+' | '-' | '×' | '÷'
+
+/** Pilihan rentang angka di babak Berhitung Buah (1-5 dasar, 1-10 lengkap, atau 5-10 lanjut). */
+export type AdditionRangeOption = '1-5' | '1-10' | '5-10'
 
 export type SortColor =
   | 'red'
@@ -40,7 +44,24 @@ export type SortColor =
   | 'pink'
   | 'brown'
 
-export type ShapeKind = 'circle' | 'triangle' | 'square' | 'star'
+export type BuiltInShapeKind =
+  | 'circle'
+  | 'triangle'
+  | 'square'
+  | 'star'
+  | 'rectangle'
+  | 'oval'
+  | 'heart'
+  | 'diamond'
+
+export type ShapeKind = BuiltInShapeKind | (string & {})
+
+export interface SortItCustomShapeBasket {
+  key: string
+  label: string
+  silhouette: BuiltInShapeKind
+  color: SortColor
+}
 
 export type CategoryKind = 'fruit' | 'animal' | 'school'
 
@@ -63,6 +84,23 @@ export type ObjectVariant =
   | 'mango'
   | 'mangosteen'
   | 'plum'
+  | 'watermelon'
+  | 'watermelon-slice'
+  | 'pear'
+  | 'peach'
+  | 'dragon-fruit'
+  | 'coconut'
+  | 'durian'
+  | 'pomegranate'
+  | 'kiwi'
+  | 'passion-fruit'
+  | 'guava'
+  | 'persimmon'
+  | 'papaya'
+  | 'melon'
+  | 'blackberry'
+  | 'raspberry'
+  | 'red-currant'
   | 'star'
   | 'starfish'
   | 'whale'
@@ -131,22 +169,96 @@ export interface MultiplayerPlayerSummary {
   totalQuestions: number
 }
 
-/** Template 1 soal Tambah Buah yang nantinya bisa diisi/diedit guru dari Dashboard. */
+/** Template 1 soal Hitung Buah yang nantinya bisa diisi/diedit guru dari Dashboard. */
 export interface TeacherAdditionQuestionTemplate {
   id: string
+  operator?: MathOperator
   leftCount: number
   rightCount: number
   fruitVariant?: ObjectVariant
+  fruitName?: string
+  slotNumber?: number | null
   choices?: number[]
 }
 
-/** Konfigurasi 1 kategori mode Tambah Buah (misal 1-5 atau 1-10) yang siap disesuaikan dari Dashboard guru. */
+/** Konfigurasi 1 kategori mode Hitung Buah (misal 1-5, 1-10, atau 5-10) yang disesuaikan dari Dashboard guru. */
 export interface TeacherAdditionModeConfig {
   range: AdditionRangeOption
   title: string
   subtitle: string
   questionLimit: number
+  operators?: readonly MathOperator[]
+  allowedFruitNames?: readonly string[]
   customQuestions?: TeacherAdditionQuestionTemplate[]
+}
+
+export type SortItAssetCategory = 'fruit' | 'object' | 'animal' | 'shape' | 'shadow' | 'custom'
+
+/** 1 item dalam Bank Semua Aset Sort It! untuk dipilih dengan mudah oleh guru di Dashboard. */
+export interface SortItAssetEntry {
+  id: string
+  label: string
+  category: SortItAssetCategory
+  imageSrc: string
+  variant: ObjectVariant
+  defaultColor: SortColor
+  defaultShape?: ShapeKind
+  defaultHabitat?: HabitatKind
+  shadowKey?: string
+}
+
+/** Item tambahan dari bank semua aset yang dimasukkan guru ke babak tertentu. */
+export interface SortItCustomBankItem {
+  id: string
+  assetId: string
+  name: string
+  targetKey: string
+}
+
+/** Foto khusus yang diunggah & diproses otomatis menjadi aset .webp oleh guru di Dashboard. */
+export interface SortItCustomUploadedAsset {
+  id: string
+  label: string
+  imageSrc: string
+  defaultColor: SortColor
+}
+
+/** Konfigurasi penuh editor soal Sort It! per akun guru/admin di Dashboard. */
+export interface SortItDashboardConfig {
+  version: 1
+  customAssets?: SortItCustomUploadedAsset[]
+  color: {
+    drawCount4: number
+    drawCount6: number
+    selectedItemIds4: string[]
+    selectedItemIds6: string[]
+    extraItems4: SortItCustomBankItem[]
+    extraItems6: SortItCustomBankItem[]
+  }
+  shape: {
+    activeShapeKeys: string[]
+    customShapes: SortItCustomShapeBasket[]
+    drawCount: number
+    selectedItemIds: string[]
+    extraItems: SortItCustomBankItem[]
+  }
+  shadow: {
+    drawCount: number
+    selectedKeys: string[]
+  }
+  habitat: {
+    drawCount: number
+    selectedItemIds: string[]
+    extraItems: SortItCustomBankItem[]
+  }
+  math: {
+    operators: MathOperator[]
+    easyRange: '1-5'
+    hardRange: '1-10' | '5-10'
+    questionLimit: number
+    selectedFruitNames: string[]
+    customQuestions: TeacherAdditionQuestionTemplate[]
+  }
 }
 
 /** Konfigurasi 1 kategori mode Tebak Warna (4 Warna atau 6 Warna) yang siap disesuaikan dari Dashboard guru nanti. */
@@ -208,9 +320,10 @@ export interface GameLevel {
   itemPool: Omit<GameObjectItem, 'sorted'>[]
 }
 
-/** Struktur 1 soal penjumlahan di AdditionScreen.tsx (dibuat di additionQuestions.ts). */
+/** Struktur 1 soal hitung buah di AdditionScreen.tsx (mendukung +, -, ×, ÷). */
 export interface AdditionQuestion {
   id: string
+  operator: MathOperator
   leftCount: number
   rightCount: number
   answer: number

@@ -899,9 +899,38 @@ export function getVoiceClipUrl(text: string): string | null {
   return voiceModules[`../assets/voice/${hash}.mp3`] ?? null
 }
 
+function getFallbackBimoClip(lower: string): string | null {
+  if (lower.startsWith('yey')) return getVoiceClipUrl('yey, pintar!')
+  if (lower.startsWith('hebat')) return getVoiceClipUrl('hebat!')
+  if (lower.startsWith('pintar')) return getVoiceClipUrl('pintar!')
+  if (lower.startsWith('asyik')) return getVoiceClipUrl('asyik!')
+  if (lower.startsWith('keren')) return getVoiceClipUrl('keren!')
+  if (lower.startsWith('bagus') || lower.startsWith('betul')) return getVoiceClipUrl('yey, pintar!')
+  if (lower.startsWith('ups')) return getVoiceClipUrl('ups, coba lagi ya!')
+
+  if (lower.startsWith('hore, hebat')) {
+    if (lower.includes('tebak warna')) return getVoiceClipUrl('hore, hebat! kamu berhasil menyelesaikan tebak warna!')
+    if (lower.includes('tebak bentuk')) return getVoiceClipUrl('hore, hebat! kamu berhasil menyelesaikan tebak bentuk!')
+    if (lower.includes('tebak bayangan')) return getVoiceClipUrl('hore, hebat! kamu berhasil menyelesaikan tebak bayangan!')
+    if (lower.includes('tebak tempat')) return getVoiceClipUrl('hore, hebat! kamu berhasil menyelesaikan tebak tempat!')
+    if (lower.includes('tambah buah')) return getVoiceClipUrl('hore, hebat! kamu sudah menjawab soal tambah buah!')
+    return getVoiceClipUrl('hore!')
+  }
+
+  if (lower.startsWith('anggur')) return getVoiceClipUrl('anggur')
+  if (lower.startsWith('apel hijau')) return getVoiceClipUrl('apel hijau')
+  if (lower.startsWith('apel')) return getVoiceClipUrl('apel')
+  if (lower.startsWith('jeruk')) return getVoiceClipUrl('jeruk')
+  if (lower.startsWith('pisang')) return getVoiceClipUrl('pisang')
+  if (lower.startsWith('semangka')) return getVoiceClipUrl('semangka')
+  if (lower.startsWith('bintang')) return getVoiceClipUrl('bintang')
+
+  return null
+}
+
 /**
- * Mengambil daftar URL MP3 untuk suatu teks; jika teks terdiri dari beberapa kalimat (dipisah ! atau ?),
- * masing-masing kalimat dicari MP3-nya agar bisa diputar berurutan di audio.ts.
+ * Mengambil daftar URL MP3 untuk suatu teks; 100% memakai suara rekaman Bimo (maskot)
+ * sehingga tidak pernah jatuh ke suara TTS robot browser.
  */
 export function getVoiceClipUrls(text: string): string[] | null {
   const single = getVoiceClipUrl(text)
@@ -912,13 +941,21 @@ export function getVoiceClipUrls(text: string): string[] | null {
     .split(/(?<=[!?])\s+/)
     .map((p) => p.trim())
     .filter(Boolean)
-  if (parts.length <= 1) return null
 
-  const urls: string[] = []
-  for (const part of parts) {
-    const url = getVoiceClipUrl(part)
-    if (!url) return null
-    urls.push(url)
+  if (parts.length > 1) {
+    const urls: string[] = []
+    let allExact = true
+    for (const part of parts) {
+      const url = getVoiceClipUrl(part)
+      if (!url) {
+        allExact = false
+        break
+      }
+      urls.push(url)
+    }
+    if (allExact && urls.length > 0) return urls
   }
-  return urls
+
+  const fallback = getFallbackBimoClip(text.trim().toLowerCase())
+  return fallback ? [fallback] : null
 }

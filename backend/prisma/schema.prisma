@@ -87,9 +87,11 @@ model User {
   teacherProfile   Teacher?
   studentProfile   Student?
   parentProfile    Parent?
-  createdSessions  GameSession[]      @relation("TeacherSessions")
-  auditLogs        AuditLog[]
-  accessCode       AccountAccessCode?
+  createdSessions   GameSession[]              @relation("TeacherSessions")
+  auditLogs         AuditLog[]
+  accessCode        AccountAccessCode?
+  gameConfigs       TeacherGameConfig[]
+  ownedPwmQuestions PictureWordMatchQuestion[] @relation("OwnedPwmQuestions")
 
   @@index([status])
   @@map("users")
@@ -155,6 +157,7 @@ model School {
   assignments      Assignment[]
   observations     StudentObservation[]
   mediaAssets      MediaAsset[]
+  pwmQuestions     PictureWordMatchQuestion[]
 
   @@index([stage])
   @@index([status])
@@ -590,6 +593,21 @@ model AccountAccessCode {
   @@map("account_access_codes")
 }
 
+model TeacherGameConfig {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  gameSlug   String   @map("game_slug")
+  configData Json     @map("config_data")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, gameSlug])
+  @@index([gameSlug])
+  @@map("teacher_game_configs")
+}
+
 model SchoolGameAccess {
   id        String   @id @default(uuid())
   schoolId  String   @map("school_id")
@@ -769,4 +787,30 @@ model MediaAsset {
 
   @@index([schoolId])
   @@map("media_assets")
+}
+
+// ==========================================
+// 10. CUSTOM GAME QUESTIONS (M13 - PICTURE WORD MATCH)
+// ==========================================
+
+model PictureWordMatchQuestion {
+  id          String       @id @default(uuid())
+  schoolId    String       @map("school_id")
+  ownerUserId String       @map("owner_user_id")
+  category    String       @db.VarChar(40)
+  word        String       @db.VarChar(120)
+  translation String       @db.VarChar(120)
+  imageUrl    String       @map("image_url") @db.VarChar(500)
+  sortOrder   Int          @default(0) @map("sort_order")
+  status      ActiveStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  owner  User   @relation("OwnedPwmQuestions", fields: [ownerUserId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, ownerUserId])
+  @@index([ownerUserId, status, sortOrder])
+  @@index([schoolId, category])
+  @@map("picture_word_match_questions")
 }

@@ -24,15 +24,22 @@ export const AdditionModeScreen: React.FC<AdditionModeScreenProps> = ({
     <ModeBannerGrid
       items={modes.map((mode) => {
         const customCount = mode.customQuestions?.length ?? 0
-        const effectiveQuestionCount = customCount > 0 ? customCount : mode.questionLimit
+        const effectiveQuestionCount = Math.max(mode.questionLimit, customCount)
+        const hasCustomOps =
+          Boolean(mode.operators && (mode.operators.length !== 1 || mode.operators[0] !== '+'))
+        const showBadge =
+          customCount > 0 ||
+          hasCustomOps ||
+          mode.range === '5-10' ||
+          effectiveQuestionCount !== 6
 
         return {
           key: mode.range,
           imageSrc: mode.range === '1-5' ? additionOneFiveImg : additionOneTenImg,
           ariaLabel: `${mode.title} — ${mode.subtitle} (${effectiveQuestionCount} Soal)`,
-          subtitle: mode.subtitle,
+          subtitle: `${mode.title} • ${mode.subtitle}`,
           countBadge: `${effectiveQuestionCount} Soal`,
-          showCustomBadge: customCount > 0,
+          showCustomBadge: showBadge,
           isActive: selectedRange === mode.range,
           onSelect: () => onSelectMode(mode.range),
         }

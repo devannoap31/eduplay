@@ -10,7 +10,6 @@ import { ObjectIllustration } from '../components/ObjectIllustration'
 import { ShapeShadowSlot } from '../components/ShapeShadowSlot'
 import { SortingBasket } from '../components/SortingBasket'
 import { createShadowRound, generateBalancedRandomizedItems } from '../data/gameLevels'
-import { getIntroSpeechForMode } from '../hooks/useSortGame'
 import { gameAudio } from '../services/audio'
 import type {
   BasketConfig,
@@ -60,6 +59,7 @@ function buildEqualMultiplayerRounds(level: GameLevel): {
 
 interface DraggablePanelObjectProps {
   item: GameObjectItem
+  side: 'left' | 'right'
   isSelected: boolean
   isShaking: boolean
   disabled: boolean
@@ -71,6 +71,7 @@ interface DraggablePanelObjectProps {
 /** Kartu benda gelembung multi-touch aman per pointerId agar drag sisi Kiri & Kanan tidak bertabrakan. */
 const DraggablePanelObject: React.FC<DraggablePanelObjectProps> = ({
   item,
+  side,
   isSelected,
   isShaking,
   disabled,
@@ -146,10 +147,16 @@ const DraggablePanelObject: React.FC<DraggablePanelObjectProps> = ({
           ? `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0) scale(1.12)`
           : undefined,
       }}
-      className={`object-bubble flex cursor-grab flex-col items-center justify-center rounded-[22px] border-3 px-2.5 py-2 select-none transition-transform duration-150 focus:outline-none ${
+      className={`object-bubble flex cursor-grab flex-col items-center justify-center rounded-[22px] border-2 px-2.5 py-2 select-none transition-transform duration-150 focus:outline-none ${
         isDragging ? 'z-40 cursor-grabbing transition-none shadow-2xl' : 'hover:scale-105 active:scale-95'
-      } ${isSelected ? 'border-amber-300 ring-4 ring-amber-300/80 bg-white/90' : 'border-white/90 bg-white/75'} ${
-        isShaking ? 'animate-object-shake ring-4 ring-rose-400' : ''
+      } ${
+        isSelected
+          ? side === 'left'
+            ? 'border-sky-500 ring-2 ring-sky-400/55 bg-sky-50/95'
+            : 'border-orange-500 ring-2 ring-amber-400/60 bg-amber-50/95'
+          : 'border-white/90 bg-white/75'
+      } ${
+        isShaking ? 'animate-object-shake ring-2 ring-rose-400 border-rose-400' : ''
       }`}
     >
       <div className="pointer-events-none flex h-12 w-12 items-center justify-center sm:h-15 sm:w-15 lg:h-18 lg:w-18">
@@ -267,7 +274,6 @@ const SortPlayerPanel: React.FC<SortPlayerPanelProps> = ({
   const handleSelectObject = useCallback(
     (objectId: string) => {
       if (isPaused || isDone) return
-      gameAudio.playSelect()
       setSelectedId(objectId)
       setHintBasketKey(null)
       setKeywordHint(null)
@@ -281,7 +287,6 @@ const SortPlayerPanel: React.FC<SortPlayerPanelProps> = ({
       if (isPaused || isDone) return
       const targetId = explicitId ?? selectedId
       if (!targetId) {
-        gameAudio.playBasketTap()
         return
       }
       const targetObj = remainingItems.find((it) => it.id === targetId)
@@ -336,12 +341,9 @@ const SortPlayerPanel: React.FC<SortPlayerPanelProps> = ({
       setStreak(0)
       setSelectedId(targetObj.id)
       setRetryState({ itemId: targetObj.id, basketKey })
-      if (nextWrong >= 2) {
+      if (nextWrong >= 3) {
         setHintBasketKey(targetObj.targetKey)
         setKeywordHint(targetObj.hint)
-        gameAudio.playHint()
-      } else {
-        gameAudio.playRetry()
       }
 
       if (timerRef.current) clearTimeout(timerRef.current)
@@ -387,19 +389,21 @@ const SortPlayerPanel: React.FC<SortPlayerPanelProps> = ({
     if (isPaused || isDone) return
     const target = selectedItem ?? remainingItems[0]
     if (!target) return
-    gameAudio.unlock()
-    gameAudio.playHint()
     setSelectedId(target.id)
     setHintBasketKey(target.targetKey)
     setKeywordHint(target.hint)
   }
 
   const basketGridClass =
-    baskets.length <= 3
-      ? 'grid-cols-3'
-      : baskets.length === 4
-        ? 'grid-cols-2 sm:grid-cols-4'
-        : 'grid-cols-2 sm:grid-cols-3'
+    baskets.length <= 2
+      ? 'grid-cols-2'
+      : baskets.length === 3
+        ? 'grid-cols-3'
+        : baskets.length === 4
+          ? 'grid-cols-2 sm:grid-cols-4'
+          : baskets.length >= 7
+            ? 'grid-cols-2 sm:grid-cols-4'
+            : 'grid-cols-2 sm:grid-cols-3'
 
   const accuracyPct =
     attemptCount > 0 ? Math.min(100, Math.round((correctCount / attemptCount) * 100)) : 100
@@ -515,6 +519,7 @@ const SortPlayerPanel: React.FC<SortPlayerPanelProps> = ({
               <DraggablePanelObject
                 key={item.id}
                 item={item}
+                side={side}
                 isSelected={selectedId === item.id}
                 isShaking={retryState?.itemId === item.id}
                 disabled={isPaused}
@@ -582,7 +587,6 @@ export const SortMultiplayerScreen: React.FC<SortMultiplayerScreenProps> = ({
 
   useEffect(() => {
     gameAudio.stopSpeech()
-    gameAudio.speak(getIntroSpeechForMode(level.mode))
   }, [level.mode])
 
   useEffect(() => {

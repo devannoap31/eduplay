@@ -116,7 +116,58 @@ export const ALL_COLOR_BASKETS: BasketConfig[] = [
   },
 ]
 
-/** 4 slot bayangan bentuk (Lingkaran, Segitiga, Persegi, Bintang) untuk Babak 2 Tebak Bentuk. */
+/** 4 slot bayangan bentuk klasik + 4 ruang bentuk tambahan untuk Babak 2 Tebak Bentuk. */
+export const EXTRA_SHAPE_BASKETS: BasketConfig[] = [
+  {
+    id: 'rectangle',
+    targetKey: 'rectangle',
+    label: 'Persegi Panjang',
+    accentHex: '#14B8A6',
+    lightHex: '#CCFBF1',
+    rimHex: '#0D9488',
+    shadowHex: '#0F766E',
+    badgeBgClass: 'bg-teal-500',
+    ringClass: 'ring-teal-400',
+    shapeKind: 'rectangle',
+  },
+  {
+    id: 'oval',
+    targetKey: 'oval',
+    label: 'Oval',
+    accentHex: '#F97316',
+    lightHex: '#FFEDD5',
+    rimHex: '#EA580C',
+    shadowHex: '#C2410C',
+    badgeBgClass: 'bg-orange-500',
+    ringClass: 'ring-orange-400',
+    shapeKind: 'oval',
+  },
+  {
+    id: 'heart',
+    targetKey: 'heart',
+    label: 'Hati',
+    accentHex: '#F43F5E',
+    lightHex: '#FFE4E6',
+    rimHex: '#E11D48',
+    shadowHex: '#BE123C',
+    badgeBgClass: 'bg-rose-500',
+    ringClass: 'ring-rose-400',
+    shapeKind: 'heart',
+  },
+  {
+    id: 'diamond',
+    targetKey: 'diamond',
+    label: 'Belah Ketupat',
+    accentHex: '#6366F1',
+    lightHex: '#E0E7FF',
+    rimHex: '#4F46E5',
+    shadowHex: '#3730A3',
+    badgeBgClass: 'bg-indigo-500',
+    ringClass: 'ring-indigo-400',
+    shapeKind: 'diamond',
+  },
+]
+
 export const SHAPE_BASKETS: BasketConfig[] = [
   {
     id: 'circle',
@@ -166,6 +217,11 @@ export const SHAPE_BASKETS: BasketConfig[] = [
     ringClass: 'ring-violet-400',
     shapeKind: 'star',
   },
+]
+
+export const ALL_BUILTIN_SHAPE_BASKETS: BasketConfig[] = [
+  ...SHAPE_BASKETS,
+  ...EXTRA_SHAPE_BASKETS,
 ]
 
 /** 4 slot bayangan bawaan (awal) untuk Babak 3 Tebak Bayangan sebelum diacak ulang per ronde. */
@@ -293,14 +349,21 @@ export const COLOR_LEARNING_CHALLENGES: ColorLearningChallenge[] = [
 ]
 
 /** Bank benda untuk Babak 1 Tebak Warna (4 warna & 6 warna pelangi). */
-const COLOR_BASIC_POOL: Omit<GameObjectItem, 'sorted'>[] = [
+export const COLOR_BASIC_POOL: Omit<GameObjectItem, 'sorted'>[] = [
   { id: 'c-ball-red', name: 'Bola', spokenName: 'Bola Merah', correctSentence: 'Yey, betul! Bolanya warna merah!', targetKey: 'red', color: 'red', variant: 'ball', hint: 'Bola ini warnanya merah ya!' },
   { id: 'c-apple-red', name: 'Apel', spokenName: 'Apel Merah', correctSentence: 'Pintar! Apelnya warna merah!', targetKey: 'red', color: 'red', variant: 'apple', hint: 'Apel manis ini warnanya merah!' },
   { id: 'c-strawberry-red', name: 'Stroberi', spokenName: 'Stroberi Merah', correctSentence: 'Asyik! Stroberinya warna merah!', targetKey: 'red', color: 'red', variant: 'strawberry', hint: 'Stroberi segar ini warnanya merah!' },
   { id: 'c-cherry-red', name: 'Ceri', spokenName: 'Ceri Merah', correctSentence: 'Hebat! Cerinya warna merah!', targetKey: 'red', color: 'red', variant: 'cherry', hint: 'Buah ceri ini warnanya merah!' },
+  { id: 'c-watermelon-slice-red', name: 'Semangka', spokenName: 'Semangka Merah', correctSentence: 'Yey! Daging semangka ini warna merah!', targetKey: 'red', color: 'red', variant: 'watermelon-slice', hint: 'Daging buah semangka ini warnanya merah!' },
+  { id: 'c-grape-red', name: 'Anggur Merah', spokenName: 'Anggur Merah', correctSentence: 'Pintar! Anggurnya warna merah!', targetKey: 'red', color: 'red', variant: 'grape', hint: 'Buah anggur ini warnanya merah!' },
+  { id: 'c-pomegranate-red', name: 'Delima', spokenName: 'Delima Merah', correctSentence: 'Hebat! Buah delimanya warna merah!', targetKey: 'red', color: 'red', variant: 'pomegranate', hint: 'Buah delima ini warnanya merah!' },
+  { id: 'c-raspberry-red', name: 'Raspberi', spokenName: 'Raspberi Merah', correctSentence: 'Asyik! Raspberinya warna merah!', targetKey: 'red', color: 'red', variant: 'raspberry', hint: 'Buah raspberi ini warnanya merah!' },
+  { id: 'c-redcurrant-red', name: 'Beri Merah', spokenName: 'Beri Merah', correctSentence: 'Keren! Beri merah ini warnanya merah!', targetKey: 'red', color: 'red', variant: 'red-currant', hint: 'Buah beri ini warnanya merah!' },
   { id: 'c-cup-yellow', name: 'Gelas', spokenName: 'Gelas Kuning', correctSentence: 'Hebat! Gelasnya warna kuning!', targetKey: 'yellow', color: 'yellow', variant: 'cup', hint: 'Gelas lucu ini warnanya kuning!' },
   { id: 'c-banana-yellow', name: 'Pisang', spokenName: 'Pisang Kuning', correctSentence: 'Yey! Pisangnya warna kuning!', targetKey: 'yellow', color: 'yellow', variant: 'banana', hint: 'Pisang manis ini warnanya kuning!' },
   { id: 'c-pineapple-yellow', name: 'Nanas', spokenName: 'Nanas Kuning', correctSentence: 'Pintar! Nanasnya warna kuning!', targetKey: 'yellow', color: 'yellow', variant: 'pineapple', hint: 'Nanas segar ini warnanya kuning!' },
+  { id: 'c-lemon-yellow', name: 'Lemon', spokenName: 'Lemon Kuning', correctSentence: 'Asyik! Lemonnya warna kuning!', targetKey: 'yellow', color: 'yellow', variant: 'lemon', hint: 'Buah lemon segar ini warnanya kuning!' },
+  { id: 'c-pencil-yellow', name: 'Pensil', spokenName: 'Pensil Kuning', correctSentence: 'Pintar! Pensilnya warna kuning!', targetKey: 'yellow', color: 'yellow', variant: 'pencil', hint: 'Pensil gambar ini warnanya kuning!' },
   { id: 'c-star-yellow', name: 'Bintang', spokenName: 'Bintang Kuning', correctSentence: 'Keren! Bintangnya warna kuning!', targetKey: 'yellow', color: 'yellow', variant: 'star', hint: 'Bintang berkilau ini warnanya kuning!' },
   { id: 'c-bag-blue', name: 'Tas', spokenName: 'Tas Biru', correctSentence: 'Betul! Tasnya warna biru!', targetKey: 'blue', color: 'blue', variant: 'bag', hint: 'Tas sekolah ini warnanya biru!' },
   { id: 'c-whale-blue', name: 'Paus', spokenName: 'Paus Biru', correctSentence: 'Pintar! Pausnya warna biru!', targetKey: 'blue', color: 'blue', variant: 'whale', hint: 'Ikan paus lucu ini warnanya biru!' },
@@ -310,64 +373,86 @@ const COLOR_BASIC_POOL: Omit<GameObjectItem, 'sorted'>[] = [
   { id: 'c-frog-green', name: 'Katak', spokenName: 'Katak Hijau', correctSentence: 'Yey! Kataknya warna hijau!', targetKey: 'green', color: 'green', variant: 'frog', hint: 'Katak lucu ini warnanya hijau!' },
   { id: 'c-avocado-green', name: 'Alpukat', spokenName: 'Alpukat Hijau', correctSentence: 'Pintar! Alpukatnya warna hijau!', targetKey: 'green', color: 'green', variant: 'avocado', hint: 'Buah alpukat ini warnanya hijau!' },
   { id: 'c-apple-green', name: 'Apel Hijau', spokenName: 'Apel Hijau', correctSentence: 'Bagus! Apelnya warna hijau!', targetKey: 'green', color: 'green', variant: 'apple', hint: 'Apel segar ini warnanya hijau!' },
+  { id: 'c-pear-green', name: 'Pir', spokenName: 'Pir Hijau', correctSentence: 'Hebat! Buah pirnya warna hijau!', targetKey: 'green', color: 'green', variant: 'pear', hint: 'Buah pir manis ini warnanya hijau!' },
+  { id: 'c-watermelon-green', name: 'Semangka', spokenName: 'Semangka Hijau', correctSentence: 'Asyik! Kulit semangkanya warna hijau!', targetKey: 'green', color: 'green', variant: 'watermelon', hint: 'Kulit semangka utuh ini warnanya hijau!' },
+  { id: 'c-guava-green', name: 'Jambu Biji', spokenName: 'Jambu Biji Hijau', correctSentence: 'Pintar! Jambu bijinya warna hijau!', targetKey: 'green', color: 'green', variant: 'guava', hint: 'Kulit jambu biji ini warnanya hijau!' },
 ]
 
-const COLOR_RAINBOW_POOL: Omit<GameObjectItem, 'sorted'>[] = [
+export const COLOR_RAINBOW_POOL: Omit<GameObjectItem, 'sorted'>[] = [
   ...COLOR_BASIC_POOL,
   { id: 'c-orange-orange', name: 'Jeruk', spokenName: 'Jeruk Oranye', correctSentence: 'Pintar! Jeruknya warna oranye!', targetKey: 'orange', color: 'orange', variant: 'orange', hint: 'Jeruk segar ini warnanya oranye!' },
   { id: 'c-mango-orange', name: 'Mangga', spokenName: 'Mangga Oranye', correctSentence: 'Asyik! Mangganya warna oranye!', targetKey: 'orange', color: 'orange', variant: 'mango', hint: 'Mangga manis ini warnanya oranye!' },
+  { id: 'c-peach-orange', name: 'Persik', spokenName: 'Persik Oranye', correctSentence: 'Hebat! Buah persiknya warna oranye!', targetKey: 'orange', color: 'orange', variant: 'peach', hint: 'Buah persik lembut ini warnanya oranye!' },
+  { id: 'c-persimmon-orange', name: 'Kesemek', spokenName: 'Kesemek Oranye', correctSentence: 'Pintar! Buah kesemeknya warna oranye!', targetKey: 'orange', color: 'orange', variant: 'persimmon', hint: 'Buah kesemek ini warnanya oranye!' },
+  { id: 'c-papaya-orange', name: 'Pepaya', spokenName: 'Pepaya Oranye', correctSentence: 'Asyik! Buah pepayanya warna oranye!', targetKey: 'orange', color: 'orange', variant: 'papaya', hint: 'Daging buah pepaya ini warnanya oranye!' },
   { id: 'c-carrot-orange', name: 'Wortel', spokenName: 'Wortel Oranye', correctSentence: 'Hebat! Wortelnya warna oranye!', targetKey: 'orange', color: 'orange', variant: 'carrot', hint: 'Wortel sehat ini warnanya oranye!' },
   { id: 'c-grape-purple', name: 'Anggur', spokenName: 'Anggur Ungu', correctSentence: 'Asyik! Anggurnya warna ungu!', targetKey: 'purple', color: 'purple', variant: 'grape', hint: 'Anggur manis ini warnanya ungu!' },
   { id: 'c-mangosteen-purple', name: 'Manggis', spokenName: 'Manggis Ungu', correctSentence: 'Pintar! Manggisnya warna ungu!', targetKey: 'purple', color: 'purple', variant: 'mangosteen', hint: 'Buah manggis ini kulitnya ungu!' },
+  { id: 'c-passionfruit-purple', name: 'Markisa', spokenName: 'Markisa Ungu', correctSentence: 'Hebat! Buah markisanya warna ungu!', targetKey: 'purple', color: 'purple', variant: 'passion-fruit', hint: 'Kulit buah markisa ini warnanya ungu!' },
+  { id: 'c-blackberry-purple', name: 'Blackberry', spokenName: 'Blackberry Ungu', correctSentence: 'Keren! Blackberry ini warnanya ungu!', targetKey: 'purple', color: 'purple', variant: 'blackberry', hint: 'Buah blackberry ini berwarna ungu gelap!' },
   { id: 'c-eggplant-purple', name: 'Terong', spokenName: 'Terong Ungu', correctSentence: 'Betul! Terongnya warna ungu!', targetKey: 'purple', color: 'purple', variant: 'eggplant', hint: 'Terong ini warnanya ungu!' },
 ]
 
-/** Bank 24 benda bergambar .webp (6 per bentuk) untuk Babak 2 Tebak Bentuk. */
-const SHAPE_POOL: Omit<GameObjectItem, 'sorted'>[] = [
-  // Lingkaran (6 item)
+/** Bank 34 benda bergambar .webp untuk Babak 2 Tebak Bentuk. */
+export const SHAPE_POOL: Omit<GameObjectItem, 'sorted'>[] = [
+  // Lingkaran (8 item)
   { id: 's-soccerball', name: 'Bola Sepak', spokenName: 'Bola Sepak Lingkaran', correctSentence: 'Yey! Bola sepak bentuknya lingkaran!', targetKey: 'circle', color: 'blue', shape: 'circle', variant: 'ball', imageSrc: SHAPE_ASSET_MAP.soccerball, hint: 'Bola sepak bulat tanpa sudut, bentuknya lingkaran!' },
   { id: 's-donut', name: 'Donat', spokenName: 'Donat Lingkaran', correctSentence: 'Yey! Donatnya bulat seperti lingkaran!', targetKey: 'circle', color: 'pink', shape: 'circle', variant: 'donut', imageSrc: SHAPE_ASSET_MAP.donut, hint: 'Donatnya bulat seperti lingkaran ya!' },
   { id: 's-clock', name: 'Jam', spokenName: 'Jam Lingkaran', correctSentence: 'Pintar! Jamnya berbentuk lingkaran!', targetKey: 'circle', color: 'blue', shape: 'circle', variant: 'clock', imageSrc: SHAPE_ASSET_MAP.clock, hint: 'Jam dinding ini bulat berbentuk lingkaran!' },
   { id: 's-coin', name: 'Koin', spokenName: 'Koin Lingkaran', correctSentence: 'Hebat! Koin ini berbentuk lingkaran!', targetKey: 'circle', color: 'yellow', shape: 'circle', variant: 'ball', imageSrc: SHAPE_ASSET_MAP.coin, hint: 'Koin emas ini bulat berbentuk lingkaran!' },
   { id: 's-button', name: 'Kancing', spokenName: 'Kancing Lingkaran', correctSentence: 'Asyik! Kancing ini berbentuk lingkaran!', targetKey: 'circle', color: 'blue', shape: 'circle', variant: 'ball', imageSrc: SHAPE_ASSET_MAP.button, hint: 'Kancing baju ini bulat berbentuk lingkaran!' },
   { id: 's-beachball', name: 'Bola Pantai', spokenName: 'Bola Pantai Lingkaran', correctSentence: 'Betul! Bola pantainya berbentuk lingkaran!', targetKey: 'circle', color: 'red', shape: 'circle', variant: 'ball', imageSrc: SHAPE_ASSET_MAP.beachball, hint: 'Bola pantai bulat ini bentuknya lingkaran!' },
-  // Segitiga (6 item)
+  { id: 's-apple', name: 'Apel', spokenName: 'Apel Lingkaran', correctSentence: 'Pintar! Buah apel ini bulat seperti lingkaran!', targetKey: 'circle', color: 'red', shape: 'circle', variant: 'apple', imageSrc: SHAPE_ASSET_MAP.apple, hint: 'Buah apel merah ini berbentuk bulat lingkaran!' },
+  { id: 's-orange', name: 'Jeruk', spokenName: 'Jeruk Lingkaran', correctSentence: 'Hebat! Buah jeruk ini bulat seperti lingkaran!', targetKey: 'circle', color: 'orange', shape: 'circle', variant: 'orange', imageSrc: SHAPE_ASSET_MAP.orange, hint: 'Buah jeruk oranye ini berbentuk bulat lingkaran!' },
+  // Segitiga (7 item)
   { id: 's-pizza', name: 'Pizza', spokenName: 'Pizza Segitiga', correctSentence: 'Asyik! Pizzanya berbentuk segitiga!', targetKey: 'triangle', color: 'orange', shape: 'triangle', variant: 'pizza', imageSrc: SHAPE_ASSET_MAP.pizza, hint: 'Potongan pizza punya tiga sudut, bentuknya segitiga!' },
   { id: 's-watermelon', name: 'Semangka', spokenName: 'Potongan Semangka Segitiga', correctSentence: 'Pintar! Potongan semangka ini bentuknya segitiga!', targetKey: 'triangle', color: 'red', shape: 'triangle', variant: 'pizza', imageSrc: SHAPE_ASSET_MAP.watermelon, hint: 'Potongan semangka runcing ini bentuknya segitiga!' },
   { id: 's-sign', name: 'Rambu', spokenName: 'Rambu Segitiga', correctSentence: 'Hebat! Rambu jalan ini bentuknya segitiga!', targetKey: 'triangle', color: 'red', shape: 'triangle', variant: 'tent', imageSrc: SHAPE_ASSET_MAP.sign, hint: 'Papan rambu punya tiga sisi, bentuknya segitiga!' },
   { id: 's-tent', name: 'Tenda', spokenName: 'Tenda Segitiga', correctSentence: 'Keren! Tendanya berbentuk segitiga!', targetKey: 'triangle', color: 'yellow', shape: 'triangle', variant: 'tent', imageSrc: SHAPE_ASSET_MAP.tent, hint: 'Tenda kemah ini bentuknya segitiga!' },
   { id: 's-partyhat', name: 'Topi Pesta', spokenName: 'Topi Pesta Segitiga', correctSentence: 'Yey! Topi pesta ini bentuknya segitiga!', targetKey: 'triangle', color: 'blue', shape: 'triangle', variant: 'tent', imageSrc: SHAPE_ASSET_MAP.partyhat, hint: 'Topi pesta yang runcing ke atas bentuknya segitiga!' },
   { id: 's-ruler', name: 'Penggaris', spokenName: 'Penggaris Segitiga', correctSentence: 'Betul! Penggaris ini berbentuk segitiga!', targetKey: 'triangle', color: 'yellow', shape: 'triangle', variant: 'tent', imageSrc: SHAPE_ASSET_MAP.ruler, hint: 'Penggaris ini punya tiga sudut, bentuknya segitiga!' },
-  // Persegi (6 item)
+  { id: 's-chip', name: 'Keripik', spokenName: 'Keripik Segitiga', correctSentence: 'Yey! Keripik renyah ini berbentuk segitiga!', targetKey: 'triangle', color: 'yellow', shape: 'triangle', variant: 'pizza', imageSrc: SHAPE_ASSET_MAP.chip, hint: 'Keripik jagung ini punya tiga sudut seperti segitiga!' },
+  // Persegi (11 item)
   { id: 's-gift', name: 'Kado', spokenName: 'Kado Persegi', correctSentence: 'Keren! Kadonya berbentuk persegi!', targetKey: 'square', color: 'blue', shape: 'square', variant: 'gift', imageSrc: SHAPE_ASSET_MAP.gift, hint: 'Kotak kado punya empat sisi sama, bentuknya persegi!' },
   { id: 's-window', name: 'Jendela', spokenName: 'Jendela Persegi', correctSentence: 'Pintar! Jendelanya berbentuk persegi!', targetKey: 'square', color: 'brown', shape: 'square', variant: 'window', imageSrc: SHAPE_ASSET_MAP.window, hint: 'Jendela ini bentuknya persegi!' },
   { id: 's-waffle', name: 'Wafel', spokenName: 'Wafel Persegi', correctSentence: 'Asyik! Wafel ini berbentuk persegi!', targetKey: 'square', color: 'orange', shape: 'square', variant: 'window', imageSrc: SHAPE_ASSET_MAP.waffle, hint: 'Kue wafel punya empat sisi sama panjang, bentuknya persegi!' },
   { id: 's-book', name: 'Buku', spokenName: 'Buku Persegi', correctSentence: 'Hebat! Buku ini berbentuk persegi!', targetKey: 'square', color: 'blue', shape: 'square', variant: 'book', imageSrc: SHAPE_ASSET_MAP.book, hint: 'Buku kotak ini bentuknya persegi!' },
   { id: 's-chessboard', name: 'Papan Catur', spokenName: 'Papan Catur Persegi', correctSentence: 'Keren! Papan catur bentuknya persegi!', targetKey: 'square', color: 'brown', shape: 'square', variant: 'window', imageSrc: SHAPE_ASSET_MAP.chessboard, hint: 'Papan kotak-kotak ini bentuknya persegi!' },
   { id: 's-note', name: 'Catatan', spokenName: 'Kertas Catatan Persegi', correctSentence: 'Betul! Kertas catatan ini bentuknya persegi!', targetKey: 'square', color: 'yellow', shape: 'square', variant: 'gift', imageSrc: SHAPE_ASSET_MAP.note, hint: 'Kertas catatan kotak ini bentuknya persegi!' },
-  // Bintang (6 item)
+  { id: 's-dice', name: 'Dadu', spokenName: 'Dadu Persegi', correctSentence: 'Hebat! Dadu permainan ini berbentuk kotak persegi!', targetKey: 'square', color: 'brown', shape: 'square', variant: 'gift', imageSrc: SHAPE_ASSET_MAP.dice, hint: 'Sisi-sisi dadu berbentuk kotak persegi!' },
+  { id: 's-block', name: 'Balok', spokenName: 'Balok Persegi', correctSentence: 'Pintar! Balok warna ini berbentuk kotak persegi!', targetKey: 'square', color: 'red', shape: 'square', variant: 'gift', imageSrc: SHAPE_ASSET_MAP.block, hint: 'Balok kubus warna-warni ini berbentuk kotak persegi!' },
+  { id: 's-box', name: 'Kotak', spokenName: 'Kotak Kardus Persegi', correctSentence: 'Asyik! Kotak kardus ini berbentuk persegi!', targetKey: 'square', color: 'brown', shape: 'square', variant: 'gift', imageSrc: SHAPE_ASSET_MAP.box, hint: 'Kotak kardus ini punya sisi kotak persegi!' },
+  { id: 's-milk', name: 'Susu', spokenName: 'Kotak Susu Persegi', correctSentence: 'Yey! Kotak susu ini berbentuk kotak persegi!', targetKey: 'square', color: 'blue', shape: 'square', variant: 'gift', imageSrc: SHAPE_ASSET_MAP.milk, hint: 'Kemasan kotak susu ini berbentuk kotak persegi!' },
+  { id: 's-tv', name: 'TV', spokenName: 'Layar TV Persegi', correctSentence: 'Keren! Layar televisi ini berbentuk kotak persegi!', targetKey: 'square', color: 'blue', shape: 'square', variant: 'window', imageSrc: SHAPE_ASSET_MAP.tv, hint: 'Layar TV ini berbentuk kotak persegi!' },
+  // Bintang (8 item)
   { id: 's-starfish', name: 'Bintang Laut', spokenName: 'Bintang Laut', correctSentence: 'Keren! Bintang laut bentuknya bintang!', targetKey: 'star', color: 'red', shape: 'star', variant: 'starfish', imageSrc: SHAPE_ASSET_MAP.starfish, hint: 'Bintang laut punya lima sudut seperti bintang!' },
   { id: 's-starcookie', name: 'Kue Bintang', spokenName: 'Kue Bintang', correctSentence: 'Asyik! Kue ini bentuknya bintang!', targetKey: 'star', color: 'yellow', shape: 'star', variant: 'star', imageSrc: SHAPE_ASSET_MAP.starcookie, hint: 'Kue kering ini punya lima ujung seperti bintang!' },
   { id: 's-star', name: 'Bintang', spokenName: 'Bintang', correctSentence: 'Yey! Ini bentuknya bintang!', targetKey: 'star', color: 'yellow', shape: 'star', variant: 'star', imageSrc: SHAPE_ASSET_MAP.star, hint: 'Ini bentuknya bintang berkilau!' },
   { id: 's-wand', name: 'Tongkat Bintang', spokenName: 'Tongkat Bintang', correctSentence: 'Pintar! Di ujung tongkat ada bentuk bintang!', targetKey: 'star', color: 'yellow', shape: 'star', variant: 'star', imageSrc: SHAPE_ASSET_MAP.wand, hint: 'Lihat ujung tongkatnya berbentuk bintang ya!' },
   { id: 's-medal', name: 'Medali', spokenName: 'Medali Bintang', correctSentence: 'Hebat! Di medali ini ada bentuk bintang!', targetKey: 'star', color: 'red', shape: 'star', variant: 'star', imageSrc: SHAPE_ASSET_MAP.medal, hint: 'Medali juara ini bergambar bintang!' },
   { id: 's-starballoon', name: 'Balon Bintang', spokenName: 'Balon Bintang', correctSentence: 'Yey! Balon kuning ini berbentuk bintang!', targetKey: 'star', color: 'yellow', shape: 'star', variant: 'star', imageSrc: SHAPE_ASSET_MAP.starballoon, hint: 'Balon ini punya lima sudut seperti bintang!' },
+  { id: 's-badge', name: 'Lencana', spokenName: 'Lencana Bintang', correctSentence: 'Keren! Lencana ini berbentuk bintang!', targetKey: 'star', color: 'yellow', shape: 'star', variant: 'star', imageSrc: SHAPE_ASSET_MAP.badge, hint: 'Lencana emas ini bersudut seperti bintang!' },
+  { id: 's-starpillow', name: 'Bantal Bintang', spokenName: 'Bantal Bintang', correctSentence: 'Asyik! Bantal merah ini berbentuk bintang!', targetKey: 'star', color: 'red', shape: 'star', variant: 'star', imageSrc: SHAPE_ASSET_MAP.starpillow, hint: 'Bantal empuk merah ini bentuknya bintang!' },
 ]
 
 /**
  * Membentuk 1 ronde acak Babak 3 Tebak Bayangan (4–6 pasangan gambar & bayangan)
  * dengan urutan benda dan slot bayangan diacak terpisah agar tidak selalu sejajar.
  */
-export function createShadowRound(exactCount?: number): {
+export function createShadowRound(
+  exactCount?: number,
+  customPairs = SHADOW_PAIRS
+): {
   items: GameObjectItem[]
   baskets: BasketConfig[]
 } {
+  const pool = customPairs.length > 0 ? customPairs : SHADOW_PAIRS
   const rawCount =
     typeof exactCount === 'number' && exactCount > 0
       ? exactCount
       : 4 + Math.floor(Math.random() * 3) // 4 sampai 6 pasangan bayangan per ronde individual
-  const count = Math.min(rawCount, SHADOW_PAIRS.length)
-  const chosenPairs = shuffleArray(SHADOW_PAIRS).slice(0, count)
+  const count = Math.min(rawCount, pool.length)
+  const chosenPairs = shuffleArray(pool).slice(0, count)
 
   const items: GameObjectItem[] = shuffleArray(chosenPairs).map((pair) => ({
     id: `sh-${pair.key}`,
@@ -399,7 +484,7 @@ export function createShadowRound(exactCount?: number): {
 }
 
 /** Bank 12 benda (4 laut, 4 darat, 4 udara) untuk Babak 4 Tebak Tempat. */
-const HABITAT_POOL: Omit<GameObjectItem, 'sorted'>[] = [
+export const HABITAT_POOL: Omit<GameObjectItem, 'sorted'>[] = [
   { id: 'h-whale', name: 'Paus', spokenName: 'Paus di Laut', correctSentence: 'Yey! Paus berenang di laut!', targetKey: 'sea', color: 'blue', habitat: 'sea', variant: 'whale', hint: 'Ikan paus hidup dan berenang di laut!' },
   { id: 'h-fish', name: 'Ikan', spokenName: 'Ikan di Laut', correctSentence: 'Pintar! Ikan berenang di laut!', targetKey: 'sea', color: 'orange', habitat: 'sea', variant: 'fish', hint: 'Ikan berenang di air laut!' },
   { id: 'h-octopus', name: 'Gurita', spokenName: 'Gurita di Laut', correctSentence: 'Asyik! Gurita hidup di laut!', targetKey: 'sea', color: 'purple', habitat: 'sea', variant: 'octopus', hint: 'Gurita bertentakel hidup di dalam laut!' },
@@ -445,6 +530,15 @@ export function getColorLevelByCount(
   const defaultMinDraw = isRainbow ? 6 : 5
   const defaultDraw = isRainbow ? 10 : 8
 
+  const maxAvailable = customItems && customItems.length > 0 ? customItems.length : undefined
+  const targetDraw = overrideConfig?.drawCount ?? defaultDraw
+  const targetMinDraw = overrideConfig?.minDrawCount ?? defaultMinDraw
+  const clampedDraw = maxAvailable ? Math.min(targetDraw, maxAvailable) : targetDraw
+  const clampedMin = Math.min(
+    clampedDraw,
+    maxAvailable ? Math.min(targetMinDraw, maxAvailable) : targetMinDraw
+  )
+
   return {
     id: 'color-basic',
     mode: 'color',
@@ -453,14 +547,8 @@ export function getColorLevelByCount(
     badge: 'Babak 1',
     iconVariant: 'apple',
     iconColor: 'red',
-    minDrawCount:
-      customItems && customItems.length > 0
-        ? customItems.length
-        : (overrideConfig?.minDrawCount ?? defaultMinDraw),
-    drawCount:
-      customItems && customItems.length > 0
-        ? customItems.length
-        : (overrideConfig?.drawCount ?? defaultDraw),
+    minDrawCount: clampedMin,
+    drawCount: clampedDraw,
     baskets: isRainbow ? RAINBOW_COLOR_BASKETS : BASIC_COLOR_BASKETS,
     itemPool:
       customItems && customItems.length > 0

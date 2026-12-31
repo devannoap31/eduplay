@@ -6,14 +6,19 @@ import { useGameSession } from '../../session-manager/useGameSession';
 import { MOCK_STUDENTS } from '../number-rush/students.mock';
 import { AnimalSilhouette } from './AnimalSilhouette';
 import { StudentSelectScreen } from './StudentSelectScreen';
-import { fetchKioskStudents, submitKioskGameResult } from '../../../../services/kiosk.service';
 import {
-  ANIMAL_CATEGORIES,
+  fetchKioskPictureWordMatchQuestions,
+  fetchKioskStudents,
+  submitKioskGameResult,
+} from '../../../../services/kiosk.service';
+import {
   ANIMALS_DATA,
   DECORATION_ASSETS,
   GAME_BACKGROUNDS,
   ICON_ASSETS,
+  buildDynamicAnimalCategories,
   buildQuestionsForCategory,
+  mergeAnimalBankWithCustomQuestions,
   resolveAnimalSoundUrl,
   resolveStudentAvatarAssetKey,
 } from './animals.data';
@@ -47,41 +52,54 @@ import './picture-word-match.css';
 const POINTS_PER_CORRECT = 10;
 
 interface AnimalPortraitProps {
-  assetKey: string;
+  assetKey?: string;
+  imageUrl?: string;
   alt: string;
-  crop: AnimalCrop;
+  crop?: AnimalCrop;
   className?: string;
 }
 
-const AnimalPortrait: React.FC<AnimalPortraitProps> = ({ assetKey, alt, crop, className = '' }) => {
-  const [erroredAssetKey, setErroredAssetKey] = useState<string | null>(null);
-  const imageUrl = getAssetUrl(assetKey);
-  const hasError = erroredAssetKey === assetKey;
-
-  const widthPercent = (1 / crop.widthFrac) * 100;
-  const leftPercent = (0.5 - crop.cx / crop.widthFrac) * 100;
-  const topPercent = (0.5 - crop.cy * (0.75 / crop.widthFrac)) * 100;
+const AnimalPortrait: React.FC<AnimalPortraitProps> = ({
+  assetKey,
+  imageUrl: customImageUrl,
+  alt,
+  crop,
+  className = '',
+}) => {
+  const resolvedImageUrl = customImageUrl || (assetKey ? getAssetUrl(assetKey) : '');
+  const [erroredSource, setErroredSource] = useState<string | null>(null);
+  const hasError = Boolean(resolvedImageUrl && erroredSource === resolvedImageUrl);
 
   return (
     <div
       className={`pwm-animal-frame relative aspect-[4/3] overflow-hidden rounded-3xl select-none ${className}`}
     >
-      {imageUrl && !hasError ? (
-        <img
-          src={imageUrl}
-          alt={alt}
-          draggable={false}
-          onError={() => setErroredAssetKey(assetKey)}
-          style={{
-            position: 'absolute',
-            width: `${widthPercent}%`,
-            maxWidth: 'none',
-            height: 'auto',
-            left: `${leftPercent}%`,
-            top: `${topPercent}%`,
-            clipPath: crop.clipInset ? `inset(${crop.clipInset})` : undefined,
-          }}
-        />
+      {resolvedImageUrl && !hasError ? (
+        crop ? (
+          <img
+            src={resolvedImageUrl}
+            alt={alt}
+            draggable={false}
+            onError={() => setErroredSource(resolvedImageUrl)}
+            style={{
+              position: 'absolute',
+              width: `${(1 / crop.widthFrac) * 100}%`,
+              maxWidth: 'none',
+              height: 'auto',
+              left: `${(0.5 - crop.cx / crop.widthFrac) * 100}%`,
+              top: `${(0.5 - crop.cy * (0.75 / crop.widthFrac)) * 100}%`,
+              clipPath: crop.clipInset ? `inset(${crop.clipInset})` : undefined,
+            }}
+          />
+        ) : (
+          <img
+            src={resolvedImageUrl}
+            alt={alt}
+            draggable={false}
+            onError={() => setErroredSource(resolvedImageUrl)}
+            className="w-full h-full object-contain p-2 select-none"
+          />
+        )
       ) : (
         <div className="w-full h-full flex flex-col items-center justify-center text-sky-800 p-4 text-center">
           <Sparkles className="w-10 h-10 mb-2 text-sky-600" />
@@ -232,10 +250,14 @@ export const PictureWordMatchGame: React.FC = () => {
   const nextLockRef = useRef(false);
   const roundKeyRef = useRef(0);
   const lastPlayedQuestionKeyRef = useRef<string | null>(null);
+  const roundStartTimeRef = useRef<number | null>(null);
+  const wrongAttemptsRef = useRef(0);
+  const questionWrongSetRef = useRef<Set<string>>(new Set());
 
   const [studentRoster, setStudentRoster] = useState<StudentPlayer[]>(() =>
-    MOCK_STUDENTS.map((item) => ({ id: item.id, name: item.name })),
+    MOCK_STUDENTS.map((item) => ({ id: item.id, name: item.name, isMock: true })),
   );
+  const [activeAnimals, setActiveAnimals] = useState<WordMatchItem[]>(ANIMALS_DATA);
 
   useEffect(() => {
     let active = true;
@@ -245,8 +267,13 @@ export const PictureWordMatchGame: React.FC = () => {
         kioskList.map((item, idx) => ({
           id: item.id,
           name: item.nickname || `Siswa ${idx + 1}`,
+          isMock: false,
         })),
       );
+    });
+    fetchKioskPictureWordMatchQuestions().then((customList) => {
+      if (!active || customList.length === 0) return;
+      setActiveAnimals(mergeAnimalBankWithCustomQuestions(customList, ANIMALS_DATA));
     });
     return () => {
       active = false;
@@ -264,10 +291,26 @@ export const PictureWordMatchGame: React.FC = () => {
     };
   }, []);
 
+  const dynamicCategories: AnimalCategory[] = useMemo(
+    () => buildDynamicAnimalCategories(activeAnimals, POINTS_PER_CORRECT),
+    [activeAnimals],
+  );
+
+  const activeAnimalsByWord = useMemo(() => {
+    const map = new Map<string, WordMatchItem>();
+    for (const item of activeAnimals) {
+      const key = item.word.trim().toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, item);
+      }
+    }
+    return map;
+  }, [activeAnimals]);
+
   const selectedCategory: AnimalCategory = useMemo(
     () =>
-      ANIMAL_CATEGORIES.find((cat) => cat.id === selectedCategoryId) ?? ANIMAL_CATEGORIES[0],
-    [selectedCategoryId],
+      dynamicCategories.find((cat) => cat.id === selectedCategoryId) ?? dynamicCategories[0],
+    [dynamicCategories, selectedCategoryId],
   );
 
   const activeBackgroundId: BackgroundId = customBackground ?? DEFAULT_BG_BY_SCREEN[screen];
@@ -344,15 +387,21 @@ export const PictureWordMatchGame: React.FC = () => {
     solvedRef.current = false;
     nextLockRef.current = false;
     lastPlayedQuestionKeyRef.current = null;
+    roundStartTimeRef.current = null;
+    wrongAttemptsRef.current = 0;
+    questionWrongSetRef.current.clear();
   };
 
   const startRound = (categoryId: AnimalCategoryId) => {
     unlockAudioPlayback();
     stopAllAudio();
     setAnimalAudioStatus('ended');
-    const built = buildQuestionsForCategory(categoryId);
+    const built = buildQuestionsForCategory(categoryId, activeAnimals);
     roundKeyRef.current += 1;
     lastPlayedQuestionKeyRef.current = null;
+    roundStartTimeRef.current = Date.now();
+    wrongAttemptsRef.current = 0;
+    questionWrongSetRef.current.clear();
     setSelectedCategoryId(categoryId);
     setQuestions(built);
     setCurrentIndex(0);
@@ -380,7 +429,13 @@ export const PictureWordMatchGame: React.FC = () => {
   };
 
   const handleSelectOption = (option: string) => {
-    if (!currentQuestion || solvedRef.current || questionSolved || wrongOptions.includes(option)) {
+    if (
+      !currentQuestion ||
+      solvedRef.current ||
+      questionSolved ||
+      wrongOptions.includes(option) ||
+      questionWrongSetRef.current.has(option)
+    ) {
       return;
     }
 
@@ -405,6 +460,8 @@ export const PictureWordMatchGame: React.FC = () => {
       setLastWrongWord(null);
       playCorrectSound(soundEnabled);
     } else {
+      questionWrongSetRef.current.add(option);
+      wrongAttemptsRef.current += 1;
       setWrongOptions((prev) => [...prev, option]);
       setLastWrongWord(option);
       setFeedback('wrong');
@@ -447,6 +504,12 @@ export const PictureWordMatchGame: React.FC = () => {
       }
       if (selectedStudent && !roundSavedRef.current) {
         roundSavedRef.current = true;
+        const durationSeconds = roundStartTimeRef.current
+          ? Math.max(1, Math.round((Date.now() - roundStartTimeRef.current) / 1000))
+          : 1;
+        const missCount = wrongAttemptsRef.current;
+        roundStartTimeRef.current = null;
+
         setRoundHistory((prev) => [
           ...prev,
           {
@@ -460,25 +523,29 @@ export const PictureWordMatchGame: React.FC = () => {
             stars: earnedStars,
           },
         ]);
-        void submitKioskGameResult({
-          gameSlug: 'picture-word-match',
-          mode: 'INDIVIDUAL',
-          durationSeconds: 60,
-          players: [
-            {
-              studentId: selectedStudent.id,
-              score,
-              correctCount,
-              missCount: Math.max(0, questions.length - correctCount),
-            },
-          ],
-        });
+
+        if (!selectedStudent.isMock) {
+          void submitKioskGameResult({
+            gameSlug: 'picture-word-match',
+            mode: 'INDIVIDUAL',
+            durationSeconds,
+            players: [
+              {
+                studentId: selectedStudent.id,
+                score,
+                correctCount,
+                missCount,
+              },
+            ],
+          });
+        }
       }
       return;
     }
 
     setCurrentIndex(nextIndex);
     setWrongOptions([]);
+    questionWrongSetRef.current.clear();
     solvedRef.current = false;
     nextLockRef.current = false;
     setQuestionSolved(false);
@@ -794,7 +861,7 @@ export const PictureWordMatchGame: React.FC = () => {
                 style={{ gap: 'clamp(8px, 1 * var(--pwm-u), 34px)' }}
               >
                 {(() => {
-                  const allCat = ANIMAL_CATEGORIES[0];
+                  const allCat = dynamicCategories[0];
                   return (
                     <button
                       type="button"
@@ -847,7 +914,7 @@ export const PictureWordMatchGame: React.FC = () => {
                   className="grid grid-cols-2 sm:grid-cols-3"
                   style={{ gap: 'clamp(8px, 0.95 * var(--pwm-u), 32px)' }}
                 >
-                  {ANIMAL_CATEGORIES.slice(1).map((cat) => (
+                  {dynamicCategories.slice(1).map((cat) => (
                     <button
                       key={cat.id}
                       type="button"
@@ -1024,6 +1091,7 @@ export const PictureWordMatchGame: React.FC = () => {
                 <div className="relative flex items-center justify-center">
                   <AnimalPortrait
                     assetKey={currentQuestion.animal.assetKey}
+                    imageUrl={currentQuestion.animal.imageUrl}
                     alt="Gambar Hewan"
                     crop={currentQuestion.animal.crop}
                     className="pwm-playing-portrait"
@@ -1114,7 +1182,10 @@ export const PictureWordMatchGame: React.FC = () => {
                         paddingBlock: 'clamp(8px, 0.85 * var(--pwm-u), 30px)',
                       }}
                     >
-                      <AnimalSilhouette word={option} />
+                      <AnimalSilhouette
+                        word={option}
+                        animalItem={activeAnimalsByWord.get(option.trim().toLowerCase())}
+                      />
                       <span className="pwm-option-label mt-0.5 truncate">{option}</span>
                     </button>
                   );
@@ -1390,6 +1461,7 @@ export const PictureWordMatchGame: React.FC = () => {
                     >
                       <AnimalPortrait
                         assetKey={animal.assetKey}
+                        imageUrl={animal.imageUrl}
                         alt={animal.word}
                         crop={animal.crop}
                         className="w-[clamp(28px,2.8*var(--pwm-u),96px)] rounded-lg border"
@@ -1496,7 +1568,7 @@ export const PictureWordMatchGame: React.FC = () => {
               ? `Soal: ${currentIndex + 1} / ${questions.length}`
               : screen === 'result'
                 ? `${correctCount} / ${totalQuestionsInRound} Benar`
-                : `30 Hewan`}
+                : `${activeAnimals.length} Hewan`}
           </div>
         </footer>
 

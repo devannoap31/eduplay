@@ -63,6 +63,55 @@ function renderShapeSilhouette(shapeKind: ShapeKind | undefined) {
           strokeDasharray="8 6"
         />
       )
+    case 'rectangle':
+      return (
+        <rect
+          x="10"
+          y="28"
+          width="100"
+          height="64"
+          rx="12"
+          fill="rgba(15, 23, 42, 0.22)"
+          stroke="rgba(15, 23, 42, 0.5)"
+          strokeWidth="4.5"
+          strokeDasharray="8 6"
+        />
+      )
+    case 'oval':
+      return (
+        <ellipse
+          cx="60"
+          cy="60"
+          rx="48"
+          ry="31"
+          fill="rgba(15, 23, 42, 0.22)"
+          stroke="rgba(15, 23, 42, 0.5)"
+          strokeWidth="4.5"
+          strokeDasharray="8 6"
+        />
+      )
+    case 'heart':
+      return (
+        <path
+          d="M 60 100 C 60 100 15 73 15 43 C 15 26 28 16 42 16 C 51 16 58 22 60 28 C 62 22 69 16 78 16 C 92 16 105 26 105 43 C 105 73 60 100 60 100 Z"
+          fill="rgba(15, 23, 42, 0.22)"
+          stroke="rgba(15, 23, 42, 0.5)"
+          strokeWidth="4.5"
+          strokeLinejoin="round"
+          strokeDasharray="8 6"
+        />
+      )
+    case 'diamond':
+      return (
+        <polygon
+          points="60,12 104,60 60,108 16,60"
+          fill="rgba(15, 23, 42, 0.22)"
+          stroke="rgba(15, 23, 42, 0.5)"
+          strokeWidth="4.5"
+          strokeLinejoin="round"
+          strokeDasharray="8 6"
+        />
+      )
     case 'star':
     default:
       return (

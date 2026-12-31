@@ -5,6 +5,7 @@ import { AnimalCrop, WordMatchItem } from './types';
 
 interface AnimalSilhouetteProps {
   word: string;
+  animalItem?: WordMatchItem;
   className?: string;
 }
 
@@ -58,12 +59,6 @@ async function renderSilhouetteDataUrl(animal: WordMatchItem, imageUrl: string):
       try {
         const natW = img.naturalWidth || 1280;
         const natH = img.naturalHeight || 720;
-        const { cx, cy, widthFrac, clipInset } = animal.crop;
-
-        const sw = Math.max(1, widthFrac * natW);
-        const sh = Math.max(1, sw * 0.75);
-        const sx = cx * natW - sw / 2;
-        const sy = cy * natH - sh / 2;
 
         // Higher resolution keeps dark & anti-aliased cartoon outlines watertight against flood-fill
         const targetW = 320;
@@ -77,27 +72,55 @@ async function renderSilhouetteDataUrl(animal: WordMatchItem, imageUrl: string):
           return;
         }
 
-        const scaleX = targetW / sw;
-        const scaleY = targetH / sh;
-        const drawX = -sx * scaleX;
-        const drawY = -sy * scaleY;
-        const drawW = natW * scaleX;
-        const drawH = natH * scaleY;
+        let drawX = 0;
+        let drawY = 0;
+        let drawW = targetW;
+        let drawH = targetH;
+        let clipX = 0;
+        let clipY = 0;
+        let clipW = targetW;
+        let clipH = targetH;
 
         ctx.clearRect(0, 0, targetW, targetH);
 
-        const inset = parseClipInset(clipInset);
-        const clipX = drawX + inset.left * drawW;
-        const clipY = drawY + inset.top * drawH;
-        const clipW = Math.max(1, drawW * (1 - inset.left - inset.right));
-        const clipH = Math.max(1, drawH * (1 - inset.top - inset.bottom));
+        if (animal.crop) {
+          const { cx, cy, widthFrac, clipInset } = animal.crop;
+          const sw = Math.max(1, widthFrac * natW);
+          const sh = Math.max(1, sw * 0.75);
+          const sx = cx * natW - sw / 2;
+          const sy = cy * natH - sh / 2;
 
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(clipX, clipY, clipW, clipH);
-        ctx.clip();
-        ctx.drawImage(img, drawX, drawY, drawW, drawH);
-        ctx.restore();
+          const scaleX = targetW / sw;
+          const scaleY = targetH / sh;
+          drawX = -sx * scaleX;
+          drawY = -sy * scaleY;
+          drawW = natW * scaleX;
+          drawH = natH * scaleY;
+
+          const inset = parseClipInset(clipInset);
+          clipX = drawX + inset.left * drawW;
+          clipY = drawY + inset.top * drawH;
+          clipW = Math.max(1, drawW * (1 - inset.left - inset.right));
+          clipH = Math.max(1, drawH * (1 - inset.top - inset.bottom));
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(clipX, clipY, clipW, clipH);
+          ctx.clip();
+          ctx.drawImage(img, drawX, drawY, drawW, drawH);
+          ctx.restore();
+        } else {
+          const fitScale = Math.min((targetW - 16) / natW, (targetH - 16) / natH);
+          drawW = natW * fitScale;
+          drawH = natH * fitScale;
+          drawX = (targetW - drawW) / 2;
+          drawY = (targetH - drawH) / 2;
+          clipX = drawX;
+          clipY = drawY;
+          clipW = drawW;
+          clipH = drawH;
+          ctx.drawImage(img, drawX, drawY, drawW, drawH);
+        }
 
         const imgData = ctx.getImageData(0, 0, targetW, targetH);
         const data = imgData.data;
@@ -287,10 +310,26 @@ async function renderSilhouetteDataUrl(animal: WordMatchItem, imageUrl: string):
   return res;
 }
 
-const CssFilteredPortraitFallback: React.FC<{ imageUrl: string; crop: AnimalCrop }> = ({
+const CssFilteredPortraitFallback: React.FC<{ imageUrl: string; crop?: AnimalCrop }> = ({
   imageUrl,
   crop,
 }) => {
+  if (!crop) {
+    return (
+      <img
+        src={imageUrl}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="w-full h-full object-contain pointer-events-none"
+        style={{
+          filter: 'brightness(0) contrast(1.5)',
+          mixBlendMode: 'multiply',
+        }}
+      />
+    );
+  }
+
   const widthPercent = (1 / crop.widthFrac) * 100;
   const leftPercent = (0.5 - crop.cx / crop.widthFrac) * 100;
   const topPercent = (0.5 - crop.cy * (0.75 / crop.widthFrac)) * 100;
@@ -318,9 +357,13 @@ const CssFilteredPortraitFallback: React.FC<{ imageUrl: string; crop: AnimalCrop
   );
 };
 
-export const AnimalSilhouette: React.FC<AnimalSilhouetteProps> = ({ word, className = '' }) => {
-  const animal = findAnimalByWord(word);
-  const imageUrl = animal ? getAssetUrl(animal.assetKey) : '';
+export const AnimalSilhouette: React.FC<AnimalSilhouetteProps> = ({
+  word,
+  animalItem,
+  className = '',
+}) => {
+  const animal = animalItem ?? findAnimalByWord(word);
+  const imageUrl = animal ? animal.imageUrl || getAssetUrl(animal.assetKey) : '';
   const cachedUrl = animal ? silhouetteCache.get(animal.id) ?? null : null;
   const [generatedState, setGeneratedState] = useState<{ id: string; url: string | null } | null>(
     null,

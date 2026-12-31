@@ -23,13 +23,12 @@ export const ColorModeScreen: React.FC<ColorModeScreenProps> = ({
   return (
     <ModeBannerGrid
       items={modes.map((mode) => {
-        const customCount = mode.customItems?.length ?? 0
+        const defaultDraw = mode.colorCount === 4 ? 8 : 10
+        const isCustomized = mode.drawCount !== defaultDraw
         const countLabel =
-          customCount > 0
-            ? `${customCount} Benda`
-            : mode.minDrawCount < mode.drawCount
-              ? `${mode.minDrawCount}–${mode.drawCount} Benda`
-              : `${mode.drawCount} Benda`
+          mode.minDrawCount < mode.drawCount
+            ? `${mode.minDrawCount}–${mode.drawCount} Benda`
+            : `${mode.drawCount} Benda`
 
         return {
           key: String(mode.colorCount),
@@ -37,7 +36,7 @@ export const ColorModeScreen: React.FC<ColorModeScreenProps> = ({
           ariaLabel: `${mode.title} — ${mode.subtitle} (${countLabel})`,
           subtitle: mode.subtitle,
           countBadge: countLabel,
-          showCustomBadge: customCount > 0,
+          showCustomBadge: isCustomized,
           isActive: selectedColorCount === mode.colorCount,
           onSelect: () => onSelectMode(mode.colorCount),
         }

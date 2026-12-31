@@ -32,8 +32,6 @@ class GameAudioService {
   private listeners = new Set<() => void>()
   private ctx: AudioContext | null = null
   private isContextWarmed = false
-  private isSpeechWarmed = false
-  private cachedVoices: SpeechSynthesisVoice[] = []
   private speechTimer: ReturnType<typeof setTimeout> | null = null
   private speechWatchdog: ReturnType<typeof setTimeout> | null = null
   private bgmTimer: ReturnType<typeof setInterval> | null = null
@@ -43,7 +41,6 @@ class GameAudioService {
   private activeSpeechDone: Promise<void> = Promise.resolve()
   private resolveActiveSpeech: (() => void) | null = null
   private speechSequence = 0
-  private activeUtterance: SpeechSynthesisUtterance | null = null
   private voiceBufferCache = new Map<string, AudioBuffer>()
   private inflightVoiceLoads = new Map<string, Promise<AudioBuffer | null>>()
   private activeVoiceSources: AudioBufferSourceNode[] = []
@@ -59,21 +56,11 @@ class GameAudioService {
   constructor() {
     if (typeof window === 'undefined') return
 
-    // Hentikan loop audio lama saat hot-reload atau remount agar lagu tidak bertumpuk ganda
+    // Hentikan loop audio & listener lama saat hot-reload atau remount agar lagu tidak bertumpuk ganda
     const audioHost = globalThis as { __sortItAudioStopPrevious?: () => void }
     audioHost.__sortItAudioStopPrevious?.()
     audioHost.__sortItAudioStopPrevious = () => {
-      this.stopBgmLoop()
-      this.stopSpeech()
-    }
-
-    // Listener pre-unlock hanya dipasang saat SortItGame aktif (lewat unlock()), bukan saat modul di-import.
-
-    if ('speechSynthesis' in window) {
-      this.refreshVoices()
-      window.speechSynthesis.addEventListener?.('voiceschanged', () => {
-        this.refreshVoices()
-      })
+      this.stopAll()
     }
   }
 
@@ -98,11 +85,6 @@ class GameAudioService {
     for (const listener of this.listeners) {
       listener()
     }
-  }
-
-  private refreshVoices(): void {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
-    this.cachedVoices = window.speechSynthesis.getVoices()
   }
 
   // Mengikat listener interaksi pertama untuk membuka blokir autoplay audio browser sampai AudioContext aktif ('running')
@@ -330,26 +312,6 @@ class GameAudioService {
     this.stopSpeech()
   }
 
-  private warmSpeechEngine(): void {
-    if (this.isSpeechWarmed || typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      return
-    }
-    this.isSpeechWarmed = true
-    try {
-      const synth = window.speechSynthesis
-      if (synth.speaking || synth.pending) return
-      const silent = new SpeechSynthesisUtterance(' ')
-      silent.lang = 'id-ID'
-      silent.volume = 0
-      silent.rate = 2
-      const voice = this.pickIndonesianVoice()
-      if (voice) silent.voice = voice
-      synth.speak(silent)
-    } catch {
-      // Abaikan jika browser memblokir TTS awal
-    }
-  }
-
   private warmContextBuffer(ctx: AudioContext): void {
     try {
       const buffer = ctx.createBuffer(1, 1, 22050)
@@ -387,12 +349,6 @@ class GameAudioService {
         })
     } else if (ctx && ctx.state === 'running') {
       this.detachPreUnlockListeners()
-    }
-    if (this.cachedVoices.length === 0) {
-      this.refreshVoices()
-    }
-    if (ctx?.state === 'running') {
-      this.warmSpeechEngine()
     }
     if (!this.coreVoicePreloaded) {
       this.coreVoicePreloaded = true
@@ -550,11 +506,6 @@ class GameAudioService {
   private resolvePendingSpeech(): void {
     this.clearSpeechTimers()
     this.stopVoiceSource()
-    if (this.activeUtterance) {
-      this.activeUtterance.onend = null
-      this.activeUtterance.onerror = null
-      this.activeUtterance = null
-    }
     this.duckBgm(false)
     if (this.resolveActiveSpeech) {
       const resolve = this.resolveActiveSpeech
@@ -577,32 +528,29 @@ class GameAudioService {
     return this.activeSpeechDone
   }
 
-  private pickIndonesianVoice(): SpeechSynthesisVoice | undefined {
-    if (this.cachedVoices.length === 0) {
-      this.refreshVoices()
-    }
-    const idVoices = this.cachedVoices.filter((v) => v.lang.toLowerCase().startsWith('id'))
-    if (idVoices.length === 0) return undefined
-
-    // Prioritaskan suara lokal agar merespons instan (<50ms) tanpa jeda jaringan
-    const localVoice =
-      idVoices.find((v) => v.localService && /gadis|damayanti|ardi/i.test(v.name)) ??
-      idVoices.find((v) => v.localService && v.lang.toLowerCase() === 'id-id') ??
-      idVoices.find((v) => v.localService)
-    if (localVoice) return localVoice
-
-    return (
-      idVoices.find((v) => /gadis|google/i.test(v.name)) ??
-      idVoices.find((v) => v.lang.toLowerCase() === 'id-id') ??
-      idVoices[0]
-    )
-  }
-
-  // Membunyikan suara narasi Bimo: utamakan klip MP3 ter-cache dari voiceManifest, atau fallback ke SpeechSynthesis id-ID
+  // Membunyikan suara narasi Bimo: hanya memakai rekaman MP3 suara maskot Bimo (tanpa TTS robot browser)
   public speak(text: string): void {
     this.resolvePendingSpeech()
 
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel()
+      }
+    }
+
     if (this.muted || !this.unlocked || !text.trim()) {
+      this.activeSpeechDone = Promise.resolve()
+      return
+    }
+
+    const clipUrls = getVoiceClipUrls(text)
+    if (!clipUrls || clipUrls.length === 0) {
+      this.activeSpeechDone = Promise.resolve()
+      return
+    }
+
+    const ctx = this.ensureContext()
+    if (!ctx) {
       this.activeSpeechDone = Promise.resolve()
       return
     }
@@ -617,152 +565,84 @@ class GameAudioService {
       this.resolvePendingSpeech()
     }
 
-    // Prioritaskan klip suara MP3 ter-decode di Web Audio agar langsung bunyi (0 ms delay!)
-    const clipUrls = getVoiceClipUrls(text)
-    if (clipUrls && clipUrls.length > 0) {
-      const ctx = this.ensureContext()
-      if (ctx) {
-        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-          if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
-            window.speechSynthesis.cancel()
-          }
-        }
-
-        const playDecodedList = (buffers: AudioBuffer[]): void => {
-          if (currentSeq !== this.speechSequence || this.muted || buffers.length === 0) {
-            finishIfCurrent()
-            return
-          }
-          const runStart = (): void => {
-            if (currentSeq !== this.speechSequence || this.muted) {
-              finishIfCurrent()
-              return
-            }
-            this.duckBgm(true)
-            const playbackRate = 1.14
-            const gapSec = 0.075
-            let cursorTime = ctx.currentTime
-            let totalDurationSec = 0
-            const sources: AudioBufferSourceNode[] = []
-
-            buffers.forEach((buffer, idx) => {
-              const trim =
-                buffers.length > 1
-                  ? this.getTrimmedSpeechRange(buffer)
-                  : { offsetSec: 0, durationSec: buffer.duration }
-              const source = ctx.createBufferSource()
-              const voiceGain = ctx.createGain()
-              source.buffer = buffer
-              source.playbackRate.value = playbackRate
-              voiceGain.gain.setValueAtTime(1.24, cursorTime)
-              source.connect(voiceGain)
-              voiceGain.connect(ctx.destination)
-
-              const scaledDuration = trim.durationSec / playbackRate
-              source.start(cursorTime, trim.offsetSec, trim.durationSec)
-              sources.push(source)
-
-              if (idx === buffers.length - 1) {
-                source.onended = () => {
-                  if (this.activeVoiceSources[this.activeVoiceSources.length - 1] === source) {
-                    this.activeVoiceSources = []
-                  }
-                  finishIfCurrent()
-                }
-              }
-
-              const advance = scaledDuration + (idx < buffers.length - 1 ? gapSec : 0)
-              cursorTime += advance
-              totalDurationSec += advance
-            })
-
-            this.activeVoiceSources = sources
-            this.speechWatchdog = setTimeout(
-              finishIfCurrent,
-              Math.ceil(totalDurationSec * 1000) + 600
-            )
-          }
-
-          if (ctx.state === 'suspended') {
-            void ctx.resume().then(runStart)
-          } else {
-            runStart()
-          }
-        }
-
-        const cachedBuffers = clipUrls.map((url) => this.voiceBufferCache.get(url))
-        if (cachedBuffers.every((b): b is AudioBuffer => Boolean(b))) {
-          playDecodedList(cachedBuffers)
-        } else {
-          this.speechWatchdog = setTimeout(finishIfCurrent, 7500)
-          void Promise.all(clipUrls.map((url) => this.loadVoiceBuffer(url))).then((loaded) => {
-            if (currentSeq !== this.speechSequence || this.muted) {
-              finishIfCurrent()
-              return
-            }
-            if (loaded.some((b) => !b)) {
-              finishIfCurrent()
-              return
-            }
-            playDecodedList(loaded as AudioBuffer[])
-          })
-        }
+    const playDecodedList = (buffers: AudioBuffer[]): void => {
+      if (currentSeq !== this.speechSequence || this.muted || buffers.length === 0) {
+        finishIfCurrent()
         return
       }
-    }
-
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      this.activeSpeechDone = Promise.resolve()
-      return
-    }
-
-    try {
-      const synth = window.speechSynthesis
-      const wasBusy = synth.speaking || synth.pending
-      if (wasBusy) {
-        synth.cancel()
-      }
-
-      this.duckBgm(true)
-      this.speechWatchdog = setTimeout(finishIfCurrent, 6500)
-
-      const dispatch = (): void => {
+      const runStart = (): void => {
         if (currentSeq !== this.speechSequence || this.muted) {
           finishIfCurrent()
           return
         }
-        if (synth.paused) {
-          synth.resume()
-        }
-        const utterance = new SpeechSynthesisUtterance(text)
-        utterance.lang = 'id-ID'
-        utterance.rate = 1.18
-        utterance.pitch = 1.28
-        utterance.volume = 1
+        this.duckBgm(true)
+        const playbackRate = 1.14
+        const gapSec = 0.075
+        let cursorTime = ctx.currentTime
+        let totalDurationSec = 0
+        const sources: AudioBufferSourceNode[] = []
 
-        const voice = this.pickIndonesianVoice()
-        if (voice) {
-          utterance.voice = voice
-        }
+        buffers.forEach((buffer, idx) => {
+          const trim =
+            buffers.length > 1
+              ? this.getTrimmedSpeechRange(buffer)
+              : { offsetSec: 0, durationSec: buffer.duration }
+          const source = ctx.createBufferSource()
+          const voiceGain = ctx.createGain()
+          source.buffer = buffer
+          source.playbackRate.value = playbackRate
+          voiceGain.gain.setValueAtTime(1.24, cursorTime)
+          source.connect(voiceGain)
+          voiceGain.connect(ctx.destination)
 
-        // Simpan referensi utterance di properti kelas agar tidak di-GC browser saat masih berbicara
-        this.activeUtterance = utterance
-        utterance.onend = finishIfCurrent
-        utterance.onerror = finishIfCurrent
+          const scaledDuration = trim.durationSec / playbackRate
+          source.start(cursorTime, trim.offsetSec, trim.durationSec)
+          sources.push(source)
 
-        synth.speak(utterance)
+          if (idx === buffers.length - 1) {
+            source.onended = () => {
+              if (this.activeVoiceSources[this.activeVoiceSources.length - 1] === source) {
+                this.activeVoiceSources = []
+              }
+              finishIfCurrent()
+            }
+          }
+
+          const advance = scaledDuration + (idx < buffers.length - 1 ? gapSec : 0)
+          cursorTime += advance
+          totalDurationSec += advance
+        })
+
+        this.activeVoiceSources = sources
+        this.speechWatchdog = setTimeout(
+          finishIfCurrent,
+          Math.ceil(totalDurationSec * 1000) + 600
+        )
       }
 
-      if (wasBusy) {
-        this.speechTimer = setTimeout(() => {
-          this.speechTimer = null
-          dispatch()
-        }, 0)
+      if (ctx.state === 'suspended') {
+        void ctx.resume().then(runStart)
       } else {
-        dispatch()
+        runStart()
       }
-    } catch {
-      finishIfCurrent()
+    }
+
+    const cachedBuffers = clipUrls.map((url) => this.voiceBufferCache.get(url))
+    if (cachedBuffers.every((b): b is AudioBuffer => Boolean(b))) {
+      playDecodedList(cachedBuffers)
+    } else {
+      this.speechWatchdog = setTimeout(finishIfCurrent, 7500)
+      void Promise.all(clipUrls.map((url) => this.loadVoiceBuffer(url))).then((loaded) => {
+        if (currentSeq !== this.speechSequence || this.muted) {
+          finishIfCurrent()
+          return
+        }
+        if (loaded.some((b) => !b)) {
+          finishIfCurrent()
+          return
+        }
+        playDecodedList(loaded as AudioBuffer[])
+      })
     }
   }
 

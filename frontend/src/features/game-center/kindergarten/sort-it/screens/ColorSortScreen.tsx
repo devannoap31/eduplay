@@ -107,8 +107,9 @@ export const ColorSortScreen: React.FC<ColorSortScreenProps> = ({
   // Menentukan susunan kolom grid keranjang/bayangan bawah agar tetap rapi di HP, tablet, maupun IFP
   const basketGridClass = useMemo(() => {
     const count = baskets.length
+    if (count === 2) return 'grid-cols-2 gap-3 sm:gap-6 max-w-2xl mx-auto w-full'
     if (count === 3) return 'grid-cols-3 gap-2 sm:gap-6'
-    if (count >= 8) return 'grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4'
+    if (count >= 7) return 'grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4'
     if (count === 5) return 'grid-cols-3 gap-2.5 md:grid-cols-5 md:gap-4'
     if (count === 6) return 'grid-cols-3 gap-2.5 md:grid-cols-6 md:gap-3.5'
     return 'grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-5'
